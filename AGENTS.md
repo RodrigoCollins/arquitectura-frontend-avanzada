@@ -220,9 +220,12 @@ the slot's fields does not compile (`slots.test-d.ts`, checked by `npm run typec
   browser each contribution sits in `PluginBoundary`, which reports `stage: 'client'`. An error
   boundary catches nothing in event handlers or on the server: an island catches its own handler
   errors (see `share-button.tsx`).
-- The sidebar keeps each panel in React's `<Activity>`: a hidden panel keeps its state and DOM and
-  its Effects are cleaned up. React does not render a hidden Activity on the server, so the HTML
-  holds the first panel only; the others render in the browser.
+- The sidebar keeps each panel in React's `<Activity>`. In react.dev's words (`<Activity>`): "When
+  an `<Activity>` is "hidden", all its children's Effects are cleaned up. Conceptually, the
+  children are unmounted, but React saves their state for later." The server HTML holds the
+  visible panel only, and an empty `hidden` tab panel for each other one (`panel-tabs.test.tsx`,
+  through `renderToStaticMarkup`). The hidden panels mount in the browser; react.dev: "React can
+  hydrate the tab buttons first, before it even mounts `Home` or `Video`."
 - A route enables plugins by importing them in its own `plugins.ts` (`createPluginHost([...],
   { onFallback: reportPluginFallback })`) and passing the host to `PageRenderer`. Nothing else
   imports a plugin: `plugins/catalog.ts` lists them all and only tests import it.

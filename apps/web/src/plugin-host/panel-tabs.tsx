@@ -12,8 +12,8 @@ export interface Panel {
 /**
  * The sidebar's tabs. Each panel sits in an `<Activity>`: a hidden panel keeps its React state and
  * its DOM (a half-written note survives a switch of tab) while its Effects are cleaned up, which
- * unmounting with `{selected && panel}` would lose. React does not render a hidden Activity on the
- * server; it renders it in the browser at low priority, so the HTML holds the first panel only.
+ * unmounting with `{selected && panel}` would lose. The server HTML holds the visible panel only
+ * (`panel-tabs.test.tsx`); the hidden ones mount in the browser.
  */
 export function PanelTabs({ label, panels }: { label: string; panels: readonly Panel[] }) {
   const base = useId();
