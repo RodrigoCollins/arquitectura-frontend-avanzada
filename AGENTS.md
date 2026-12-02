@@ -202,13 +202,13 @@ own values.
 - `globals.css` only composes tokens. `apps/web/src/styles/tokens.contract.test.ts` fails on a
   colour the app chooses itself (a hex colour, a colour function, or any named or system colour
   of CSS Color 4; `transparent`, `currentColor` and `inherit` choose none), there or in an
-  inline `style={{ … }}` of a TSX module under `apps/web/src`, on a `var()` that names no token, on a token set in the app, on a
-  deprecated token used anywhere under `apps/`, and on a custom property that reads itself,
-  directly or through others, in `globals.css` and `tokens.css` together (`customPropertyCycles`
-  of `tooling/css.ts`, which prints the cycle: `--face-display -> --face-display`). Such a
-  property computes to the guaranteed-invalid value, so the body text would fall back to the
-  browser's serif. A web face from `next/font` comes first and the token stack after it:
-  `--face-display: var(--font-schibsted), var(--font-display)`.
+  inline `style={{ … }}` of a TSX module under `apps/web/src`; on a `var()` that names no
+  token, on a token set in the app, on a deprecated token used anywhere under `apps/`, and on a
+  custom property that reads itself, directly or through others, in `globals.css` and
+  `tokens.css` together (`customPropertyCycles` of `tooling/css.ts`, which prints the cycle:
+  `--face-display -> --face-display`). Such a property computes to the guaranteed-invalid value,
+  so the body text would fall back to the browser's serif. A web face from `next/font` comes
+  first and the token stack after it: `--face-display: var(--font-schibsted), var(--font-display)`.
 - `src/` is pure (`boundaries.contract.test.ts`): only `build.ts` and `cli.ts` touch the disk.
   `cli.ts` runs on Node 24 as TypeScript (type stripping), which is why this package imports
   with `.ts` extensions (`allowImportingTsExtensions` in the root `tsconfig.json`) and uses no
@@ -475,9 +475,16 @@ Known gaps, left for later on purpose; do not work around them in a block:
   repository installs no browser; `next build` and the server markup are the gates.
 - The close animation of the popover runs only where `overlay` can be transitioned (web-features
   3.48.0: Chrome and Edge 117, not Baseline). Elsewhere it closes at once.
-- Anchor positioning is Baseline newly available for what `Popover` uses (`position-area`,
-  `position-try-fallbacks`, the implicit anchor of `popovertarget`: 2026-01-13 in web-features
-  3.48.0), while the `anchor-positioning` feature as a whole is not Baseline yet.
+- Anchor positioning is Baseline newly available for what `Popover` uses since 2026-02-24, the
+  date of `position-area: block-end`, the value the `@supports` test and the placement use
+  (web-features 3.48.0, `css.properties.position-area.block-end`: Chrome and Edge 144, Firefox
+  148, Safari 26). `span-inline-start`, `position-try-fallbacks` (`flip-block`, `flip-inline`)
+  and the implicit anchor of `popovertarget` are Baseline since 2026-01-13. The
+  `anchor-positioning` feature as a whole is not Baseline yet.
+- `themeColor` in the root layout reads the `registry` brand only and follows
+  `prefers-color-scheme`, not `data-theme` or `data-brand`: the `<meta name="theme-color">` tags
+  are static, chosen by a media query. A page that sets `data-theme="dark"` on a light system
+  keeps the light browser chrome. A theme control would also update that meta tag.
 - Remove `color.select-ink` from `compat.tokens.json` at the end of its deprecation period.
 - The rest of DTCG 2025.10: composite types (typography, shadow, border, transition, gradient,
   stroke style, cubic Bézier), colour spaces other than `srgb` (OKLCH, Display P3), `$ref` JSON
