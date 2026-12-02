@@ -1,0 +1,105 @@
+{
+  "pages": {
+    "home": {
+      "title": "Kitchen tools that last",
+      "blocks": [
+        {
+          "id": "hero-1",
+          "published": {
+            "type": "hero",
+            "version": 1,
+            "props": {
+              "title": "Tools that outlive the kitchen",
+              "subtitle": "Every block on this page is a typed entry of the registry, resolved on the server.",
+              "cta": { "label": "See the bestsellers", "href": "https://example.com/bestsellers" }
+            }
+          },
+          "draft": {
+            "type": "hero",
+            "version": 1,
+            "props": {
+              "title": "Tools that outlive the kitchen, now in cast iron",
+              "subtitle": "Every block on this page is a typed entry of the registry, resolved on the server.",
+              "cta": { "label": "See the bestsellers", "href": "https://example.com/bestsellers" }
+            }
+          }
+        },
+        {
+          "id": "grid-1",
+          "published": {
+            "type": "product-grid",
+            "version": 1,
+            "props": {
+              "title": "Bestsellers",
+              "productIds": ["KETTLE-1", "MUG-2", "PAN-3", "GONE-9"]
+            }
+          },
+          "draft": {
+            "type": "product-grid",
+            "version": 1,
+            "props": {
+              "title": "Bestsellers",
+              "productIds": ["KETTLE-1", "MUG-2", "PAN-3", "GONE-9"]
+            }
+          }
+        },
+        {
+          "id": "quote-1",
+          "published": {
+            "type": "testimonial",
+            "version": 1,
+            "props": {
+              "quote": "The kettle is older than my flat and still boils in four minutes.",
+              "author": "Lin Ortega"
+            }
+          },
+          "draft": {
+            "type": "testimonial",
+            "version": 1,
+            "props": {
+              "quote": "The kettle is older than my flat and still boils in four minutes.",
+              "author": "Lin Ortega"
+            }
+          }
+        },
+        {
+          "id": "promo-1",
+          "published": { "type": "carousel", "version": 1, "props": { "slides": 3 } },
+          "draft": { "type": "carousel", "version": 1, "props": { "slides": 3 } }
+        },
+        {
+          "id": "grid-2",
+          "published": null,
+          "draft": {
+            "type": "product-grid",
+            "version": 1,
+            "props": {
+              "title": "New this week",
+              "columns": 2,
+              "productIds": ["BOARD-4", "KNIFE-5"]
+            }
+          }
+        },
+        {
+          "id": "quote-2",
+          "published": {
+            "type": "testimonial",
+            "version": 2,
+            "props": {
+              "quote": "We replaced a drawer of gadgets with three of these.",
+              "author": { "name": "Ada Brenner", "role": "Head chef" }
+            }
+          },
+          "draft": {
+            "type": "testimonial",
+            "version": 2,
+            "props": {
+              "quote": "We replaced a drawer of gadgets with three of these.",
+              "author": { "name": "Ada Brenner", "role": "Head chef" }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,7 @@
+[
+  { "id": "KETTLE-1", "name": "Stovetop kettle, 1.7 l", "priceCents": 6490, "currency": "EUR" },
+  { "id": "MUG-2", "name": "Enamel mug", "priceCents": 1450, "currency": "EUR" },
+  { "id": "PAN-3", "name": "Carbon steel pan, 28 cm", "priceCents": 5900, "currency": "EUR" },
+  { "id": "BOARD-4", "name": "End-grain board", "priceCents": 8900, "currency": "EUR" },
+  { "id": "KNIFE-5", "name": "Petty knife, 13 cm", "priceCents": 7200, "currency": "EUR" }
+]
