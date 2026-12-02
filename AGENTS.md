@@ -277,7 +277,12 @@ A token is renamed, never just removed: consumers get one deprecation period.
   it and back to the trigger, and exposes the trigger-popover relation (MDN, "Using the Popover
   API"). The trigger is the popover's implicit anchor, so `position-area` places it with no
   `anchor-name` and no script; `@supports (position-area: block-end)` keeps the centred popover
-  of the browser where anchor positioning is missing. React 19.3 writes `popoverTarget` with
+  of the browser where anchor positioning is missing. Where the Popover API itself is missing,
+  no user-agent rule hides a closed popover: `.popover` is `display: none` and only
+  `.popover:popover-open` shows it (a browser that does not know the selector drops the rule),
+  so the panel takes no room and no tab stop, and `@supports not selector(:popover-open)` hides
+  each `[popovertarget]` trigger that could open nothing (`popover.contract.test.ts` in
+  `apps/web/src/styles`). React 19.3 writes `popoverTarget` with
   its capitals; HTML attribute names are case-insensitive, so the browser reads it as
   `popovertarget`.
 - Why not Base UI: its `Popover.Positioner` positions with Floating UI in JavaScript
