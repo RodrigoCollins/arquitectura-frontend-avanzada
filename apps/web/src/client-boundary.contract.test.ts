@@ -7,13 +7,18 @@ const roots = [
   join(repo, 'apps', 'web', 'src'),
   join(repo, 'packages', 'registry', 'src'),
   join(repo, 'packages', 'blocks-react', 'src'),
+  join(repo, 'packages', 'plugins', 'src'),
 ];
 
 /**
  * Pinned on purpose: every client island is a decision (bundle weight, a public boundary), so a
  * new `'use client'` file fails here until it is added to this list in the same change.
  */
-const CLIENT_ISLANDS = ['packages/blocks-react/src/add-to-cart.tsx'];
+const CLIENT_ISLANDS = [
+  'apps/web/src/plugin-host/panel-tabs.tsx',
+  'apps/web/src/plugin-host/plugin-boundary.tsx',
+  'packages/blocks-react/src/add-to-cart.tsx',
+];
 
 describe('server/client boundary', () => {
   it('lists every client island', () => {
