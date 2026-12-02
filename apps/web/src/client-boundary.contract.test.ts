@@ -1,6 +1,10 @@
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { clientBoundaryViolations, clientModules } from '../../../tooling/client-boundary';
+import {
+  clientBoundaryViolations,
+  clientEnvReads,
+  clientModules,
+} from '../../../tooling/client-boundary';
 
 const repo = join(import.meta.dirname, '..', '..', '..');
 const roots = [
@@ -42,6 +46,17 @@ describe('server/client boundary', () => {
     expect(
       violations,
       'Forgotten: a "use client" module receives data as props; it never imports a module that reads the server (AGENTS.md, "Client islands")',
+    ).toEqual([]);
+  });
+
+  it('no client module reads a server environment variable', () => {
+    const reads = clientEnvReads(roots).map(
+      ({ chain, read }) =>
+        `${chain.map((file) => relative(repo, file)).join(' -> ')} reads ${read}`,
+    );
+    expect(
+      reads,
+      'Forgotten: a client bundle sees only NEXT_PUBLIC_* variables. Read the secret on the server and pass the island the plain value it needs, or prefix a value that is truly public (AGENTS.md, "Security rules")',
     ).toEqual([]);
   });
 });

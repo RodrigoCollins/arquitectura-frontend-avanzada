@@ -118,26 +118,77 @@ export function resolveImport(from: string, specifier: string): string | null {
     : resolveWorkspace(specifier);
 }
 
-export function clientBoundaryViolations(roots: readonly string[]): BoundaryViolation[] {
-  const violations: BoundaryViolation[] = [];
+/**
+ * Visits every module a client bundle holds: each `'use client'` module and what it imports, by
+ * value, through relative paths and `@afa/*` exports, once each. A `'use server'` module is not
+ * visited (the client gets a reference to its actions). `chain` runs from the client module to the
+ * visited one, both included.
+ */
+interface GraphVisitor {
+  /** Called once per module, before its imports are followed. */
+  readonly module?: (source: string, chain: readonly string[]) => void;
+  /** Called for each server-only import, in source order, where the walk meets it. */
+  readonly serverOnly?: (specifier: string, chain: readonly string[]) => void;
+}
+
+function walkClientGraph(roots: readonly string[], visitor: GraphVisitor): void {
   const visited = new Set<string>();
-  const visit = (file: string, chain: readonly string[]) => {
+  const visit = (file: string, from: readonly string[]) => {
     if (visited.has(file)) return;
     visited.add(file);
     const source = readFileSync(file, 'utf8');
     // A Server Action module stays on the server; a client imports a reference to its actions.
-    if (chain.length > 0 && hasDirective(source, 'use server')) return;
-    const path = [...chain, file];
+    if (from.length > 0 && hasDirective(source, 'use server')) return;
+    const chain = [...from, file];
+    visitor.module?.(source, chain);
     for (const { specifier, typeOnly } of importsOf(source)) {
       if (typeOnly) continue;
       if (SERVER_ONLY.some((pattern) => pattern.test(specifier))) {
-        violations.push({ chain: path, specifier });
+        visitor.serverOnly?.(specifier, chain);
         continue;
       }
       const target = resolveImport(file, specifier);
-      if (target !== null) visit(target, path);
+      if (target !== null) visit(target, chain);
     }
   };
   for (const file of clientModules(roots)) visit(file, []);
+}
+
+export function clientBoundaryViolations(roots: readonly string[]): BoundaryViolation[] {
+  const violations: BoundaryViolation[] = [];
+  walkClientGraph(roots, {
+    serverOnly: (specifier, chain) => violations.push({ chain, specifier }),
+  });
   return violations;
+}
+
+export interface EnvRead {
+  /** From the client module to the module that reads the variable. */
+  readonly chain: readonly string[];
+  /** The read as written: `process.env.API_KEY`, or `process.env` for the whole object. */
+  readonly read: string;
+}
+
+const ENV_READ = /process\.env(?:\.(\w+)|\[\s*(['"])(\w+)\2\s*\])?/g;
+const COMMENTS = /\/\*[\s\S]*?\*\/|(^|[^:])\/\/[^\n]*/g;
+const PUBLIC_ENV = /^NEXT_PUBLIC_/;
+
+/**
+ * Every environment read a client bundle would hold, except `NEXT_PUBLIC_*` (the only variables
+ * Next.js inlines into client code). A non-public variable becomes an empty string in the
+ * browser, and the whole `process.env` object is a leak waiting for a bundler that inlines it.
+ */
+export function clientEnvReads(roots: readonly string[]): EnvRead[] {
+  const reads: EnvRead[] = [];
+  walkClientGraph(roots, {
+    module: (source, chain) => {
+      const code = source.replace(COMMENTS, '$1');
+      for (const match of code.matchAll(ENV_READ)) {
+        const name = match[1] ?? match[3];
+        if (name !== undefined && PUBLIC_ENV.test(name)) continue;
+        reads.push({ chain, read: match[0] });
+      }
+    },
+  });
+  return reads;
 }

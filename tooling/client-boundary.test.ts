@@ -1,6 +1,11 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { clientBoundaryViolations, clientModules, importsOf } from './client-boundary';
+import {
+  clientBoundaryViolations,
+  clientEnvReads,
+  clientModules,
+  importsOf,
+} from './client-boundary';
 
 const fixtures = join(import.meta.dirname, '__fixtures__', 'client-boundary');
 
@@ -52,5 +57,24 @@ describe('clientBoundaryViolations', () => {
       { chain: ['/bad/lazy-island.ts', '/bad/late.ts'], specifier: 'server-only' },
       { chain: ['/bad/lazy-island.ts'], specifier: 'node:path' },
     ]);
+  });
+});
+
+describe('clientEnvReads', () => {
+  it('names each non-public environment read a client module reaches, with the chain', () => {
+    expect(
+      clientEnvReads([join(fixtures, 'env')]).map((read) => ({
+        ...read,
+        chain: read.chain.map((file) => file.slice(fixtures.length)),
+      })),
+    ).toEqual([
+      { chain: ['/env/island.ts', '/env/config.ts'], read: 'process.env.API_KEY' },
+      { chain: ['/env/island.ts', '/env/config.ts'], read: "process.env['DATABASE_URL']" },
+      { chain: ['/env/island.ts', '/env/config.ts'], read: 'process.env' },
+    ]);
+  });
+
+  it('finds none in client-safe modules', () => {
+    expect(clientEnvReads([join(fixtures, 'good')])).toEqual([]);
   });
 });
