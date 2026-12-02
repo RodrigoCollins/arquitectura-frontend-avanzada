@@ -11,7 +11,7 @@ const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains' }
 export const metadata: Metadata = {
   title: 'Page builder on Server Components',
   description:
-    'Chapters 3 to 5 of Arquitectura frontend avanzada: per-block data, cache and streaming, typed plugins, and a design system built from DTCG tokens.',
+    'Chapters 3 to 6 of Arquitectura frontend avanzada: per-block data, cache and streaming, typed plugins, a design system built from DTCG tokens, and server functions as endpoints with a contract.',
 };
 
 /** The browser chrome takes the workspace colour of each theme, read from the generated tokens. */
@@ -28,7 +28,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <div className="shell">
           <div className="shell__meta">
-            <span>arquitectura-frontend-avanzada / chapter 5</span>
+            <span>arquitectura-frontend-avanzada / chapter 6</span>
             {/*
               Plain <a>, not next/link, on purpose: each click is a full page load, so a route
               shows only its own bundle and plugins, and a reload is a real one. A <Link> in the
