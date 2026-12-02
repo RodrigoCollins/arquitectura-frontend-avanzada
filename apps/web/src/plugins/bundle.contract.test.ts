@@ -81,7 +81,6 @@ describe('plugin bundle proof', () => {
         [...new Set([...server, ...client])].sort(),
         'Forgotten: step 6 of "Adding a plugin". A route enables a plugin only through createPluginHost in its plugins.ts; no other module of the route may import a plugin',
       ).toEqual(enabled);
-      expect(client.every((id) => enabled.includes(id))).toBe(true);
     },
   );
 

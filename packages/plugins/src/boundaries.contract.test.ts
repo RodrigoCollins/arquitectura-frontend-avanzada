@@ -23,7 +23,7 @@ describe('plugin core boundaries', () => {
       .filter((specifier) => !specifier.startsWith('./'));
     expect(
       offending,
-      `Forgotten: the plugin core imports nothing outside itself; the host owns the renderer (${file}).`,
+      `Forgotten: the plugin core imports nothing outside itself; the host owns the renderer (${file})`,
     ).toEqual([]);
   });
 });
