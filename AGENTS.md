@@ -254,9 +254,11 @@ A token is renamed, never just removed: consumers get one deprecation period.
    `Forgotten: a $deprecated explanation names its replacement first`.
 2. Run `npm run tokens`. The TypeScript key is marked `@deprecated` (the editor strikes it
    through), the CSS comment says so, and the command warns about every use under `apps/`.
-3. Run `npm run tokens:codemod`: it rewrites `--old-name`, `.oldKey` and `{old.path}` to the
-   replacement, whole names only (`deprecation.ts`; a string transform, because the three
-   spellings live in CSS, TypeScript and JSON, and TypeScript 7 ships no compiler API).
+3. Run `npm run tokens:codemod`: it rewrites `--old-name`, `.oldKey`, `['oldKey']` (any quote),
+   `{ oldKey: x }`, `{ oldKey }` (to `{ newKey: oldKey }`, keeping the local name) and
+   `{old.path}` to the replacement, whole names only (`deprecation.ts`; a string transform,
+   because the spellings live in CSS, TypeScript and JSON, and TypeScript 7 ships no stable
+   JavaScript compiler API: TS 7.0.2 ships only `typescript/unstable/*`).
    Forgotten: the app's `tokens.contract.test.ts` fails with
    `Forgotten: run npm run tokens:codemod`, naming file and line.
 4. After the period, delete the alias from `compat.tokens.json`.

@@ -33,22 +33,37 @@ export function deprecationsOf(compiled: Compiled): Deprecation[] {
 }
 
 /**
- * The three spellings of a token in a codebase: the custom property (`--color-select-ink`), the
- * key of the generated module read as a property (`.colorSelectInk`) and a DTCG reference
+ * The spellings of a token in a codebase: the custom property (`--color-select-ink`), the key of
+ * the generated module (`.colorSelectInk`, `['colorSelectInk']`, or a property of an object
+ * pattern: `{ colorSelectInk }`, `{ colorSelectInk: ink }`) and a DTCG reference
  * (`{color.select-ink}`). Each must end where the name ends: `--color-select-ink-2` is another.
+ * A shorthand keeps its local name, so the code after it still compiles:
+ * `{ colorSelectInk }` becomes `{ colorOnSelect: colorSelectInk }`.
  */
-function patternsOf({
-  cssVar,
-  key,
-  path,
-}: Names): { pattern: RegExp; spelling: (n: Names) => string }[] {
+function patternsOf({ cssVar, key, path }: Names): {
+  pattern: RegExp;
+  rewrite: (replacement: Names, quote: string) => string;
+}[] {
+  const name = escapeRegExp(key);
   return [
     {
       pattern: new RegExp(`(?<![\\w-])${escapeRegExp(cssVar)}(?![\\w-])`, 'g'),
-      spelling: (n) => n.cssVar,
+      rewrite: (n) => n.cssVar,
     },
-    { pattern: new RegExp(`\\.${escapeRegExp(key)}(?![\\w$])`, 'g'), spelling: (n) => `.${n.key}` },
-    { pattern: new RegExp(escapeRegExp(`{${path}}`), 'g'), spelling: (n) => `{${n.path}}` },
+    { pattern: new RegExp(`\\.${name}(?![\\w$])`, 'g'), rewrite: (n) => `.${n.key}` },
+    {
+      pattern: new RegExp(`\\[\\s*(['"\`])${name}\\1\\s*\\]`, 'g'),
+      rewrite: (n, quote) => `[${quote}${n.key}${quote}]`,
+    },
+    {
+      pattern: new RegExp(`(?<=[{,]\\s*)${name}(?=\\s*:)`, 'g'),
+      rewrite: (n) => n.key,
+    },
+    {
+      pattern: new RegExp(`(?<=[{,]\\s*)${name}(?=\\s*[,}=])`, 'g'),
+      rewrite: (n) => `${n.key}: ${key}`,
+    },
+    { pattern: new RegExp(escapeRegExp(`{${path}}`), 'g'), rewrite: (n) => `{${n.path}}` },
   ];
 }
 
@@ -70,8 +85,9 @@ export function findDeprecatedUses(
 
 /**
  * The codemod: rewrites each use of a deprecated token to its replacement. A string transform,
- * not an AST one, because the three spellings live in CSS, TypeScript and JSON alike and each is
- * a whole name (see `patternsOf`). TypeScript 7 ships no JavaScript compiler API to build on.
+ * not an AST one, because the spellings live in CSS, TypeScript and JSON alike and each is a
+ * whole name (see `patternsOf`). TypeScript 7 ships no stable JavaScript compiler API to build on
+ * (TS 7.0.2 ships only `typescript/unstable/*`).
  */
 export function migrate(
   text: string,
@@ -82,10 +98,10 @@ export function migrate(
   for (const deprecation of deprecations) {
     const { replacement } = deprecation;
     if (replacement === undefined) continue;
-    for (const { pattern, spelling } of patternsOf(deprecation)) {
-      result = result.replace(pattern, () => {
+    for (const { pattern, rewrite } of patternsOf(deprecation)) {
+      result = result.replace(pattern, (_match, quote: unknown) => {
         replaced += 1;
-        return spelling(replacement);
+        return rewrite(replacement, typeof quote === 'string' ? quote : '');
       });
     }
   }
