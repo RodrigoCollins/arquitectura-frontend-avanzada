@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { PageRenderer } from '../page-builder/page-renderer';
 import { PreviewBar } from '../preview/preview-bar';
+import { plugins } from './plugins';
 
 export default function Home() {
   return (
@@ -9,7 +10,7 @@ export default function Home() {
       <Suspense fallback={null}>
         <PreviewBar slug="home" />
       </Suspense>
-      <PageRenderer slug="home" />
+      <PageRenderer slug="home" path="/" plugins={plugins} />
     </>
   );
 }

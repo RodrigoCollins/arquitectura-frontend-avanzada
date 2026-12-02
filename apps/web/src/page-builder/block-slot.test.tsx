@@ -1,6 +1,8 @@
+import { createPluginHost, definePlugin } from '@afa/plugins';
 import { FALLBACK_TYPE, type FallbackBlock } from '@afa/registry';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { reportPluginFallback } from '../plugin-host/report-plugin-fallback';
 import { BlockSlot } from './block-slot';
 import { loadBlockData } from './load-block';
 import { reportFallback } from './report-fallback';
@@ -11,9 +13,49 @@ vi.mock('./load-block', { spy: true });
 vi.mock('./report-fallback', { spy: true });
 
 type SlotProps = Parameters<typeof BlockSlot>[0];
-/** The stored input defaults to the block itself: most cases do not look at it. */
-const render = async ({ raw, ...element }: Omit<SlotProps, 'raw'> & { raw?: unknown }) =>
-  renderToStaticMarkup(await BlockSlot({ ...element, raw: raw ?? element.block }));
+type Defaulted = 'raw' | 'slug' | 'preview' | 'plugins';
+/** The stored input defaults to the block itself, and the page to one without plugins. */
+const render = async ({ raw, ...element }: Omit<SlotProps, Defaulted> & Partial<SlotProps>) =>
+  renderToStaticMarkup(
+    await BlockSlot({
+      slug: 'home',
+      preview: false,
+      plugins: createPluginHost([]),
+      ...element,
+      raw: raw ?? element.block,
+    }),
+  );
+
+/** A toolbar button that names the block it is on, and one that always throws. */
+const toolbarPlugins = createPluginHost(
+  [
+    definePlugin({
+      id: 'pin',
+      description: 'Pins a block.',
+      slots: {
+        'block.toolbar': {
+          render: ({ id, type }) => (
+            <button type="button">
+              Pin {type} {id}
+            </button>
+          ),
+        },
+      },
+    }),
+    definePlugin({
+      id: 'broken',
+      description: 'Throws.',
+      slots: {
+        'block.toolbar': {
+          render: () => {
+            throw new Error('boom');
+          },
+        },
+      },
+    }),
+  ],
+  { onFallback: reportPluginFallback },
+);
 
 const unknownType: FallbackBlock = {
   type: FALLBACK_TYPE,
@@ -116,5 +158,53 @@ describe('BlockSlot', () => {
     });
     expect(vi.mocked(reportFallback).mock.calls[0]?.[0].raw).toBe(stored);
     expect(JSON.stringify(warn.mock.calls)).not.toContain('MUG-2');
+  });
+
+  it('renders the toolbar contributions of the block after its tag', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const html = await render({
+      id: 'hero-1',
+      block: { type: 'hero', version: 1, props: { title: 'Sale' } },
+      showFallbacks: false,
+      plugins: toolbarPlugins,
+    });
+    expect(html).toContain(
+      'block:hero-1</span><div class="block__toolbar" role="toolbar" aria-label="Block hero-1 tools"><button type="button">Pin hero hero-1</button></div>',
+    );
+  });
+
+  it('keeps the block when a toolbar contribution throws, and reports it', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const html = await render({
+      id: 'hero-1',
+      block: { type: 'hero', version: 1, props: { title: 'Sale' } },
+      showFallbacks: false,
+      plugins: toolbarPlugins,
+    });
+    expect(html).toContain('Sale');
+    expect(warn).toHaveBeenCalledWith(
+      '[plugin-fallback]',
+      JSON.stringify({ plugin: 'broken', slot: 'block.toolbar', stage: 'render', message: 'boom' }),
+    );
+  });
+
+  it('offers the toolbar on a fallback in development, with its type', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const html = await render({
+      id: 'promo-1',
+      block: unknownType,
+      showFallbacks: true,
+      plugins: toolbarPlugins,
+    });
+    expect(html).toContain('Pin ~fallback promo-1');
+  });
+
+  it('renders no toolbar when no plugin contributes to it', async () => {
+    const html = await render({
+      id: 'hero-1',
+      block: { type: 'hero', version: 1, props: { title: 'Sale' } },
+      showFallbacks: false,
+    });
+    expect(html).not.toContain('role="toolbar"');
   });
 });

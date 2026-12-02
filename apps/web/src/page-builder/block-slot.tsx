@@ -1,7 +1,9 @@
 import { viewOf } from '@afa/blocks-react';
+import type { PluginHost } from '@afa/plugins';
 import { FALLBACK_TYPE, type FallbackBlock } from '@afa/registry';
 import { unstable_rethrow } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { type SlotItem, slotItems } from '../plugin-host/slot-items';
 import { FallbackView } from './fallback-view';
 import { loadBlockData } from './load-block';
 import { type AppBlock, appViews, hasLoader } from './registry';
@@ -15,13 +17,28 @@ function messageOf(error: unknown): string {
   }
 }
 
-/** The labelled section of one block, with its type and id as a tag. */
-function BlockFrame({ id, tag, children }: { id: string; tag: string; children: ReactNode }) {
+/** The labelled section of one block: its type and id as a tag, then its toolbar, if any. */
+function BlockFrame({
+  id,
+  tag,
+  toolbar,
+  children,
+}: {
+  id: string;
+  tag: string;
+  toolbar: readonly SlotItem<'block.toolbar'>[];
+  children: ReactNode;
+}) {
   return (
     <section className="block" aria-label={`Block ${id}`}>
       <span className="block__tag" aria-hidden="true">
         {tag} · block:{id}
       </span>
+      {toolbar.length === 0 ? null : (
+        <div className="block__toolbar" role="toolbar" aria-label={`Block ${id} tools`}>
+          {toolbar.map(({ node }) => node)}
+        </div>
+      )}
       {children}
     </section>
   );
@@ -33,23 +50,33 @@ const FALLBACK_TAG = '~fallback';
  * One block in its frame: its view, after its cached data when it has a loader. The page renders
  * each slot in its own Suspense boundary, so a slow loader delays its block and no other. The
  * frame is rendered here, after the data, so a block that renders nothing in production (a
- * fallback, a loader that threw) leaves no empty section behind.
+ * fallback, a loader that threw) leaves no empty section behind. The `block.toolbar` plugins of
+ * the page render in the frame; one that throws leaves the block as it is.
  */
 export async function BlockSlot({
   id,
   block,
   raw,
+  slug,
+  preview,
+  plugins,
   showFallbacks,
 }: {
   id: string;
   block: AppBlock | FallbackBlock;
   /** The block as stored, before resolution: the `raw` of a fallback made here. */
   raw: unknown;
+  slug: string;
+  preview: boolean;
+  /** The plugins the page enables. */
+  plugins: PluginHost;
   showFallbacks: boolean;
 }) {
-  const fallbackOf = (fallback: FallbackBlock) =>
+  const toolbarOf = (type: string) =>
+    slotItems(plugins, 'block.toolbar', { slug, id, type, preview }, { showFallbacks });
+  const fallbackOf = async (fallback: FallbackBlock) =>
     showFallbacks ? (
-      <BlockFrame id={id} tag={FALLBACK_TAG}>
+      <BlockFrame id={id} tag={FALLBACK_TAG} toolbar={await toolbarOf(FALLBACK_TYPE)}>
         <FallbackView id={id} fallback={fallback} />
       </BlockFrame>
     ) : null;
@@ -58,7 +85,7 @@ export async function BlockSlot({
   const View = viewOf(appViews, block.type);
   if (!hasLoader(block.type)) {
     return (
-      <BlockFrame id={id} tag={tag}>
+      <BlockFrame id={id} tag={tag} toolbar={await toolbarOf(block.type)}>
         <View props={block.props} />
       </BlockFrame>
     );
@@ -84,7 +111,7 @@ export async function BlockSlot({
     return fallbackOf(fallback);
   }
   return (
-    <BlockFrame id={id} tag={tag}>
+    <BlockFrame id={id} tag={tag} toolbar={await toolbarOf(block.type)}>
       <View props={block.props} data={data} />
     </BlockFrame>
   );

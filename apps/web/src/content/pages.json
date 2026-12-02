@@ -100,6 +100,51 @@
           }
         }
       ]
+    },
+    "care": {
+      "title": "Caring for cast iron",
+      "blocks": [
+        {
+          "id": "care-hero",
+          "published": {
+            "type": "hero",
+            "version": 1,
+            "props": {
+              "title": "Season it once, cook on it for decades",
+              "subtitle": "A short guide to cast iron care. This page enables fewer plugins than the home page, and its bundle shows it.",
+              "cta": { "label": "Shop the pans", "href": "https://example.com/pans" }
+            }
+          },
+          "draft": {
+            "type": "hero",
+            "version": 1,
+            "props": {
+              "title": "Season it once, cook on it for decades",
+              "subtitle": "A short guide to cast iron care. This page enables fewer plugins than the home page, and its bundle shows it.",
+              "cta": { "label": "Shop the pans", "href": "https://example.com/pans" }
+            }
+          }
+        },
+        {
+          "id": "care-quote",
+          "published": {
+            "type": "testimonial",
+            "version": 2,
+            "props": {
+              "quote": "Dry it on the stove and wipe in a drop of oil. That is the whole ritual.",
+              "author": { "name": "Marta Quiroga", "role": "Line cook" }
+            }
+          },
+          "draft": {
+            "type": "testimonial",
+            "version": 2,
+            "props": {
+              "quote": "Dry it on the stove and wipe in a drop of oil. That is the whole ritual.",
+              "author": { "name": "Marta Quiroga", "role": "Line cook" }
+            }
+          }
+        }
+      ]
     }
   }
 }

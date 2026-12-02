@@ -35,14 +35,43 @@ a {
   color: var(--color-ink-muted);
 }
 
+.shell__nav {
+  display: flex;
+  gap: var(--space-3);
+}
+
+/* The canvas and, beside it, the sidebar the page's plugins fill. */
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16rem;
+  gap: var(--space-3);
+  align-items: start;
+}
+
+@media (max-width: 60rem) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .page {
   background: var(--color-canvas);
   border: var(--rule);
 }
 
 .page__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
   border-bottom: var(--rule);
+}
+
+.page__actions {
+  display: flex;
+  gap: var(--space-2);
 }
 
 .page__title {
@@ -73,6 +102,24 @@ a {
   font: var(--text-tag) / 1.6 var(--font-mono);
 }
 
+/* Plugin buttons on a block: on the top rule, right of the tag. */
+.block__toolbar {
+  position: absolute;
+  top: 0;
+  right: var(--space-4);
+  display: flex;
+  gap: var(--space-1);
+}
+
+.toolbar-link {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-select);
+  background: var(--color-canvas);
+  color: var(--color-select);
+  font: var(--text-tag) / 1.6 var(--font-mono);
+  text-decoration: none;
+}
+
 .block-skeleton {
   /* Stands where the block's frame will be: the same outer spacing as .block's padding. */
   margin: var(--space-5) var(--space-4) var(--space-4);
@@ -92,6 +139,13 @@ a {
 
 .block-fallback__label {
   font-weight: 700;
+}
+
+.plugin-fallback {
+  padding: 0 var(--space-2);
+  border: 1px dashed var(--color-warn);
+  color: var(--color-warn);
+  font: var(--text-tag) / 1.6 var(--font-mono);
 }
 
 .hero__title {
@@ -236,4 +290,92 @@ a {
   color: var(--color-select-ink);
   font: inherit;
   cursor: pointer;
+}
+
+.share {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.share button {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-ink);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.share output {
+  font: var(--text-tag) / 1.4 var(--font-mono);
+  color: var(--color-ink-muted);
+}
+
+.sidebar {
+  background: var(--color-canvas);
+  border: var(--rule);
+}
+
+/* Tabs as registry tags: the selected one wears the selection colour. */
+.panel-tabs__list {
+  display: flex;
+  border-bottom: var(--rule);
+}
+
+.panel-tabs__list button {
+  flex: 1;
+  padding: var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--color-ink-muted);
+  font: 600 var(--text-tag) / 1.4 var(--font-mono);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.panel-tabs__list button[aria-selected="true"] {
+  background: var(--color-select);
+  color: var(--color-select-ink);
+}
+
+.panel-tabs__panel {
+  padding: var(--space-3);
+}
+
+.outline {
+  margin: 0;
+  padding-left: var(--space-4);
+  font: var(--text-tag) / 1.8 var(--font-mono);
+}
+
+.outline code {
+  font: inherit;
+  font-weight: 700;
+}
+
+p.outline {
+  padding-left: 0;
+}
+
+.notes {
+  display: grid;
+  gap: var(--space-2);
+  font: var(--text-tag) / 1.4 var(--font-mono);
+}
+
+.notes textarea {
+  width: 100%;
+  padding: var(--space-2);
+  border: var(--rule);
+  background: var(--color-workspace);
+  color: inherit;
+  font: var(--text-body) / 1.5 var(--font-display);
+  resize: vertical;
+}
+
+.notes__count {
+  margin: 0;
+  color: var(--color-ink-muted);
 }

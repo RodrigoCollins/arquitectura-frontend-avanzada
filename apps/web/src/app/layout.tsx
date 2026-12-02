@@ -9,7 +9,8 @@ const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains' }
 
 export const metadata: Metadata = {
   title: 'Page builder on Server Components',
-  description: 'Chapter 3 of Arquitectura frontend avanzada: per-block data, cache and streaming.',
+  description:
+    'Chapters 3 and 4 of Arquitectura frontend avanzada: per-block data, cache and streaming, extended by typed plugins.',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -17,10 +18,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" className={`${display.variable} ${mono.variable}`}>
       <body>
         <div className="shell">
-          <p className="shell__meta">
-            <span>arquitectura-frontend-avanzada / chapter 3</span>
-            <span>registry: hero, product-grid, testimonial</span>
-          </p>
+          <div className="shell__meta">
+            <span>arquitectura-frontend-avanzada / chapter 4</span>
+            <nav className="shell__nav" aria-label="Pages">
+              <a href="/">home: 4 plugins</a>
+              <a href="/care">care: 2 plugins</a>
+            </nav>
+          </div>
           {children}
         </div>
       </body>
