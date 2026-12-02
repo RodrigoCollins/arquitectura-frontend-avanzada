@@ -3,13 +3,17 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BlockSlot } from './block-slot';
 import { loadBlockData } from './load-block';
+import { reportFallback } from './report-fallback';
 
 vi.mock('next/cache', () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }));
 vi.mock('next/navigation', () => ({ unstable_rethrow: vi.fn() }));
 vi.mock('./load-block', { spy: true });
+vi.mock('./report-fallback', { spy: true });
 
-const render = async (element: Parameters<typeof BlockSlot>[0]) =>
-  renderToStaticMarkup(await BlockSlot(element));
+type SlotProps = Parameters<typeof BlockSlot>[0];
+/** The stored input defaults to the block itself: most cases do not look at it. */
+const render = async ({ raw, ...element }: Omit<SlotProps, 'raw'> & { raw?: unknown }) =>
+  renderToStaticMarkup(await BlockSlot({ ...element, raw: raw ?? element.block }));
 
 const unknownType: FallbackBlock = {
   type: FALLBACK_TYPE,
@@ -97,5 +101,20 @@ describe('BlockSlot', () => {
       showFallbacks: false,
     });
     expect(html).toBe('');
+  });
+
+  it('keeps the stored input as the raw of a load fallback, and reports only the reason', async () => {
+    vi.mocked(loadBlockData).mockRejectedValueOnce(new Error('catalog down'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    // As stored: `columns` omitted. The resolved block carries its default.
+    const stored = { type: 'product-grid', version: 1, props: { productIds: ['MUG-2'] } };
+    await render({
+      id: 'grid-1',
+      block: { type: 'product-grid', version: 1, props: { columns: 3, productIds: ['MUG-2'] } },
+      raw: stored,
+      showFallbacks: false,
+    });
+    expect(vi.mocked(reportFallback).mock.calls[0]?.[0].raw).toBe(stored);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('MUG-2');
   });
 });

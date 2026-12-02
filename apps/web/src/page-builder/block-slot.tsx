@@ -38,10 +38,13 @@ const FALLBACK_TAG = '~fallback';
 export async function BlockSlot({
   id,
   block,
+  raw,
   showFallbacks,
 }: {
   id: string;
   block: AppBlock | FallbackBlock;
+  /** The block as stored, before resolution: the `raw` of a fallback made here. */
+  raw: unknown;
   showFallbacks: boolean;
 }) {
   const fallbackOf = (fallback: FallbackBlock) =>
@@ -75,7 +78,7 @@ export async function BlockSlot({
         stage: 'load',
         message: messageOf(error),
       },
-      raw: block,
+      raw,
     };
     reportFallback(fallback);
     return fallbackOf(fallback);

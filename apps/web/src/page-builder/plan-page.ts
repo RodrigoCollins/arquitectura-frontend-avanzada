@@ -4,10 +4,12 @@ import type { StoredBlock } from '../content/content-source';
 export interface PlannedBlock<B> {
   readonly id: string;
   readonly block: B | FallbackBlock;
+  /** The input it was stored as: the `raw` of a fallback the renderer makes for it later. */
+  readonly raw: unknown;
 }
 
 /**
- * Pairs each resolved block with the id it was stored under. `resolvePage` keeps the order and
+ * Pairs each resolved block with the id and the input it was stored under. `resolvePage` keeps the order and
  * the length of the page, a fallback in place of each bad block, so the index is the pairing.
  * In production a fallback renders nothing: it is left out here, before any Suspense boundary.
  */
@@ -17,9 +19,9 @@ export function planPage<B extends { readonly type: string }>(
   { showFallbacks }: { readonly showFallbacks: boolean },
 ): readonly PlannedBlock<B>[] {
   return resolved.flatMap((block, index) => {
-    const id = stored[index]?.id;
-    if (id === undefined) return [];
+    const entry = stored[index];
+    if (entry === undefined) return [];
     if (block.type === FALLBACK_TYPE && !showFallbacks) return [];
-    return [{ id, block }];
+    return [{ id: entry.id, block, raw: entry.block }];
   });
 }

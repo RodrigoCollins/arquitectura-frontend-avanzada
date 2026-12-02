@@ -49,6 +49,11 @@ export type FallbackReason =
 export interface FallbackBlock {
   readonly type: typeof FALLBACK_TYPE;
   readonly reason: FallbackReason;
+  /**
+   * The block as stored, before validation or migration: the input `resolveBlock` received, or,
+   * for a `load` fallback the renderer makes, the stored input of the block whose loader threw.
+   * It may carry personal data: log the reason, not this.
+   */
   readonly raw: unknown;
 }
 

@@ -23,18 +23,20 @@ export async function PageRenderer({ slug }: { slug: string }) {
       <header className="page__header">
         <h1 className="page__title">{page.title}</h1>
       </header>
-      {planPage(page.blocks, blocks, { showFallbacks: SHOW_FALLBACKS }).map(({ id, block }) => (
-        <Suspense
-          key={id}
-          fallback={
-            <div className="block-skeleton" aria-busy="true">
-              Loading block:{id}
-            </div>
-          }
-        >
-          <BlockSlot id={id} block={block} showFallbacks={SHOW_FALLBACKS} />
-        </Suspense>
-      ))}
+      {planPage(page.blocks, blocks, { showFallbacks: SHOW_FALLBACKS }).map(
+        ({ id, block, raw }) => (
+          <Suspense
+            key={id}
+            fallback={
+              <div className="block-skeleton" aria-busy="true">
+                Loading block:{id}
+              </div>
+            }
+          >
+            <BlockSlot id={id} block={block} raw={raw} showFallbacks={SHOW_FALLBACKS} />
+          </Suspense>
+        ),
+      )}
     </article>
   );
 }
