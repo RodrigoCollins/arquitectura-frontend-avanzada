@@ -1,6 +1,7 @@
 import { viewOf } from '@afa/blocks-react';
 import { FALLBACK_TYPE, type FallbackBlock } from '@afa/registry';
 import { unstable_rethrow } from 'next/navigation';
+import type { ReactNode } from 'react';
 import { FallbackView } from './fallback-view';
 import { loadBlockData } from './load-block';
 import { type AppBlock, appViews, hasLoader } from './registry';
@@ -14,9 +15,25 @@ function messageOf(error: unknown): string {
   }
 }
 
+/** The labelled section of one block, with its type and id as a tag. */
+function BlockFrame({ id, tag, children }: { id: string; tag: string; children: ReactNode }) {
+  return (
+    <section className="block" aria-label={`Block ${id}`}>
+      <span className="block__tag" aria-hidden="true">
+        {tag} · block:{id}
+      </span>
+      {children}
+    </section>
+  );
+}
+
+const FALLBACK_TAG = '~fallback';
+
 /**
- * One block: its view, after its cached data when it has a loader. The page renders each slot in
- * its own Suspense boundary, so a slow loader delays its block and no other.
+ * One block in its frame: its view, after its cached data when it has a loader. The page renders
+ * each slot in its own Suspense boundary, so a slow loader delays its block and no other. The
+ * frame is rendered here, after the data, so a block that renders nothing in production (a
+ * fallback, a loader that threw) leaves no empty section behind.
  */
 export async function BlockSlot({
   id,
@@ -27,11 +44,22 @@ export async function BlockSlot({
   block: AppBlock | FallbackBlock;
   showFallbacks: boolean;
 }) {
-  if (block.type === FALLBACK_TYPE) {
-    return showFallbacks ? <FallbackView id={id} fallback={block} /> : null;
-  }
+  const fallbackOf = (fallback: FallbackBlock) =>
+    showFallbacks ? (
+      <BlockFrame id={id} tag={FALLBACK_TAG}>
+        <FallbackView id={id} fallback={fallback} />
+      </BlockFrame>
+    ) : null;
+  if (block.type === FALLBACK_TYPE) return fallbackOf(block);
+  const tag = `${block.type}@${block.version}`;
   const View = viewOf(appViews, block.type);
-  if (!hasLoader(block.type)) return <View props={block.props} />;
+  if (!hasLoader(block.type)) {
+    return (
+      <BlockFrame id={id} tag={tag}>
+        <View props={block.props} />
+      </BlockFrame>
+    );
+  }
   let data: unknown;
   try {
     data = await loadBlockData(id, block);
@@ -50,7 +78,11 @@ export async function BlockSlot({
       raw: block,
     };
     reportFallback(fallback);
-    return showFallbacks ? <FallbackView id={id} fallback={fallback} /> : null;
+    return fallbackOf(fallback);
   }
-  return <View props={block.props} data={data} />;
+  return (
+    <BlockFrame id={id} tag={tag}>
+      <View props={block.props} data={data} />
+    </BlockFrame>
+  );
 }

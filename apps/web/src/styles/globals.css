@@ -74,6 +74,8 @@ a {
 }
 
 .block-skeleton {
+  /* Stands where the block's frame will be: the same outer spacing as .block's padding. */
+  margin: var(--space-5) var(--space-4) var(--space-4);
   min-height: 10rem;
   background: var(--color-skeleton);
   font: var(--text-tag) / 1.4 var(--font-mono);

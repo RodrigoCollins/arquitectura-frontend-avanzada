@@ -30,6 +30,18 @@ describe('BlockSlot', () => {
     expect(loadBlockData).not.toHaveBeenCalled();
   });
 
+  it('frames a rendered block in its labelled section, tagged with its type and id', async () => {
+    const html = await render({
+      id: 'hero-1',
+      block: { type: 'hero', version: 1, props: { title: 'Sale' } },
+      showFallbacks: false,
+    });
+    expect(html).toMatch(/^<section class="block" aria-label="Block hero-1">/);
+    expect(html).toContain(
+      '<span class="block__tag" aria-hidden="true">hero@1 · block:hero-1</span>',
+    );
+  });
+
   it('renders a block with a loader from its props and its loaded data', async () => {
     const html = await render({
       id: 'grid-1',
@@ -43,6 +55,8 @@ describe('BlockSlot', () => {
 
   it('shows a fallback as an accessible note in development', async () => {
     const html = await render({ id: 'promo-1', block: unknownType, showFallbacks: true });
+    expect(html).toMatch(/^<section class="block" aria-label="Block promo-1">/);
+    expect(html).toContain('~fallback · block:promo-1');
     expect(html).toContain('role="note"');
     expect(html).toContain('promo-1');
     expect(html).toContain('unknown-type');
@@ -61,6 +75,7 @@ describe('BlockSlot', () => {
       showFallbacks: true,
     });
     expect(html).toContain('role="note"');
+    expect(html).toContain('~fallback · block:grid-1');
     expect(warn).toHaveBeenCalledExactlyOnceWith(
       '[block-fallback]',
       JSON.stringify({
@@ -71,5 +86,16 @@ describe('BlockSlot', () => {
         message: 'catalog down',
       }),
     );
+  });
+
+  it('renders nothing in production when a loader throws: no section, no tag, no note', async () => {
+    vi.mocked(loadBlockData).mockRejectedValueOnce(new Error('catalog down'));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const html = await render({
+      id: 'grid-1',
+      block: { type: 'product-grid', version: 1, props: { columns: 3, productIds: ['MUG-2'] } },
+      showFallbacks: false,
+    });
+    expect(html).toBe('');
   });
 });

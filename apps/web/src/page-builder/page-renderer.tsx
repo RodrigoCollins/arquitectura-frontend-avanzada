@@ -1,4 +1,3 @@
-import { FALLBACK_TYPE } from '@afa/registry';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { BlockSlot } from './block-slot';
@@ -10,7 +9,7 @@ const SHOW_FALLBACKS = process.env.NODE_ENV !== 'production';
 
 /**
  * Renders a stored page: resolves it through the registry (validation, migration, fallback),
- * then gives every block its own Suspense boundary. Blocks load in parallel; each streams in as
+ * then gives every block its own Suspense boundary (the block renders its own frame). Blocks load in parallel; each streams in as
  * soon as its own data is ready, or comes from the cache with the static shell.
  */
 export async function PageRenderer({ slug }: { slug: string }) {
@@ -25,21 +24,16 @@ export async function PageRenderer({ slug }: { slug: string }) {
         <h1 className="page__title">{page.title}</h1>
       </header>
       {planPage(page.blocks, blocks, { showFallbacks: SHOW_FALLBACKS }).map(({ id, block }) => (
-        <section key={id} className="block" aria-label={`Block ${id}`}>
-          <span className="block__tag" aria-hidden="true">
-            {block.type === FALLBACK_TYPE ? '~fallback' : `${block.type}@${block.version}`} · block:
-            {id}
-          </span>
-          <Suspense
-            fallback={
-              <div className="block-skeleton" aria-busy="true">
-                Loading block:{id}
-              </div>
-            }
-          >
-            <BlockSlot id={id} block={block} showFallbacks={SHOW_FALLBACKS} />
-          </Suspense>
-        </section>
+        <Suspense
+          key={id}
+          fallback={
+            <div className="block-skeleton" aria-busy="true">
+              Loading block:{id}
+            </div>
+          }
+        >
+          <BlockSlot id={id} block={block} showFallbacks={SHOW_FALLBACKS} />
+        </Suspense>
       ))}
     </article>
   );
