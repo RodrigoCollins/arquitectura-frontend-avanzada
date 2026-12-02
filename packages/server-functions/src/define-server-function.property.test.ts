@@ -30,18 +30,26 @@ const runtimeOf = (user: User | null): ServerRuntime<User> => ({
   errorId: () => 'err',
 });
 
+/**
+ * An object whose `id` getter throws. `fc.toStringMethod` names it, so a failing run prints the
+ * counterexample instead of throwing from the getter while fast-check formats it.
+ */
+const throwingGetter = Object.defineProperty(
+  { [fc.toStringMethod]: () => '{ get id() { throw new Error("getter") } }' },
+  'id',
+  {
+    enumerable: true,
+    get() {
+      throw new Error('getter');
+    },
+  },
+);
+
 /** Any value a caller could send, including objects whose getters throw. */
 const hostile = fc.oneof(
   fc.anything(),
   fc.record({ id: fc.string(), count: fc.oneof(fc.integer(), fc.double(), fc.string()) }),
-  fc.constant(
-    Object.defineProperty({}, 'id', {
-      enumerable: true,
-      get() {
-        throw new Error('getter');
-      },
-    }),
-  ),
+  fc.constant(throwingGetter),
 );
 
 const principal = fc.constantFrom<User | null>(null, { role: 'editor' }, { role: 'viewer' });
