@@ -18,6 +18,29 @@ const BLOCK_TYPE_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
  */
 export const MAX_BLOCK_TYPE_LENGTH = 58;
 
+/**
+ * How long a block's loaded data may be served from a cache. The names are the preset profiles
+ * of Next.js `cacheLife` (16.x); the registry only carries the name, the renderer applies it.
+ */
+export type CacheLifeProfile = 'seconds' | 'minutes' | 'hours' | 'days' | 'weeks' | 'max';
+
+/**
+ * The cache strategy of a block with a loader. `tags` names the data the block read (for example
+ * `product:SKU-1`), so a change to that data can invalidate it; the renderer adds the tag of the
+ * block instance (`blockTag(id)`) on top. A tag never starts with `block:`, which is reserved.
+ */
+export interface BlockCache<P> {
+  readonly tags: (props: P) => readonly string[];
+  readonly life: CacheLifeProfile;
+}
+
+/**
+ * A server-side data loader: the props of the block in, serializable data out. `context` carries
+ * the ports the loader needs (a catalog, a CMS client); the app supplies them, the registry never
+ * imports an adapter.
+ */
+export type BlockLoader<P> = (props: P, context: never) => Promise<unknown>;
+
 /** One published version of a block: the version number and the schema that validates it. */
 export interface VersionEntry<
   V extends number = number,
@@ -38,6 +61,8 @@ export interface AnyBlockDefinition {
   readonly description?: string;
   readonly component?: (props: never) => unknown;
   readonly migrate?: AnyMigration;
+  readonly load?: (props: never, context: never) => Promise<unknown>;
+  readonly cache?: BlockCache<never>;
   /** Type-only: every version of this block, oldest first. Never present at run time. */
   readonly '~versions'?: VersionEntry;
 }
@@ -61,6 +86,7 @@ export interface BlockDefinition<
   V extends number,
   S extends StandardSchemaV1,
   H extends VersionEntry = VersionEntry<V, S>,
+  L extends BlockLoader<Props<S>> = never,
 > {
   readonly type: T;
   readonly version: V;
@@ -68,6 +94,8 @@ export interface BlockDefinition<
   readonly description?: string;
   readonly component?: (props: Props<S>) => unknown;
   readonly migrate?: AnyMigration;
+  readonly load?: L;
+  readonly cache?: BlockCache<Props<S>>;
   readonly '~versions'?: H;
 }
 
@@ -76,6 +104,7 @@ export interface BlockConfig<
   V extends number,
   S extends StandardSchemaV1,
   P extends AnyBlockDefinition,
+  L extends BlockLoader<Props<S>>,
 > {
   readonly type: T;
   readonly version: V;
@@ -86,6 +115,13 @@ export interface BlockConfig<
   readonly component?: (props: Props<S>) => unknown;
   /** Only from the same type, one version back: `from` is checked against `PredecessorOf`. */
   readonly migrate?: Migration<P & PredecessorOf<NoInfer<T>, NoInfer<V>>, S>;
+  /**
+   * Server-only data the block needs beyond its props, resolved by the renderer inside a cache
+   * scope. It receives the validated OUTPUT props; what it returns must be serializable.
+   */
+  readonly load?: L;
+  /** Required with `load`: how its data is tagged and how long it lives. */
+  readonly cache?: BlockCache<Props<S>>;
 }
 
 type BuildTuple<N extends number, Acc extends readonly unknown[] = []> = Acc['length'] extends N
@@ -119,7 +155,9 @@ export class BlockDefinitionError extends Error {
       | 'INVALID_VERSION'
       | 'MIGRATION_TYPE_MISMATCH'
       | 'MIGRATION_VERSION_GAP'
-      | 'MIGRATION_WITHOUT_UP',
+      | 'MIGRATION_WITHOUT_UP'
+      | 'LOAD_WITHOUT_CACHE'
+      | 'CACHE_WITHOUT_LOAD',
     message: string,
   ) {
     super(`${code}: ${message}`);
@@ -135,7 +173,12 @@ export function defineBlock<
   const V extends number,
   S extends StandardSchemaV1,
   P extends AnyBlockDefinition = never,
->(config: BlockConfig<T, V, S, P>): BlockDefinition<T, V, S, VersionsOf<P> | VersionEntry<V, S>> {
+  // The default is the constraint itself: a block without a loader gets it (`HasLoader` tells the
+  // two apart). A `never` default would stop TypeScript from typing an inline `load`'s props.
+  L extends BlockLoader<Props<S>> = BlockLoader<Props<S>>,
+>(
+  config: BlockConfig<T, V, S, P, L>,
+): BlockDefinition<T, V, S, VersionsOf<P> | VersionEntry<V, S>, L> {
   if (config.type === FALLBACK_TYPE) {
     throw new BlockDefinitionError('RESERVED_TYPE', `"${FALLBACK_TYPE}" is the fallback type.`);
   }
@@ -178,6 +221,19 @@ export function defineBlock<
         `"${config.type}" v${config.version} migrates from v${migrate.from.version} without an up function.`,
       );
     }
+  }
+  // An uncached loader would run on every request and could not be invalidated per block.
+  if (config.load !== undefined && config.cache === undefined) {
+    throw new BlockDefinitionError(
+      'LOAD_WITHOUT_CACHE',
+      `"${config.type}" v${config.version} has a loader without a cache strategy (cache: { tags, life }).`,
+    );
+  }
+  if (config.load === undefined && config.cache !== undefined) {
+    throw new BlockDefinitionError(
+      'CACHE_WITHOUT_LOAD',
+      `"${config.type}" v${config.version} declares a cache strategy but no loader.`,
+    );
   }
   return Object.freeze({ ...config });
 }

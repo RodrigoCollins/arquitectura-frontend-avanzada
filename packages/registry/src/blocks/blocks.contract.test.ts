@@ -1,7 +1,9 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { VALID_PROPS } from '../__testing__/valid-props';
+import { VALID_PROPS, validBlockWhere } from '../__testing__/valid-props';
+import { BLOCK_TAG_PREFIX } from '../load';
 import { exampleRegistry } from '.';
 
 /**
@@ -85,6 +87,43 @@ describe('registered blocks contract', () => {
     expect(
       missing,
       `Forgotten: step 4 of "Adding a block version". Add the new version to VALID_PROPS in src/__testing__/valid-props.ts: ${missing.join(', ')}`,
+    ).toEqual([]);
+  });
+});
+
+describe('block loaders contract', () => {
+  const loaded = exampleRegistry.definitions.filter((definition) => definition.load !== undefined);
+
+  it('every block with a loader declares a cache strategy', () => {
+    const missing = loaded
+      .filter((definition) => definition.cache === undefined)
+      .map((definition) => definition.type);
+    expect(
+      missing,
+      `Forgotten: step 2 of "Adding a loader to a block". Declare cache: { tags, life } next to load: ${missing.join(', ')}`,
+    ).toEqual([]);
+  });
+
+  it('every cache tag a loader declares is its own: non-empty, no spaces, never block:', async () => {
+    const offending: string[] = [];
+    for (const definition of loaded) {
+      const latest = (type: string, version: number) =>
+        type === definition.type && version === definition.version;
+      for (const raw of fc.sample(validBlockWhere(latest), 50)) {
+        const resolved = await exampleRegistry.resolveBlock(raw);
+        if (!resolved.ok) continue;
+        // The registry erases `cache.tags` to `never` props; these are this block's output props.
+        const tags = definition.cache?.tags(resolved.value.props as never) ?? [];
+        for (const tag of tags) {
+          if (tag === '' || /\s/.test(tag) || tag.startsWith(BLOCK_TAG_PREFIX)) {
+            offending.push(`${definition.type}: ${JSON.stringify(tag)}`);
+          }
+        }
+      }
+    }
+    expect(
+      [...new Set(offending)].slice(0, 5),
+      `Forgotten: step 2 of "Adding a loader to a block". Name each tag after the data it covers (e.g. product:<id>); ${BLOCK_TAG_PREFIX} is reserved for block instances`,
     ).toEqual([]);
   });
 });

@@ -1,9 +1,12 @@
 export {
   type AnyBlockDefinition,
   type AnyMigration,
+  type BlockCache,
   type BlockConfig,
   type BlockDefinition,
   BlockDefinitionError,
+  type BlockLoader,
+  type CacheLifeProfile,
   defineBlock,
   FALLBACK_TYPE,
   MAX_BLOCK_TYPE_LENGTH,
@@ -13,6 +16,7 @@ export {
   type RawProps,
   type VersionEntry,
 } from './define-block';
+export { BLOCK_TAG_PREFIX, blockTag, type LoadPlan, loadPlanOf } from './load';
 export {
   type BlockIssue,
   createRegistry,
@@ -41,6 +45,9 @@ export type {
   BlockDocumentOf,
   DefinitionsOf,
   HasDefinitions,
+  HasLoader,
+  LoadContext,
+  LoadedDataOf,
   PageDocument,
   ResolvedBlock,
   ResolvedBlockOf,

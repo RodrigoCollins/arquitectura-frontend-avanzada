@@ -37,8 +37,11 @@ export type FallbackReason =
       readonly type: string;
       /** The version the stage ran for: the one validated, or the one migrated FROM. */
       readonly version: number;
-      /** `read`: a getter or proxy trap of the input threw; `migrate`: an `up` threw. */
-      readonly stage: 'read' | 'validate' | 'migrate';
+      /**
+       * `read`: a getter or proxy trap of the input threw; `migrate`: an `up` threw; `load`: the
+       * block's loader (or its cache tags) threw while the renderer loaded its data.
+       */
+      readonly stage: 'read' | 'validate' | 'migrate' | 'load';
       readonly message: string;
     };
 

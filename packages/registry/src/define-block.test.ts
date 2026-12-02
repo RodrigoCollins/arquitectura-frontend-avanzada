@@ -79,4 +79,27 @@ describe('defineBlock', () => {
       }),
     ).toThrowError(expect.objectContaining({ code: 'MIGRATION_VERSION_GAP' }));
   });
+
+  it('keeps a server loader and its cache strategy', () => {
+    const load = async (props: { text: string }) => ({ length: props.text.length });
+    const cache = {
+      tags: (props: { text: string }) => [`note:${props.text}`],
+      life: 'hours',
+    } as const;
+    const block = defineBlock({ type: 'note', version: 1, schema, load, cache });
+    expect(block.load).toBe(load);
+    expect(block.cache).toBe(cache);
+  });
+
+  it('rejects a loader without a cache strategy with LOAD_WITHOUT_CACHE', () => {
+    expect(() =>
+      defineBlock({ type: 'note', version: 1, schema, load: async () => ({}) }),
+    ).toThrowError(expect.objectContaining({ code: 'LOAD_WITHOUT_CACHE' }));
+  });
+
+  it('rejects a cache strategy without a loader with CACHE_WITHOUT_LOAD', () => {
+    expect(() =>
+      defineBlock({ type: 'note', version: 1, schema, cache: { tags: () => [], life: 'max' } }),
+    ).toThrowError(expect.objectContaining({ code: 'CACHE_WITHOUT_LOAD' }));
+  });
 });
