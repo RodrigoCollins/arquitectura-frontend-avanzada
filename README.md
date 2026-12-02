@@ -14,7 +14,7 @@ añade una pieza a este repositorio y no reemplaza lo anterior.
 | --- | --- | --- |
 | 2. El registry de componentes tipado | `packages/registry` | Disponible |
 | 3. Page builder sobre Server Components | `apps/web`, `packages/blocks-react` y los loaders del registry | Disponible |
-| 4. Slots y plugins | `definePlugin` y puntos de extensión tipados | Pendiente |
+| 4. Slots y plugins | `packages/plugins`, los plugins de `apps/web` y la prueba de bundle | Disponible |
 | 12. UI generativa | servidor MCP que expone el registry | Pendiente |
 
 El resto de los capítulos se suma en el mismo orden que el libro.
@@ -71,6 +71,38 @@ PREVIEW_SECRET=dev npm run dev
 
 Abre http://localhost:3000 y, para la vista previa, http://localhost:3000/api/preview?secret=dev.
 
+## Capítulo 4: slots y plugins
+
+El page builder tiene ahora puntos de extensión tipados, y los plugins los rellenan sin que el
+host los conozca:
+
+- `@afa/plugins` (`packages/plugins`) no depende de React ni de Next.js. Exporta `definePlugin`,
+  `createPluginHost` y dos interfaces vacías, `Slots` y `Register`, que la aplicación amplía con
+  *module augmentation* (fusión de declaraciones). `apps/web/src/plugin-host/slots.ts` declara
+  tres slots: `page.actions` (cabecera de la página), `block.toolbar` (marco de cada bloque) y
+  `sidebar.panels` (pestañas de la barra lateral, cada una con su `label`). Si un plugin
+  contribuye a un slot que no existe, lee props que el slot no pasa u omite la `label` de un
+  panel, el código no compila. Los tests de tipos lo comprueban con `@ts-expect-error`.
+- Las contribuciones se ordenan siempre igual, por `order` y después por id del plugin, sin que
+  importe el orden en que la ruta los activa. Un test de propiedades lo comprueba con fast-check.
+  Dos plugins con el mismo id lanzan `DUPLICATE_ID` al cargar el módulo.
+- Cada contribución se renderiza en el servidor por defecto. Solo cruza a `'use client'` su parte
+  interactiva, que recibe datos planos: el botón de compartir y el panel de notas.
+- `host.render` nunca lanza. Si un `when` o un `render` falla, esa contribución se convierte en un
+  fallback que se reporta igual que el de un bloque: en desarrollo es una nota accesible y en
+  producción no se pinta. En el navegador cada contribución va dentro de un error boundary propio.
+- La barra lateral guarda cada panel en un `<Activity>` de React 19. Un panel oculto conserva su
+  estado: una nota a medio escribir sigue ahí al volver a su pestaña. El HTML del servidor solo
+  lleva el panel visible.
+- Cada ruta activa sus plugins en su propio `plugins.ts`. `/` activa cuatro (`share`,
+  `edit-in-cms`, `outline` y `notes`) y `/care` solo dos. Un test de contrato recorre el grafo de
+  imports de cada ruta y demuestra que solo alcanza, en el servidor y en el bundle de cliente, los
+  plugins que activa: el panel de notas no viaja con `/care`. El enlace al CMS solo aparece en la
+  vista previa.
+
+Para añadir un plugin, sigue "Adding a plugin" en `AGENTS.md` o la skill
+`.claude/skills/add-plugin/`.
+
 ## Cómo ejecutarlo
 
 Necesitas Node 24 (`.nvmrc`).
@@ -93,8 +125,9 @@ falla con un mensaje `Forgotten:` que nombra el paso olvidado. Los pasos están 
 ## Configuración para agentes
 
 `AGENTS.md` es la única fuente de instrucciones para agentes de código. `CLAUDE.md`,
-`.github/copilot-instructions.md` y `.cursor/rules/agents.mdc` solo apuntan a ese archivo. La
-skill `.claude/skills/add-block/` describe el camino para añadir un bloque. El capítulo 16 del
+`.github/copilot-instructions.md` y `.cursor/rules/agents.mdc` solo apuntan a ese archivo. Las
+skills `.claude/skills/add-block/` y `.claude/skills/add-plugin/` describen el camino para añadir
+un bloque y un plugin. El capítulo 16 del
 libro explica por qué está organizado así.
 
 ## Licencia
@@ -113,6 +146,9 @@ comes from this repository, tested in CI. Chapter 2 is `@afa/registry`, a block 
 Standard Schema with inferred props, versioned blocks with typed migrations, an audited fallback
 that never throws, and an export of block schemas as LLM tool definitions. Chapter 3 adds a
 Next.js 16 app that renders each block in its own Suspense boundary. Each block's server loader
-is cached under `block:<id>`, the only client island is one button, and preview publishes a single
-block with `updateTag`. Run `npm ci && npm run verify` on Node 24. Agent instructions live in
+is cached under `block:<id>`, the only block island is one button, and preview publishes a single
+block with `updateTag`. Chapter 4 adds `@afa/plugins`: typed extension points declared by module
+augmentation, plugins that render on the server and ship only their interactive part, sidebar
+panels kept in `<Activity>`, and a contract test proving a route ships only the plugins it
+enables. Run `npm ci && npm run verify` on Node 24. Agent instructions live in
 `AGENTS.md`. Code under the MIT license.

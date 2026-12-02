@@ -21,11 +21,15 @@ book excerpts this code, so a change here is a change to the book: keep it small
   `loadPlanOf`, `blockTag`, `LoadContext`). Its core depends only on the `@standard-schema/spec`
   types; zod (and valibot in one test) appear only in blocks and tests. No React, no Next.js.
 - `packages/blocks-react` (`@afa/blocks-react`, chapter 3): one React Server Component per block
-  (`exampleViews`), plus the only client island, `add-to-cart.tsx`.
-- `apps/web` (`@afa/web`, chapter 3): Next.js 16.4.6 App Router with Cache Components
+  (`exampleViews`), plus one client island, `add-to-cart.tsx`.
+- `packages/plugins` (`@afa/plugins`, chapter 4): `definePlugin`, `createPluginHost` (order,
+  duplicate ids, guarded `render`), and the `Slots` and `Register` interfaces the host augments.
+  Framework-free: it imports nothing outside itself.
+- `apps/web` (`@afa/web`, chapters 3 and 4): Next.js 16.4.6 App Router with Cache Components
   (`cacheComponents: true`, `partialPrefetching: true`), React 19.3.1. The composition root of
-  the page builder: content source, catalog, renderer, preview.
-- `tooling/`: repository checks shared by the tests (`client-boundary.ts`).
+  the page builder: content source, catalog, renderer, preview, the slots it declares
+  (`src/plugin-host/`) and its plugins (`src/plugins/<id>/`). Two routes: `/` and `/care`.
+- `tooling/`: repository checks shared by the tests (`client-boundary.ts`, `route-graph.ts`).
 
 ## Commands
 
@@ -181,14 +185,78 @@ In production a block that cannot render (a resolution fallback, or a loader tha
 nothing, not even its section and tag: `BlockSlot` renders the frame after the data. In
 development it shows a `role="note"` that names the block and the reason.
 
+## Plugins
+
+The page builder has three extension points, declared in `apps/web/src/plugin-host/slots.ts` by
+augmenting `Slots` of `@afa/plugins` (declaration merging): `page.actions` (the page header),
+`block.toolbar` (each block's frame, also on a fallback in development) and `sidebar.panels`
+(the sidebar's tabs; each contribution declares its tab `label`). A slot is `{ props, ...fields }`:
+`props` is what the host passes, any other field is required of every contribution. A
+contribution to an undeclared slot, one that reads props its slot does not pass, or one without
+the slot's fields does not compile (`slots.test-d.ts`, checked by `npm run typecheck`).
+
+- A plugin contributes at most one entry per slot. Order: `order` (default 0), then plugin id by
+  code point, whatever order the route lists its plugins in.
+- `render` runs on the server (it is a Server Component body) and may be async: it does its async
+  work and returns markup. Interactive parts are `'use client'` modules in the plugin's directory,
+  given plain props. Do not return an async component from `render`: an error thrown in it escapes
+  the guard.
+- `host.render` never rejects: a `when` or `render` that throws is a `PluginFallback` (`stage`
+  `when` or `render`), reported through `onFallback` (`reportPluginFallback`, one line, the reason
+  only). In development it shows as a `role="note"`; in production it renders nothing. In the
+  browser each contribution sits in `PluginBoundary`, which reports `stage: 'client'`. An error
+  boundary catches nothing in event handlers or on the server: an island catches its own handler
+  errors (see `share-button.tsx`).
+- The sidebar keeps each panel in React's `<Activity>`: a hidden panel keeps its state and DOM and
+  its Effects are cleaned up. React does not render a hidden Activity on the server, so the HTML
+  holds the first panel only; the others render in the browser.
+- A route enables plugins by importing them in its own `plugins.ts` (`createPluginHost([...],
+  { onFallback: reportPluginFallback })`) and passing the host to `PageRenderer`. Nothing else
+  imports a plugin: `plugins/catalog.ts` lists them all and only tests import it.
+  `plugins/bundle.contract.test.ts` walks each route's layouts and page (`routeGraph` of
+  `tooling/route-graph.ts`) and fails if the plugins it reaches, on the server or in its client
+  bundle, are not exactly the ones its host enables.
+
+## Adding a plugin
+
+Strict TDD: write each test first and watch it fail. The contract tests in
+`apps/web/src/plugins/plugins.contract.test.ts` and `bundle.contract.test.ts` name the step you
+forgot.
+
+1. Create `apps/web/src/plugins/<id>/`, named exactly as the plugin id (kebab-case, at most 64
+   characters), with an `index.tsx` that exports the `definePlugin` result.
+   Forgotten: `Forgotten: step 1 of "Adding a plugin"`, naming the directory without `index.tsx`
+   or the catalog plugin without a directory. A bad id throws `INVALID_ID` at module load.
+2. Write `<id>/<id>.test.tsx` first: render the plugin through `createPluginHost([plugin])` and
+   `host.render(slot, props)`, then `renderToStaticMarkup` of the node (see `outline.test.tsx`).
+   Forgotten: `Forgotten: step 2 of "Adding a plugin"`.
+3. Write `definePlugin({ id, description, slots: { '<slot>': { render, order?, when? } } })`
+   against the slots of `plugin-host/slots.ts`. A slot the page builder lacks is a new entry in
+   `Slots` there plus the place that renders it (`slotItems` in `page-renderer.tsx` or
+   `block-slot.tsx`).
+   Forgotten: a type error on the contribution; an empty description throws
+   `MISSING_DESCRIPTION`, no contribution throws `NO_CONTRIBUTION`.
+4. If part of it is interactive, put that part in a `'use client'` module of the plugin's
+   directory that receives plain props, and add it to `CLIENT_ISLANDS` (see "Client islands").
+   Forgotten: `client-boundary.contract.test.ts` fails until it is listed.
+5. Add the plugin to `pluginCatalog` in `apps/web/src/plugins/catalog.ts`.
+   Forgotten: `Forgotten: step 5 of "Adding a plugin"`; two plugins with one id throw
+   `DUPLICATE_ID` there.
+6. Enable it on a route: add it to `createPluginHost([...])` in `apps/web/src/app/<route>/plugins.ts`
+   (create that file for a route that has none). Never import a plugin from anywhere else.
+   Forgotten: nothing renders, by design. Imported elsewhere: `bundle.contract.test.ts` fails
+   with `Forgotten: step 6 of "Adding a plugin"`, naming the route.
+7. Style it in `apps/web/src/styles/globals.css` with the tokens, then run `npm run verify`.
+
 ## Client islands
 
 `'use client'` marks a module and everything it imports as client code. Rules:
 
-- Only a block's interactive part is an island, and it receives plain data as props (two strings
-  for `AddToCart`), never a server module.
+- Only a block's or a plugin's interactive part is an island, and it receives plain data as props
+  (two strings for `AddToCart` and `ShareButton`), never a server module. A Server Component may
+  pass it rendered markup as a prop (`PanelTabs` receives each panel as `content`).
 - A server module that must never reach a client bundle starts with `import 'server-only'`
-  (`content.ts`, `catalog.ts`, `registry.ts`, `load-block.ts`, `get-page.ts`).
+  (`content.ts`, `catalog.ts`, `registry.ts`, `load-block.ts`, `get-page.ts`, `is-preview.ts`).
 - `apps/web/src/client-boundary.contract.test.ts` follows the value imports, dynamic `import()`
   and `require()` of every `'use client'` module (relative paths and `@afa/*` exports) and fails,
   with the chain, on `server-only`, `next/cache`, `next/headers` or `node:*`. It stops at a
@@ -200,9 +268,10 @@ development it shows a `role="note"` that names the block and the reason.
 ## Core boundaries
 
 `packages/registry/src/*.ts` (outside `blocks/` and tests) may import only relative modules and
-`import type` from `@standard-schema/spec`. Dynamic `import()` and `require()` count as imports
-(`importsOf` of `tooling/client-boundary.ts`).
-Forgotten: `boundaries.contract.test.ts` fails, naming the file and the import.
+`import type` from `@standard-schema/spec`. `packages/plugins/src/*.ts` (outside tests) may
+import only relative modules. Dynamic `import()` and `require()` count as imports (`importsOf` of
+`tooling/client-boundary.ts`).
+Forgotten: each package's `boundaries.contract.test.ts` fails, naming the file and the import.
 
 ## Planned
 
@@ -218,13 +287,23 @@ Known gaps, left for later on purpose; do not work around them in a block:
   final phase misses). The draft renders correctly. Revisit on the next Next.js release.
 - The TanStack Start version of the renderer (composite components) that the chapter compares.
 - AI blocks that stream through the same Suspense boundaries (chapter 12 thread).
+- Plugins enabled per page from the CMS. Enabling is static (a route's `plugins.ts`), because only
+  a static import decides a bundle; a CMS flag could only switch off plugins its route already
+  ships. A runtime toggle would filter the host's ids before `render`.
+- A run-time check of slot names: slots exist only as types, so a plugin written in JavaScript
+  may name a slot nothing renders (it is ignored). A host that loads third-party plugins would
+  pass its slot names to `createPluginHost` and reject unknown ones.
+- A browser test of `<Activity>` keeping a hidden panel's state. The unit suite has no DOM and the
+  repository installs no browser; the behaviour is React's (react.dev, `<Activity>`), and the tests
+  check what the page builder owns: which panel is visible and what the server HTML holds.
 
 ## Skills
 
 - `.claude/skills/add-block/SKILL.md`: "Adding a block" and "Adding a loader to a block", as a
   skill.
-- Planned with their chapters: add a plugin (4), add a remote (9), migrate a block version
-  (its own skill once migrations carry data from the CMS).
+- `.claude/skills/add-plugin/SKILL.md`: "Adding a plugin", as a skill.
+- Planned with their chapters: add a remote (9), migrate a block version (its own skill once
+  migrations carry data from the CMS).
 
 ## MCP
 
