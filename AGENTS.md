@@ -55,11 +55,21 @@ Strict TDD: write each test first and watch it fail. The contract tests in
    Forgotten: the contract test fails with `Forgotten: step 2 of "Adding a block"`.
 3. Write the schema and `defineBlock({ type, version: 1, schema, description, component })`. The
    component props are inferred from the schema output; never write a props interface by hand.
-   The `description` becomes the LLM tool description, so write it for a model.
+   The type has at most 58 characters, so its tool name `block_<type>` fits the 64 that LLM APIs
+   allow (`defineBlock` throws `INVALID_TYPE` otherwise). The `description` becomes the LLM tool
+   description, so write it for a model.
+   Forgotten: a registered block without a non-empty `description` fails the contract test with
+   `Forgotten: step 3 of "Adding a block"`, naming the block.
 4. Add the definition to `createRegistry([...])` in `packages/registry/src/blocks/index.ts`.
    Forgotten: the contract test fails with `Forgotten: step 4 of "Adding a block"`, naming the
    directory.
-5. Run `npm run verify`. The tool catalog test (`tool-definition.test.ts`) exports every
+5. Add an arbitrary of valid input props for the block to `VALID_PROPS` in
+   `packages/registry/src/__testing__/valid-props.ts`. The property tests
+   (`registry.property.test.ts`) derive `validBlock` from it: every valid block resolves, resolving
+   is idempotent, and migrating equals storing the latest version.
+   Forgotten: the contract test fails with `Forgotten: step 5 of "Adding a block"`, naming the
+   block.
+6. Run `npm run verify`. The tool catalog test (`tool-definition.test.ts`) exports every
    registered block as a tool with no edit; it fails if the schema cannot be expressed in JSON
    Schema (for example a `z.date()`): use a string format instead.
 
@@ -74,8 +84,11 @@ Strict TDD: write each test first and watch it fail. The contract tests in
 3. Register only the latest version in `createRegistry`; older versions are reached through
    `migrate.from`.
    Forgotten: registering two versions of one type throws `DUPLICATE_TYPE`.
-4. Add the migration case to `<type>/<type>.test.ts` and the new version to the arbitraries of
-   `registry.property.test.ts` (resolve is idempotent; migrating equals storing the new version).
+4. Add the migration case to `<type>/<type>.test.ts` (it pins the exact output of `up`) and the
+   new version to `VALID_PROPS[<type>]` in `packages/registry/src/__testing__/valid-props.ts`
+   (resolve is idempotent; migrating equals storing the new version).
+   Forgotten: the contract test fails with `Forgotten: step 4 of "Adding a block version"`, naming
+   the type and version.
 
 ## Core boundaries
 

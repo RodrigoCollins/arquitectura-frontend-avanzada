@@ -10,8 +10,8 @@ red before making it green.
 
 ## Inputs
 
-- The block type, kebab-case (`faq`, `logo-cloud`). It is the directory name and the tool name
-  (`block_<type>`).
+- The block type, kebab-case (`faq`, `logo-cloud`), at most 58 characters. It is the directory
+  name and the tool name (`block_<type>`, at most 64).
 - What an editor or a model fills in: the props, their limits, which are optional.
 
 ## Steps
@@ -25,11 +25,13 @@ red before making it green.
 3. Write the zod schema with real limits (`min`, `max`, formats). Use `.default()` when a stored
    document may omit a field: the component then sees it as required. Avoid types JSON Schema
    cannot express (`z.date()`, `z.bigint()`, `z.custom()`): the tool catalog would skip the block.
-4. Write `description` for a model: what the block is for and when to use it.
-5. Register the definition in `createRegistry([...])` in `packages/registry/src/blocks/index.ts`.
-6. Add an arbitrary for the block to `validBlock` in
-   `packages/registry/src/registry.property.test.ts`.
-7. Run `npm run verify` until green.
+   Write `description` for a model: what the block is for and when to use it. An empty one fails
+   the contract test (step 3).
+4. Register the definition in `createRegistry([...])` in `packages/registry/src/blocks/index.ts`.
+5. Add an arbitrary of valid input props for the block to `VALID_PROPS` in
+   `packages/registry/src/__testing__/valid-props.ts`. A missing one fails the contract test
+   (step 5).
+6. Run `npm run verify` until green.
 
 ## Done when
 

@@ -1,44 +1,8 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { validBlock } from './__testing__/valid-props';
 import { exampleRegistry } from './blocks';
 import { FALLBACK_TYPE } from './define-block';
-
-const text = (maxLength: number) => fc.string({ minLength: 1, maxLength });
-const productId = fc.stringMatching(/^[A-Z0-9-]{3,32}$/);
-const href = fc.constantFrom('https://example.com', 'https://example.com/sale?x=1', 'http://a.io/');
-
-const heroProps = fc.record(
-  {
-    title: text(120),
-    subtitle: fc.string({ maxLength: 240 }),
-    cta: fc.record({ label: text(40), href }),
-  },
-  { requiredKeys: ['title'] },
-);
-const gridProps = fc.record(
-  {
-    title: fc.string({ maxLength: 120 }),
-    columns: fc.constantFrom(2, 3, 4),
-    productIds: fc.array(productId, { minLength: 1, maxLength: 24 }),
-  },
-  { requiredKeys: ['productIds'] },
-);
-const testimonialV1Props = fc.record({ quote: text(500), author: text(80) });
-const testimonialV2Props = fc.record(
-  {
-    quote: text(500),
-    author: fc.record({ name: text(80), role: text(80) }, { requiredKeys: ['name'] }),
-  },
-  { requiredKeys: ['quote', 'author'] },
-);
-
-/** Any block the example registry accepts, in any supported version. */
-const validBlock = fc.oneof(
-  heroProps.map((props) => ({ type: 'hero', version: 1, props })),
-  gridProps.map((props) => ({ type: 'product-grid', version: 1, props })),
-  testimonialV1Props.map((props) => ({ type: 'testimonial', version: 1, props })),
-  testimonialV2Props.map((props) => ({ type: 'testimonial', version: 2, props })),
-);
 
 type Resolution = Awaited<ReturnType<typeof exampleRegistry.resolveBlock>>;
 
