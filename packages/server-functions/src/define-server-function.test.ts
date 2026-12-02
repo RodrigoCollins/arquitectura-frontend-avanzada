@@ -161,6 +161,33 @@ describe('defineServerFunction', () => {
     });
   });
 
+  it('turns a session that answers undefined into null, the "nobody" the types promise', async () => {
+    const seen: unknown[] = [];
+    const whoAmI = defineServerFunction({
+      name: 'whoAmI',
+      input: z.null(),
+      policy: definePolicy<User>({
+        name: 'anyone-signed-or-not',
+        requiresPrincipal: false,
+        decide: (principal) => {
+          seen.push(principal);
+          return { allow: true };
+        },
+      }),
+      handler: async (_input, { principal }) => {
+        seen.push(principal);
+        return ok(principal === null ? 'anonymous' : principal.id);
+      },
+    });
+    // A JavaScript adapter, or one typed loosely, may resolve with no value at all.
+    const loose = { current: async () => undefined } as unknown as ServerRuntime<User>['session'];
+    await expect(whoAmI.call(null, runtime(null, { session: loose }).runtime)).resolves.toEqual({
+      ok: true,
+      value: 'anonymous',
+    });
+    expect(seen).toEqual([null, null]);
+  });
+
   it('returns a domain error of the handler as it is', async () => {
     const rename = renamePage(vi.fn(async () => fail({ code: 'UNKNOWN_PAGE', id: 'home' })));
     await expect(

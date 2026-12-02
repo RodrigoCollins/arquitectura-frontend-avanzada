@@ -228,11 +228,12 @@ export function defineServerFunction<
 
     let principal: P | null;
     try {
-      principal = await runtime.session.current();
+      // `?? null`: a session that resolves with no value means nobody, as the port's type says.
+      principal = (await runtime.session.current()) ?? null;
     } catch (error) {
       return internal('session', error);
     }
-    if (policy.requiresPrincipal && (principal === null || principal === undefined)) {
+    if (policy.requiresPrincipal && principal === null) {
       return refuse({ code: 'UNAUTHENTICATED' });
     }
 

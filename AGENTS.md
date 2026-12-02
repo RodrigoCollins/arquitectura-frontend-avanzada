@@ -338,7 +338,8 @@ send the same POST can call it, whatever the UI renders (`docs/security-sources.
 never writes logic in a `'use server'` module. It defines a server function and exposes it:
 
 - `defineServerFunction({ name, input, policy, handler })` (`packages/server-functions`). On every
-  call: read the principal through the `Session` port; if the policy `requiresPrincipal` and there
+  call: read the principal through the `Session` port (a session that resolves with `undefined`
+  is `null`, nobody, for the policy and the handler); if the policy `requiresPrincipal` and there
   is none, answer `UNAUTHENTICATED` before reading the input; validate the input with its Standard
   Schema (`INVALID_INPUT` with at most `MAX_ISSUES` issues, each a message and a path); ask the
   policy with the validated input (`FORBIDDEN`, `RATE_LIMITED`); run the handler; check that the
