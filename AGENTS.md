@@ -271,7 +271,8 @@ A token is renamed, never just removed: consumers get one deprecation period.
   (`classNames`), styled in `globals.css` with the tokens. They import only `react`
   (`packages/ui/src/boundaries.contract.test.ts`) and are Server Components: no `'use client'`.
 - `Popover` renders a `<button popovertarget>` and a `<div popover="auto" role="dialog">` named by
-  its heading, with a close button (`popovertargetaction="hide"`). The browser opens and closes
+  its heading (`h2`, or the `headingLevel` its place in the outline needs, 2 to 6), with a close
+  button (`popovertargetaction="hide"`). The browser opens and closes
   it (Escape and a click outside included), puts it in the top layer, moves the focus order into
   it and back to the trigger, and exposes the trigger-popover relation (MDN, "Using the Popover
   API"). The trigger is the popover's implicit anchor, so `position-area` places it with no

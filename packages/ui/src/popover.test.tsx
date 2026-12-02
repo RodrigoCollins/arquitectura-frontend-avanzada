@@ -33,6 +33,22 @@ describe('Popover', () => {
     expect(html).toContain(`<h2 id="${title}">Share this page</h2>`);
   });
 
+  it('takes the heading level of where it sits on the page, h2 by default', () => {
+    const at = (headingLevel?: 2 | 3 | 4 | 5 | 6) =>
+      render(
+        <Popover trigger="A" title="Share" {...(headingLevel ? { headingLevel } : {})}>
+          a
+        </Popover>,
+      ).match(/<(h\d) id="[^"]+">Share<\/\1>/)?.[1];
+    expect(at()).toBe('h2');
+    expect([3, 4, 5, 6].map((level) => at(level as 3 | 4 | 5 | 6))).toEqual([
+      'h3',
+      'h4',
+      'h5',
+      'h6',
+    ]);
+  });
+
   it('closes from a button inside it, for touch and for a screen reader', () => {
     expect(html).toMatch(
       /<button type="button" popovertarget="[^"]+" popovertargetaction="hide">Close<\/button>/i,

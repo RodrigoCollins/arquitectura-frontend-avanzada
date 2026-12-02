@@ -7,6 +7,11 @@ export interface PopoverProps {
   readonly triggerLabel?: string;
   /** The heading of the popover; it names the dialog. */
   readonly title: ReactNode;
+  /**
+   * The level of that heading, after the heading of the section the trigger sits in: `2` (the
+   * default) under the page's `h1`, `3` inside an `h2` section. Never 1: that is the page title.
+   */
+  readonly headingLevel?: 2 | 3 | 4 | 5 | 6;
   readonly closeLabel?: string;
   /** Headless: no style of its own, only the class names the app gives each part. */
   readonly classNames?: {
@@ -29,6 +34,7 @@ export function Popover({
   trigger,
   triggerLabel,
   title,
+  headingLevel = 2,
   closeLabel = 'Close',
   classNames = {},
   children,
@@ -36,6 +42,7 @@ export function Popover({
   const id = useId();
   const panelId = `${id}popover`;
   const titleId = `${id}title`;
+  const Heading = `h${headingLevel}` as const;
   return (
     <>
       <button
@@ -53,9 +60,9 @@ export function Popover({
         aria-labelledby={titleId}
         className={classNames.panel}
       >
-        <h2 id={titleId} className={classNames.title}>
+        <Heading id={titleId} className={classNames.title}>
           {title}
-        </h2>
+        </Heading>
         {children}
         <button
           type="button"
