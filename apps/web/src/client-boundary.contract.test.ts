@@ -8,6 +8,8 @@ const roots = [
   join(repo, 'packages', 'registry', 'src'),
   join(repo, 'packages', 'blocks-react', 'src'),
   join(repo, 'packages', 'plugins', 'src'),
+  join(repo, 'packages', 'tokens', 'src'),
+  join(repo, 'packages', 'ui', 'src'),
 ];
 
 /**
