@@ -26,5 +26,5 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0"
   },
-  "description": "The page builder on Server Components: per-block data, cache and streaming (chapter 3), extended by typed plugins (chapter 4)."
+  "description": "The page builder on Server Components: per-block data, cache and streaming (chapter 3), extended by typed plugins (chapter 4), styled by DTCG design tokens with a headless popover (chapter 5)."
 }
