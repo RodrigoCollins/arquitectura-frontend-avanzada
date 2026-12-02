@@ -58,6 +58,8 @@
   /* Widest the workspace grows */
   --size-measure: 68rem;
   --size-sidebar: 16rem;
+  /* Widest a popover grows */
+  --size-popover: 20rem;
   --size-rule: 1px;
   --size-focus: 2px;
   --duration-quick: 120ms;

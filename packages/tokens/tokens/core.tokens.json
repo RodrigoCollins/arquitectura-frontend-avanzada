@@ -290,6 +290,13 @@
         "unit": "rem"
       }
     },
+    "popover": {
+      "$value": {
+        "value": 20,
+        "unit": "rem"
+      },
+      "$description": "Widest a popover grows"
+    },
     "rule": {
       "$value": {
         "value": 1,

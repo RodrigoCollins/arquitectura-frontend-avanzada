@@ -101,6 +101,8 @@ export interface Tokens {
   readonly sizeMeasure: string;
   /** `--size-sidebar` (dimension). */
   readonly sizeSidebar: string;
+  /** `--size-popover` (dimension): Widest a popover grows. */
+  readonly sizePopover: string;
   /** `--size-rule` (dimension). */
   readonly sizeRule: string;
   /** `--size-focus` (dimension). */
@@ -195,6 +197,7 @@ export const cssVars: { readonly [K in TokenName]: `var(--${string})` } = {
   space6: 'var(--space-6)',
   sizeMeasure: 'var(--size-measure)',
   sizeSidebar: 'var(--size-sidebar)',
+  sizePopover: 'var(--size-popover)',
   sizeRule: 'var(--size-rule)',
   sizeFocus: 'var(--size-focus)',
   durationQuick: 'var(--duration-quick)',
@@ -267,6 +270,7 @@ export const values: { readonly [B in Brand]: { readonly [T in Theme]: Tokens } 
       space6: '4rem',
       sizeMeasure: '68rem',
       sizeSidebar: '16rem',
+      sizePopover: '20rem',
       sizeRule: '1px',
       sizeFocus: '2px',
       durationQuick: '120ms',
@@ -335,6 +339,7 @@ export const values: { readonly [B in Brand]: { readonly [T in Theme]: Tokens } 
       space6: '4rem',
       sizeMeasure: '68rem',
       sizeSidebar: '16rem',
+      sizePopover: '20rem',
       sizeRule: '1px',
       sizeFocus: '2px',
       durationQuick: '120ms',
@@ -405,6 +410,7 @@ export const values: { readonly [B in Brand]: { readonly [T in Theme]: Tokens } 
       space6: '4rem',
       sizeMeasure: '68rem',
       sizeSidebar: '16rem',
+      sizePopover: '20rem',
       sizeRule: '1px',
       sizeFocus: '2px',
       durationQuick: '120ms',
@@ -473,6 +479,7 @@ export const values: { readonly [B in Brand]: { readonly [T in Theme]: Tokens } 
       space6: '4rem',
       sizeMeasure: '68rem',
       sizeSidebar: '16rem',
+      sizePopover: '20rem',
       sizeRule: '1px',
       sizeFocus: '2px',
       durationQuick: '120ms',

@@ -326,11 +326,13 @@ a {
 
 .share {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
 
-.share button {
+.share button,
+.share__trigger {
   padding: var(--space-1) var(--space-3);
   border: var(--size-rule) solid var(--color-ink);
   background: transparent;
@@ -410,4 +412,109 @@ p.outline {
 .notes__count {
   margin: 0;
   color: var(--color-ink-muted);
+}
+
+.share__path {
+  margin: 0 0 var(--space-2);
+  color: var(--color-ink-muted);
+  overflow-wrap: anywhere;
+}
+
+/*
+ * A popover of @afa/ui. The browser opens and closes it (Escape, a click outside, its close
+ * button) and lifts it to the top layer. Its trigger is its implicit anchor, so `position-area`
+ * places it under the trigger with no script and no anchor-name; where anchor positioning is
+ * missing, it stays where the browser centres a popover. @starting-style animates the opening;
+ * the closing animates only where `overlay` can be transitioned.
+ */
+.popover {
+  width: min(var(--size-popover), calc(100vw - 2 * var(--space-3)));
+  padding: var(--space-3);
+  border: var(--rule);
+  border-top: var(--size-focus) solid var(--color-select);
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font: var(--text-tag) / var(--leading-tag) var(--face-mono);
+  opacity: 0;
+  translate: 0 calc(-1 * var(--space-1));
+  transition:
+    opacity var(--duration-calm),
+    translate var(--duration-calm),
+    overlay var(--duration-calm) allow-discrete,
+    display var(--duration-calm) allow-discrete;
+}
+
+.popover:popover-open {
+  opacity: 1;
+  translate: 0 0;
+}
+
+@starting-style {
+  .popover:popover-open {
+    opacity: 0;
+    translate: 0 calc(-1 * var(--space-1));
+  }
+}
+
+@supports (position-area: block-end) {
+  .popover {
+    inset: auto;
+    margin: var(--space-1) 0 0;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block, flip-inline;
+  }
+}
+
+.popover__title {
+  margin: 0 0 var(--space-2);
+  font: var(--font-weight-semi-bold) var(--text-tag) / var(--leading-meta) var(--face-mono);
+  letter-spacing: calc(var(--tracking-caps) * 1em);
+  text-transform: uppercase;
+}
+
+.popover__close {
+  margin-top: var(--space-3);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-select);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* The share result enters through a View Transition whose class follows its transition type. */
+::view-transition-new(.share-status-in) {
+  animation: share-status-in var(--duration-calm) ease-out;
+}
+
+::view-transition-new(.share-status-alert) {
+  animation: share-status-alert var(--duration-quick) ease-in-out 2;
+}
+
+@keyframes share-status-in {
+  from {
+    opacity: 0;
+    translate: 0 var(--space-1);
+  }
+}
+
+@keyframes share-status-alert {
+  25% {
+    translate: calc(-1 * var(--space-1)) 0;
+  }
+  75% {
+    translate: var(--space-1) 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popover {
+    transition: none;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
 }
