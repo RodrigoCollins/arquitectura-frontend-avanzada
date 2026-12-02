@@ -3,9 +3,11 @@ import { join, relative } from 'node:path';
 import { cssVars } from '@afa/tokens';
 import { buildTokens, deprecationsOf, findDeprecatedUses, sourceFiles } from '@afa/tokens/compiler';
 import { describe, expect, it } from 'vitest';
+import { customPropertyCycles, rulesOf } from '../../../../tooling/css';
 
 const repo = join(import.meta.dirname, '..', '..', '..', '..');
 const globals = readFileSync(join(import.meta.dirname, 'globals.css'), 'utf8');
+const tokensCss = readFileSync(join(repo, 'packages', 'tokens', 'generated', 'tokens.css'), 'utf8');
 const layout = readFileSync(join(import.meta.dirname, '..', 'app', 'layout.tsx'), 'utf8');
 
 const tokenNames = new Set(Object.values(cssVars).map((value) => value.slice(4, -1)));
@@ -42,6 +44,14 @@ describe('the app is styled by the tokens', () => {
     expect(
       [...new Set(unknown)],
       'Forgotten: var() names a token of packages/tokens/generated/tokens.css or a property globals.css declares',
+    ).toEqual([]);
+  });
+
+  it('declares no custom property that reads itself, directly or through others', () => {
+    const cycles = customPropertyCycles([...rulesOf(tokensCss), ...rulesOf(globals)]);
+    expect(
+      cycles.map((cycle) => cycle.join(' -> ')),
+      'Forgotten: a property that reads itself is invalid, and what reads it falls back to the initial value',
     ).toEqual([]);
   });
 

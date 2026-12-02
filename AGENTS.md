@@ -198,8 +198,13 @@ own values.
   are not compiled yet (`UNSUPPORTED_TYPE`). DTCG dimensions are `px` or `rem` only, so a value
   in `em` is a `number` token multiplied in CSS (`calc(var(--tracking-tight) * 1em)`).
 - `globals.css` only composes tokens. `apps/web/src/styles/tokens.contract.test.ts` fails on a
-  colour literal there, on a `var()` that names no token, on a token set in the app, and on a
-  deprecated token used anywhere under `apps/`.
+  colour literal there, on a `var()` that names no token, on a token set in the app, on a
+  deprecated token used anywhere under `apps/`, and on a custom property that reads itself,
+  directly or through others, in `globals.css` and `tokens.css` together (`customPropertyCycles`
+  of `tooling/css.ts`, which prints the cycle: `--face-display -> --face-display`). Such a
+  property computes to the guaranteed-invalid value, so the body text would fall back to the
+  browser's serif. A web face from `next/font` comes first and the token stack after it:
+  `--face-display: var(--font-schibsted), var(--font-display)`.
 - `src/` is pure (`boundaries.contract.test.ts`): only `build.ts` and `cli.ts` touch the disk.
   `cli.ts` runs on Node 24 as TypeScript (type stripping), which is why this package imports
   with `.ts` extensions (`allowImportingTsExtensions` in the root `tsconfig.json`) and uses no

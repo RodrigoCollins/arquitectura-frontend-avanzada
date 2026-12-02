@@ -5,11 +5,15 @@
  * wears its registry tag.
  */
 
-/* Compositions DTCG has no type for: a face after its fallback stack, clamp(), a border. */
+/*
+ * Compositions DTCG has no type for: a web face ahead of its fallback stack, clamp(), a border.
+ * next/font sets --font-schibsted and --font-jetbrains on <html> (the class of its `variable`
+ * option in the root layout); --font-display and --font-mono are the token fallback stacks.
+ */
 :root {
   color-scheme: light dark;
-  --face-display: var(--font-schibsted), var(--face-display);
-  --face-mono: var(--font-jetbrains), var(--face-mono);
+  --face-display: var(--font-schibsted), var(--font-display);
+  --face-mono: var(--font-jetbrains), var(--font-mono);
   --text-hero: clamp(var(--text-hero-min), 6vw, var(--text-hero-max));
   --rule: var(--size-rule) solid var(--color-rule);
 }
