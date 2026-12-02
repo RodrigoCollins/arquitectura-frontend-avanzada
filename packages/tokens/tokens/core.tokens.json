@@ -152,6 +152,9 @@
       "semi-bold": {
         "$value": "semi-bold"
       },
+      "bold": {
+        "$value": "bold"
+      },
       "extra-bold": {
         "$value": "extra-bold"
       }
@@ -206,11 +209,18 @@
     "snug": {
       "$value": 1.25
     },
-    "tag": {
-      "$value": 1.6
+    "meta": {
+      "$value": 1.4,
+      "$description": "Mono metadata lines"
     },
     "body": {
       "$value": 1.5
+    },
+    "tag": {
+      "$value": 1.6
+    },
+    "loose": {
+      "$value": 1.8
     }
   },
   "tracking": {
@@ -218,6 +228,9 @@
     "tight": {
       "$value": -0.03,
       "$description": "Letter spacing in em. DTCG dimensions are px or rem only, so the CSS multiplies it by 1em"
+    },
+    "snug": {
+      "$value": -0.01
     },
     "caps": {
       "$value": 0.02

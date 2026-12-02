@@ -51,6 +51,8 @@ export interface Tokens {
   readonly fontWeightMedium: string;
   /** `--font-weight-semi-bold` (fontWeight). */
   readonly fontWeightSemiBold: string;
+  /** `--font-weight-bold` (fontWeight). */
+  readonly fontWeightBold: string;
   /** `--font-weight-extra-bold` (fontWeight). */
   readonly fontWeightExtraBold: string;
   /** `--text-tag` (dimension): Block tags, toolbars and metadata, in the mono face. */
@@ -69,12 +71,18 @@ export interface Tokens {
   readonly leadingTight: string;
   /** `--leading-snug` (number). */
   readonly leadingSnug: string;
-  /** `--leading-tag` (number). */
-  readonly leadingTag: string;
+  /** `--leading-meta` (number): Mono metadata lines. */
+  readonly leadingMeta: string;
   /** `--leading-body` (number). */
   readonly leadingBody: string;
+  /** `--leading-tag` (number). */
+  readonly leadingTag: string;
+  /** `--leading-loose` (number). */
+  readonly leadingLoose: string;
   /** `--tracking-tight` (number): Letter spacing in em. DTCG dimensions are px or rem only, so the CSS multiplies it by 1em. */
   readonly trackingTight: string;
+  /** `--tracking-snug` (number). */
+  readonly trackingSnug: string;
   /** `--tracking-caps` (number). */
   readonly trackingCaps: string;
   /** `--space-1` (dimension). */
@@ -162,6 +170,7 @@ export const cssVars: { readonly [K in TokenName]: `var(--${string})` } = {
   fontWeightRegular: 'var(--font-weight-regular)',
   fontWeightMedium: 'var(--font-weight-medium)',
   fontWeightSemiBold: 'var(--font-weight-semi-bold)',
+  fontWeightBold: 'var(--font-weight-bold)',
   fontWeightExtraBold: 'var(--font-weight-extra-bold)',
   textTag: 'var(--text-tag)',
   textBody: 'var(--text-body)',
@@ -171,9 +180,12 @@ export const cssVars: { readonly [K in TokenName]: `var(--${string})` } = {
   textHeroMax: 'var(--text-hero-max)',
   leadingTight: 'var(--leading-tight)',
   leadingSnug: 'var(--leading-snug)',
-  leadingTag: 'var(--leading-tag)',
+  leadingMeta: 'var(--leading-meta)',
   leadingBody: 'var(--leading-body)',
+  leadingTag: 'var(--leading-tag)',
+  leadingLoose: 'var(--leading-loose)',
   trackingTight: 'var(--tracking-tight)',
+  trackingSnug: 'var(--tracking-snug)',
   trackingCaps: 'var(--tracking-caps)',
   space1: 'var(--space-1)',
   space2: 'var(--space-2)',
@@ -230,6 +242,7 @@ export const values: { readonly [B in Brand]: { readonly [T in Theme]: Tokens } 
       fontWeightRegular: '400',
       fontWeightMedium: '500',
       fontWeightSemiBold: '600',
+      fontWeightBold: '700',
       fontWeightExtraBold: '800',
       textTag: '0.75rem',
       textBody: '1rem',
@@ -239,9 +252,12 @@ export const values: { readonly [B in Brand]: { readonly [T in Theme]: Tokens } 
       textHeroMax: '4.5rem',
       leadingTight: '1',
       leadingSnug: '1.25',
-      leadingTag: '1.6',
+      leadingMeta: '1.4',
       leadingBody: '1.5',
+      leadingTag: '1.6',
+      leadingLoose: '1.8',
       trackingTight: '-0.03',
+      trackingSnug: '-0.01',
       trackingCaps: '0.02',
       space1: '0.25rem',
       space2: '0.5rem',
@@ -294,6 +310,7 @@ export const values: { readonly [B in Brand]: { readonly [T in Theme]: Tokens } 
       fontWeightRegular: '400',
       fontWeightMedium: '500',
       fontWeightSemiBold: '600',
+      fontWeightBold: '700',
       fontWeightExtraBold: '800',
       textTag: '0.75rem',
       textBody: '1rem',
@@ -303,9 +320,12 @@ export const values: { readonly [B in Brand]: { readonly [T in Theme]: Tokens } 
       textHeroMax: '4.5rem',
       leadingTight: '1',
       leadingSnug: '1.25',
-      leadingTag: '1.6',
+      leadingMeta: '1.4',
       leadingBody: '1.5',
+      leadingTag: '1.6',
+      leadingLoose: '1.8',
       trackingTight: '-0.03',
+      trackingSnug: '-0.01',
       trackingCaps: '0.02',
       space1: '0.25rem',
       space2: '0.5rem',
@@ -360,6 +380,7 @@ export const values: { readonly [B in Brand]: { readonly [T in Theme]: Tokens } 
       fontWeightRegular: '400',
       fontWeightMedium: '500',
       fontWeightSemiBold: '600',
+      fontWeightBold: '700',
       fontWeightExtraBold: '800',
       textTag: '0.75rem',
       textBody: '1rem',
@@ -369,9 +390,12 @@ export const values: { readonly [B in Brand]: { readonly [T in Theme]: Tokens } 
       textHeroMax: '4.5rem',
       leadingTight: '1',
       leadingSnug: '1.25',
-      leadingTag: '1.6',
+      leadingMeta: '1.4',
       leadingBody: '1.5',
+      leadingTag: '1.6',
+      leadingLoose: '1.8',
       trackingTight: '-0.03',
+      trackingSnug: '-0.01',
       trackingCaps: '0.02',
       space1: '0.25rem',
       space2: '0.5rem',
@@ -424,6 +448,7 @@ export const values: { readonly [B in Brand]: { readonly [T in Theme]: Tokens } 
       fontWeightRegular: '400',
       fontWeightMedium: '500',
       fontWeightSemiBold: '600',
+      fontWeightBold: '700',
       fontWeightExtraBold: '800',
       textTag: '0.75rem',
       textBody: '1rem',
@@ -433,9 +458,12 @@ export const values: { readonly [B in Brand]: { readonly [T in Theme]: Tokens } 
       textHeroMax: '4.5rem',
       leadingTight: '1',
       leadingSnug: '1.25',
-      leadingTag: '1.6',
+      leadingMeta: '1.4',
       leadingBody: '1.5',
+      leadingTag: '1.6',
+      leadingLoose: '1.8',
       trackingTight: '-0.03',
+      trackingSnug: '-0.01',
       trackingCaps: '0.02',
       space1: '0.25rem',
       space2: '0.5rem',

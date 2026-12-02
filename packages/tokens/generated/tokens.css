@@ -28,6 +28,7 @@
   --font-weight-regular: 400;
   --font-weight-medium: 500;
   --font-weight-semi-bold: 600;
+  --font-weight-bold: 700;
   --font-weight-extra-bold: 800;
   /* Block tags, toolbars and metadata, in the mono face */
   --text-tag: 0.75rem;
@@ -39,10 +40,14 @@
   --text-hero-max: 4.5rem;
   --leading-tight: 1;
   --leading-snug: 1.25;
-  --leading-tag: 1.6;
+  /* Mono metadata lines */
+  --leading-meta: 1.4;
   --leading-body: 1.5;
+  --leading-tag: 1.6;
+  --leading-loose: 1.8;
   /* Letter spacing in em. DTCG dimensions are px or rem only, so the CSS multiplies it by 1em */
   --tracking-tight: -0.03;
+  --tracking-snug: -0.01;
   --tracking-caps: 0.02;
   --space-1: 0.25rem;
   --space-2: 0.5rem;
