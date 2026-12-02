@@ -119,10 +119,9 @@ export function resolveImport(from: string, specifier: string): string | null {
 }
 
 /**
- * Visits every module a client bundle holds: each `'use client'` module and what it imports, by
- * value, through relative paths and `@afa/*` exports, once each. A `'use server'` module is not
- * visited (the client gets a reference to its actions). `chain` runs from the client module to the
- * visited one, both included.
+ * The callbacks of `walkClientGraph`, each optional. Their `chain` runs from the `'use client'`
+ * module to the module being visited, both included: for `serverOnly`, the module that holds the
+ * import.
  */
 interface GraphVisitor {
   /** Called once per module, before its imports are followed. */
@@ -131,6 +130,11 @@ interface GraphVisitor {
   readonly serverOnly?: (specifier: string, chain: readonly string[]) => void;
 }
 
+/**
+ * Visits every module a client bundle holds: each `'use client'` module and what it imports, by
+ * value, through relative paths and `@afa/*` exports, once each. A `'use server'` module is not
+ * visited (the client gets a reference to its actions). Calls `visitor` along the way.
+ */
 function walkClientGraph(roots: readonly string[], visitor: GraphVisitor): void {
   const visited = new Set<string>();
   const visit = (file: string, from: readonly string[]) => {
