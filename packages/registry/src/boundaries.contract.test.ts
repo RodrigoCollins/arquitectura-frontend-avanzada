@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { importsOf } from '../../../tooling/client-boundary';
 
 /**
  * The registry core is library-agnostic: it may import only the Standard Schema TYPES and its
@@ -10,15 +11,8 @@ const srcDir = import.meta.dirname;
 const coreFiles = readdirSync(srcDir).filter(
   (name) => name.endsWith('.ts') && !name.includes('.test') && !name.includes('.test-d'),
 );
-/** Every `import`/`export ... from` specifier, plus side-effect imports, either quote style. */
-const importsOf = (source: string) =>
-  [
-    ...source.matchAll(/^\s*(?:import|export)\s+(type\s+)?(?:[^'"]*?\sfrom\s+)?['"]([^'"]+)['"]/gm),
-  ].map(([, typeOnly, specifier]) => ({
-    typeOnly: typeOnly !== undefined,
-    specifier: specifier ?? '',
-  }));
 
+/** `importsOf` names static, side-effect, dynamic (`import()`) and `require()` imports alike. */
 describe('registry core boundaries', () => {
   it('finds the core modules', () => {
     expect(coreFiles).toContain('registry.ts');
