@@ -1,6 +1,8 @@
 import 'server-only';
 import { updateTag } from 'next/cache';
+import { proposeBlockFunction } from '../ai/propose-block';
 import { content } from '../content/content';
+import { appRegistry } from '../page-builder/registry';
 import { publishBlockFunction } from '../preview/publish';
 
 /**
@@ -12,4 +14,7 @@ export const serverFunctions = {
   // A Server Action is the only place `updateTag` runs: the editor's next read waits for the
   // published block instead of being served the stale one.
   publishBlock: publishBlockFunction({ content, invalidate: updateTag }),
+  // Server-only: no `'use server'` export calls it. The agent loop (chapter 12) runs it with the
+  // request's session, so a model's tool call meets the same contract as a form post.
+  proposeBlock: proposeBlockFunction(appRegistry),
 };

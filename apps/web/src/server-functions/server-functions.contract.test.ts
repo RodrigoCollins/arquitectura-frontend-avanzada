@@ -33,6 +33,7 @@ const SERVER_ACTION_MODULES = ['apps/web/src/app/actions.ts'];
  */
 const SERVER_FUNCTIONS = {
   publishBlock: 'draft-editor',
+  proposeBlock: 'draft-editor',
 };
 
 describe('server functions', () => {
