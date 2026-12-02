@@ -11,7 +11,7 @@ describe('exampleViews', () => {
     const missing = exampleRegistry.types.filter((type) => !(type in exampleViews));
     expect(
       missing,
-      `Forgotten: step 8 of "Adding a block". Add its view to exampleViews in packages/blocks-react/src/index.ts: ${missing.join(', ')}`,
+      `Forgotten: step 6 of "Adding a block". Add its view to exampleViews in packages/blocks-react/src/index.ts: ${missing.join(', ')}`,
     ).toEqual([]);
   });
 

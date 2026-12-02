@@ -1,6 +1,6 @@
 ---
 name: add-block
-description: Adds a new block type to the @afa/registry page-builder registry, test first, following the golden path in AGENTS.md. Use when asked to add, create or register a block (for example "add a faq block") in packages/registry.
+description: Adds a new block type to the @afa/registry page-builder registry and its React view, with a cached server loader when it needs data, test first, following the golden paths in AGENTS.md. Use when asked to add, create or register a block (for example "add a faq block"), or to make a block load data.
 ---
 
 # Add a block
@@ -13,6 +13,8 @@ red before making it green.
 - The block type, kebab-case (`faq`, `logo-cloud`), at most 58 characters. It is the directory
   name and the tool name (`block_<type>`, at most 64).
 - What an editor or a model fills in: the props, their limits, which are optional.
+- Whether it needs data beyond its props (products, prices, a feed): then it gets a loader.
+- Whether any part is interactive: that part, and only that part, is a client island.
 
 ## Steps
 
@@ -34,12 +36,28 @@ red before making it green.
 5. Add an arbitrary of valid input props for the block to `VALID_PROPS` in
    `packages/registry/src/__testing__/valid-props.ts`. A missing one fails the contract test
    (step 5).
-6. Run `npm run verify` until green.
+6. Write the view test in `packages/blocks-react/src/views.test.tsx`, then the view:
+   `packages/blocks-react/src/<type>.tsx`, a Server Component typed `BlockView<typeof <block>>`,
+   added to `exampleViews` in `packages/blocks-react/src/index.ts`. Markup and class names only;
+   the app's `globals.css` styles them with the tokens of `apps/web/src/styles/tokens.css`.
+7. Only if the block needs data, follow "Adding a loader to a block" in `AGENTS.md`:
+   - Write `<type>/<type>.load.test.ts` first with a fake port.
+   - Add `load: async (props, context: { readonly <port>: <Port> }) => data` and
+     `cache: { tags: (props) => ['<entity>:<id>', ...], life: 'hours' }`. Data is plain and
+     serializable; tags never start with `block:` (the renderer adds `block:<id>`).
+   - A new port: its interface beside the block, an adapter under `apps/web/src/`, and an entry in
+     `loadContext` (`apps/web/src/page-builder/registry.ts`); `npm run typecheck` names it if
+     forgotten.
+8. Only if part of it is interactive: a `'use client'` component in `packages/blocks-react/src/`
+   that takes plain props and imports nothing from the server, added to `CLIENT_ISLANDS` in
+   `apps/web/src/client-boundary.contract.test.ts`.
+9. Run `npm run verify` until green (it ends with `next build`).
 
 ## Done when
 
 - `blocks.contract.test.ts` passes (it names the forgotten step otherwise).
 - `toToolDefinitions(exampleRegistry).skipped` is empty (`tool-definition.test.ts`).
+- `views.test.tsx`, `client-boundary.contract.test.ts` and `cache-tags.contract.test.ts` pass.
 - No `any`, no hand-written props interface, no edit to a published version, no type-changing
   transform in the schema.
 
