@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { clientBoundaryViolations, clientModules } from './client-boundary';
+import { clientBoundaryViolations, clientModules, importsOf } from './client-boundary';
 
 const fixtures = join(import.meta.dirname, '__fixtures__', 'client-boundary');
 
@@ -12,12 +12,33 @@ describe('clientModules', () => {
   });
 });
 
+describe('importsOf', () => {
+  it('finds static, side-effect, re-exported, dynamic and required modules, in source order', () => {
+    const source = [
+      "import type { A } from './types';",
+      "import 'server-only';",
+      "import { b } from './b';",
+      "export * from './c';",
+      "const d = await import('./d');",
+      'const e = require("node:fs");',
+    ].join('\n');
+    expect(importsOf(source)).toEqual([
+      { specifier: './types', typeOnly: true },
+      { specifier: 'server-only', typeOnly: false },
+      { specifier: './b', typeOnly: false },
+      { specifier: './c', typeOnly: false },
+      { specifier: './d', typeOnly: false },
+      { specifier: 'node:fs', typeOnly: false },
+    ]);
+  });
+});
+
 describe('clientBoundaryViolations', () => {
-  it('accepts a client module that reaches only client-safe modules and type-only imports', () => {
+  it('accepts client-safe modules, type-only imports and Server Actions ("use server" modules)', () => {
     expect(clientBoundaryViolations([join(fixtures, 'good')])).toEqual([]);
   });
 
-  it('names a server-only import reached through a relative module, with the chain', () => {
+  it('names each server-only import a client module reaches, with the chain', () => {
     expect(
       clientBoundaryViolations([join(fixtures, 'bad')]).map((violation) => ({
         ...violation,
@@ -27,6 +48,9 @@ describe('clientBoundaryViolations', () => {
       { chain: ['/bad/island.ts'], specifier: 'node:fs' },
       { chain: ['/bad/island.ts', '/bad/data.ts'], specifier: 'server-only' },
       { chain: ['/bad/island.ts', '/bad/data.ts'], specifier: 'next/headers' },
+      { chain: ['/bad/island.ts', '/bad/inline-action.ts'], specifier: 'next/headers' },
+      { chain: ['/bad/lazy-island.ts', '/bad/late.ts'], specifier: 'server-only' },
+      { chain: ['/bad/lazy-island.ts'], specifier: 'node:path' },
     ]);
   });
 });

@@ -3,9 +3,11 @@ import { dirname, join, resolve } from 'node:path';
 
 /**
  * A static check of the server/client boundary: from every `'use client'` module, follow the
- * value imports (type-only imports are erased) through relative paths and workspace packages,
- * and report each server-only import a client bundle would reach. Bare packages other than the
- * workspace's are not followed: the forbidden list names the server entry points instead.
+ * value imports (type-only imports are erased), dynamic `import()` and `require()` through
+ * relative paths and workspace packages, and report each server-only import a client bundle would
+ * reach. A `'use server'` module is not followed: the client gets a reference to its Server
+ * Actions, never their code. Bare packages other than the workspace's are not followed: the
+ * forbidden list names the server entry points instead.
  */
 
 const SERVER_ONLY = [/^server-only$/, /^next\/cache$/, /^next\/headers$/, /^node:/];
@@ -31,26 +33,49 @@ function filesUnder(root: string): string[] {
   });
 }
 
-/** True when the first statement, after comments, is the `'use client'` directive. */
-function isClientModule(source: string): boolean {
+/** True when the first statement, after comments, is this directive (`'use client'`...). */
+function hasDirective(source: string, directive: 'use client' | 'use server'): boolean {
   const code = source.replace(/^(?:\s|\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)*/, '');
-  return /^['"]use client['"]/.test(code);
+  return new RegExp(`^['"]${directive}['"]`).test(code);
 }
 
 export function clientModules(roots: readonly string[]): string[] {
   return roots
     .flatMap(filesUnder)
-    .filter((file) => isClientModule(readFileSync(file, 'utf8')))
+    .filter((file) => hasDirective(readFileSync(file, 'utf8'), 'use client'))
     .sort();
 }
 
-/** Value imports and re-exports, plus side-effect imports; `import type` is skipped. */
-function valueImportsOf(source: string): string[] {
-  return [
-    ...source.matchAll(/^\s*(?:import|export)\s+(type\s+)?(?:[^'"]*?\sfrom\s+)?['"]([^'"]+)['"]/gm),
-  ]
-    .filter(([, typeOnly]) => typeOnly === undefined)
-    .map(([, , specifier]) => specifier ?? '');
+export interface ImportOf {
+  readonly specifier: string;
+  /** `import type` or `export type`: erased, so it reaches no bundle. */
+  readonly typeOnly: boolean;
+}
+
+const STATIC_IMPORT = /^\s*(?:import|export)\s+(type\s+)?(?:[^'"]*?\sfrom\s+)?['"]([^'"]+)['"]/gm;
+/** `import('x')` and `require('x')` with a literal specifier; a computed one cannot be followed. */
+const CALL_IMPORT = /\b(?:import|require)\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
+
+/**
+ * Every module a source names, in source order: static imports and re-exports, side-effect
+ * imports, dynamic `import()` and `require()`. Shared with the registry's boundaries test.
+ */
+export function importsOf(source: string): ImportOf[] {
+  const found = [
+    ...[...source.matchAll(STATIC_IMPORT)].map((match) => ({
+      index: match.index,
+      specifier: match[2] ?? '',
+      typeOnly: match[1] !== undefined,
+    })),
+    ...[...source.matchAll(CALL_IMPORT)].map((match) => ({
+      index: match.index,
+      specifier: match[1] ?? '',
+      typeOnly: false,
+    })),
+  ];
+  return found
+    .sort((a, b) => a.index - b.index)
+    .map(({ specifier, typeOnly }) => ({ specifier, typeOnly }));
 }
 
 function resolveFile(base: string): string | null {
@@ -88,8 +113,12 @@ export function clientBoundaryViolations(roots: readonly string[]): BoundaryViol
   const visit = (file: string, chain: readonly string[]) => {
     if (visited.has(file)) return;
     visited.add(file);
+    const source = readFileSync(file, 'utf8');
+    // A Server Action module stays on the server; a client imports a reference to its actions.
+    if (chain.length > 0 && hasDirective(source, 'use server')) return;
     const path = [...chain, file];
-    for (const specifier of valueImportsOf(readFileSync(file, 'utf8'))) {
+    for (const { specifier, typeOnly } of importsOf(source)) {
+      if (typeOnly) continue;
       if (SERVER_ONLY.some((pattern) => pattern.test(specifier))) {
         violations.push({ chain: path, specifier });
         continue;
