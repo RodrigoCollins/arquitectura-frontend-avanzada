@@ -52,7 +52,17 @@ no payload, no reproduction.
   React Server Components, "only affects extremely rare cases where responses transport multiple
   typed arrays and an attacker-controlled value"; fixed in 19.0.9, 19.1.10, 19.2.9 and 19.3.1.
   React 19.3.1, the version this repository pins, is the fixed one.
-  https://github.com/facebook/react/security/advisories/GHSA-xqc2-xf4c-x3h3
+  https://github.com/react/react/security/advisories/GHSA-xqc2-xf4c-x3h3 (the old
+  `github.com/facebook/react/...` link redirects there)
+  - CVE id checked on 2026-12-02 against three records, all of which name CVE-2026-126187: the
+    React repository advisory (published 2026-10-14, read through
+    https://api.github.com/repos/facebook/react/security-advisories/GHSA-xqc2-xf4c-x3h3), the
+    GitHub Advisory Database entry (published there 2026-11-10, critical; affected
+    `react-server-dom-webpack`, `-parcel` and `-turbopack` from 19.0.0, fixed in the four versions
+    above) https://github.com/advisories/GHSA-xqc2-xf4c-x3h3, and NVD (published 2026-11-10,
+    status "Deferred", CWE-502, CVSS 4.0 base score 9.5 critical from the GitHub CNA)
+    https://nvd.nist.gov/vuln/detail/CVE-2026-126187 (read through
+    https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2026-126187).
 - 2026-10-14, Next.js GHSA-673q-mjm6-r5xr, critical remote code execution in `use cache`
   functions returning typed arrays, fixed in 16.4.1; GHSA-p3m5-59mp-jv5r, denial of service "in
   App Router using Server Actions", fixed in 16.4.1 and 15.5.28: "Applications using Pages Router
