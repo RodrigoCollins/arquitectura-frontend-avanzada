@@ -24,4 +24,5 @@ export {
 } from './errors';
 export { isPlainData, type PlainData } from './plain-data';
 export { anyone, type Decision, type DenialCode, definePolicy, deny, type Policy } from './policy';
+export { MAX_FRAMES, type RedactedIncident, redactIncident, SafeMessageError } from './redact';
 export { fail, ok, type Result } from './result';

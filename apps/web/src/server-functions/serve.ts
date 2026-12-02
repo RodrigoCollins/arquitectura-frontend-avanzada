@@ -1,11 +1,24 @@
 import 'server-only';
-import type { AnyServerFunction, Incident, ResultOf, ServerRuntime } from '@afa/server-functions';
+import {
+  type AnyServerFunction,
+  type Incident,
+  type ResultOf,
+  redactIncident,
+  type ServerRuntime,
+} from '@afa/server-functions';
 import type { EditorPrincipal } from './policies';
 import { draftModeSession } from './session';
 
-/** Logs an internal failure on the server, with the id the client was given. */
-export function reportIncident({ errorId, fn, stage, error }: Incident): void {
-  console.error(`[server-function] ${fn} failed at ${stage} (error ${errorId})`, error);
+/**
+ * Logs an internal failure on the server, with the id the client was given: its class and stack
+ * frames, never its message (`redactIncident`; see "Security rules" in AGENTS.md).
+ */
+export function reportIncident(incident: Incident): void {
+  const { errorId, fn, stage } = incident;
+  console.error(
+    `[server-function] ${fn} failed at ${stage} (error ${errorId})`,
+    redactIncident(incident),
+  );
 }
 
 const runtime: ServerRuntime<EditorPrincipal> = {

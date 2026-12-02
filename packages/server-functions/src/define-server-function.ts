@@ -8,6 +8,7 @@ import {
 } from './errors';
 import { isPlainData, type PlainData } from './plain-data';
 import { type Decision, isPolicy, type Policy } from './policy';
+import { SafeMessageError } from './redact';
 import type { Result } from './result';
 
 /** The port to the request's identity. The host implements it (a cookie, Draft Mode, a token). */
@@ -25,7 +26,10 @@ export interface Incident {
   /** The server function's name. */
   readonly fn: string;
   readonly stage: Stage;
-  /** The thrown value, or a description of the bad output. Never sent to the client. */
+  /**
+   * The thrown value, or a `SafeMessageError` describing the bad output or decision. Never sent
+   * to the client; `redactIncident` is what a log keeps of it.
+   */
   readonly error: unknown;
 }
 
@@ -159,7 +163,8 @@ function outputProblem(value: unknown): string | null {
   }
   const code = (error as { code?: unknown }).code;
   if (typeof code !== 'string' || !DOMAIN_CODE.test(code)) {
-    return `a domain error code that is not CONSTANT_CASE: ${JSON.stringify(code)}`;
+    // The code itself stays out: it is the handler's data, and this message is logged.
+    return 'a domain error code that is not CONSTANT_CASE';
   }
   if (RESERVED.has(code)) return `a domain error that takes the contract code ${code}`;
   return null;
@@ -258,7 +263,7 @@ export function defineServerFunction<
     } catch (error) {
       return internal('policy', error);
     }
-    if (!isDecision(decision)) return internal('policy', new Error('not a decision'));
+    if (!isDecision(decision)) return internal('policy', new SafeMessageError('not a decision'));
     if (!decision.allow) return refuse({ code: decision.code });
 
     let answer: unknown;
@@ -268,7 +273,7 @@ export function defineServerFunction<
       return internal('handler', error);
     }
     const problem = outputProblem(answer);
-    if (problem !== null) return internal('output', new Error(problem));
+    if (problem !== null) return internal('output', new SafeMessageError(problem));
     // Checked by `outputProblem`: a Result of plain data whose error has a domain code.
     return answer as Answer;
   };

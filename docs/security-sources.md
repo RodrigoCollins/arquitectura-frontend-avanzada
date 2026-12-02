@@ -163,7 +163,8 @@ Each claim is a test the chapter can point to.
 - Contained: untrusted input never reaches a handler unvalidated, whatever its shape, getters
   included (`packages/server-functions/src/define-server-function.property.test.ts`).
 - Contained: an internal failure never sends its message; the client gets an error id
-  (`define-server-function.test.ts`, "INTERNAL").
+  (`define-server-function.test.ts`, "INTERNAL"), and the server log keeps its class and stack
+  frames, not its message (`redact.test.ts`, `apps/web/src/server-functions/serve.test.ts`).
 - Contained: a value that cannot cross the boundary (a function, a class instance) is a type
   error and an `INTERNAL` at run time (`define-server-function.test-d.ts`, `plain-data.test.ts`).
 - Contained: no module a client island reaches reads a non-public environment variable

@@ -10,6 +10,7 @@ import {
   isServerFunction,
   MAX_ISSUES,
   ok,
+  SafeMessageError,
   ServerFunctionDefinitionError,
   type ServerRuntime,
 } from '.';
@@ -268,7 +269,9 @@ describe('defineServerFunction', () => {
         error: { code: 'INTERNAL', errorId: 'err-1' },
       });
       expect(handler).not.toHaveBeenCalled();
-      expect(report).toHaveBeenCalledWith(expect.objectContaining({ stage: 'policy' }));
+      expect(report).toHaveBeenCalledWith(
+        expect.objectContaining({ stage: 'policy', error: new SafeMessageError('not a decision') }),
+      );
     });
 
     it.each([
@@ -285,7 +288,9 @@ describe('defineServerFunction', () => {
         ok: false,
         error: { code: 'INTERNAL', errorId: 'err-1' },
       });
-      expect(report).toHaveBeenCalledWith(expect.objectContaining({ stage: 'output' }));
+      expect(report).toHaveBeenCalledWith(
+        expect.objectContaining({ stage: 'output', error: expect.any(SafeMessageError) }),
+      );
     });
 
     it('when the schema itself throws', async () => {

@@ -32,7 +32,8 @@ book excerpts this code, so a change here is a change to the book: keep it small
 - `packages/ui` (`@afa/ui`, chapter 5): headless components on platform primitives. `Popover`
   is the HTML `popover` attribute, anchored in CSS: no JavaScript, no positioning library.
 - `packages/server-functions` (`@afa/server-functions`, chapter 6): `defineServerFunction`,
-  `definePolicy`, `anyone`, `ok`/`fail` and `isPlainData`. Server functions as public endpoints
+  `definePolicy`, `anyone`, `ok`/`fail`, `isPlainData`, and `redactIncident` with
+  `SafeMessageError` for the server log. Server functions as public endpoints
   with a contract. Framework-free: only `import type` from `@standard-schema/spec`.
 - `apps/web` (`@afa/web`, chapters 3 to 6): Next.js 16.4.6 App Router with Cache Components
   (`cacheComponents: true`, `partialPrefetching: true`), React 19.3.1. The composition root of
@@ -352,8 +353,9 @@ never writes logic in a `'use server'` module. It defines a server function and 
   run time too.
 - Anything unexpected (the session, the schema, the policy or the handler throws; the policy
   answers something that is not a decision; the output is not plain data) is
-  `{ code: 'INTERNAL', errorId }`. The error itself goes to `runtime.report` with that id
-  (`reportIncident` logs it on the server); the client never sees a message or a stack.
+  `{ code: 'INTERNAL', errorId }`. The error itself goes to `runtime.report` with that id;
+  `reportIncident` logs what `redactIncident` keeps of it (see "Security rules"). The client
+  never sees a message or a stack.
 - Policies come from `definePolicy({ name, requiresPrincipal, decide })` only, kebab-case names.
   There is no implicit public function: `anyone()` is the explicit one, named `public`. The app's
   principal is the draft-mode editor (`apps/web/src/server-functions/policies.ts`,
@@ -410,6 +412,12 @@ the step you forgot.
   the input (a well-formed id can still name a row the caller does not own).
 - Answer plain data only, shaped to what the UI shows. Never a record as stored, never a thrown
   message: `INTERNAL` carries an id.
+- Log an incident through `redactIncident` (`packages/server-functions/src/redact.ts`): the
+  error id, the function, the stage, the error's class and at most `MAX_FRAMES` stack frames.
+  Never the message of a thrown error (a driver error may quote a connection string, a library
+  the input), never a thrown value that is not an Error, never its `cause`. The one exception is
+  a `SafeMessageError`, whose author writes its message from constants; the core uses it for its
+  own checks. Support finds the rest by the error id and the frames, not by the message.
 - No module a client island reaches reads `process.env`, except `NEXT_PUBLIC_*`
   (`clientEnvReads` in `tooling/client-boundary.ts`, checked by
   `client-boundary.contract.test.ts`). A secret is read on the server and the island receives the
