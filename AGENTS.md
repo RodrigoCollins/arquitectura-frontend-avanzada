@@ -25,7 +25,13 @@ book excerpts this code, so a change here is a change to the book: keep it small
 - `packages/plugins` (`@afa/plugins`, chapter 4): `definePlugin`, `createPluginHost` (order,
   duplicate ids, guarded `render`), and the `Slots` and `Register` interfaces the host augments.
   Framework-free: it imports nothing outside itself.
-- `apps/web` (`@afa/web`, chapters 3 and 4): Next.js 16.4.6 App Router with Cache Components
+- `packages/tokens` (`@afa/tokens`, chapter 5): the design tokens, DTCG 2025.10 JSON in
+  `tokens/` (a resolver document, `tokens.resolver.json`, with a `brand` and a `theme`
+  modifier), and a small compiler in `src/` that writes `generated/tokens.css` (custom properties
+  per brand and theme) and `generated/tokens.ts` (typed names and values). No Style Dictionary.
+- `packages/ui` (`@afa/ui`, chapter 5): headless components on platform primitives. `Popover`
+  is the HTML `popover` attribute, anchored in CSS: no JavaScript, no positioning library.
+- `apps/web` (`@afa/web`, chapters 3 to 5): Next.js 16.4.6 App Router with Cache Components
   (`cacheComponents: true`, `partialPrefetching: true`), React 19.3.1. The composition root of
   the page builder: content source, catalog, renderer, preview, the slots it declares
   (`src/plugin-host/`) and its plugins (`src/plugins/<id>/`). Two routes: `/` and `/care`.
@@ -40,6 +46,10 @@ Run from the repository root:
 - `npm run typecheck`: `tsc --noEmit` over the packages, then `next typegen` and `tsc` over
   `apps/web`.
 - `npm test`: Vitest, behaviour and type tests (packages, `apps/web` and `tooling`).
+- `npm run tokens`: compiles the DTCG sources into `packages/tokens/generated/`, then warns
+  (`warning DEPRECATED_TOKEN`) about every deprecated token still used under `apps/`.
+- `npm run tokens:codemod [-- <paths>]`: rewrites the uses of deprecated tokens to their
+  replacements (default `apps/`).
 - `npm run build`: `next build` of `apps/web`. It fails on a Cache Components error (uncached data
   outside Suspense) and on a type error.
 - `npm run verify`: all of the above, cheapest first, ending with `npm run build`. CI runs
@@ -155,6 +165,118 @@ applies them with `'use cache'`, `cacheTag` and `cacheLife`.
 5. Run `npm run verify`. `cache-tags.contract.test.ts` checks the seed content against the
    Next.js limits (128 tags per `cacheTag` call, 256 characters per tag): a tag over them is
    dropped with only a warning, and preview could no longer invalidate that block.
+
+## Design tokens
+
+The app's whole visual identity (the Registry look of the book cover: block outlines, mono block
+tags, a selection blue, one orange accent) comes from `packages/tokens`. Three layers:
+
+- `core.tokens.json`: primitives (`palette.*`, `font.*`, `text.*`, `space.*`, `size.*`,
+  `leading.*`, `tracking.*`, `duration.*`). Nothing outside the package reads a palette token.
+- `brand/<brand>.tokens.json`: what changes per identity (`brand.select.*`, `brand.accent.*`).
+  `registry` (default) and `mono`.
+- `theme/<theme>.tokens.json`: the semantic colours the app reads (`color.*`), as aliases.
+  `light` (default) and `dark`.
+
+The resolver merges core, the brand, the theme and `compat.tokens.json` (deprecated names) in
+that order, then resolves the aliases (Resolver module 2025.10, sections 4.1.4 and 6.3). The CSS
+keeps an alias as `var(--target)`, so the base rule `:root` sets every token and the other rules
+set only what differs: `:root[data-theme="dark"]`, `:root[data-brand="mono"]`, their
+combination, and `@media (prefers-color-scheme: dark) { :root:not([data-theme]) }`.
+`css.test.ts` checks, with fast-check, that this cascade gives every brand and theme exactly its
+own values.
+
+- `generated/` is committed, not built in `verify`: the app, `tsc` and a reader of the
+  repository (and the book) need it without a step, and `tokens.contract.test.ts` regenerates it
+  in memory and fails if the committed files differ.
+- The compiler never throws on a bad source: it returns every issue with a code (`INVALID_NAME`,
+  `INVALID_GROUP`, `MISSING_TYPE`, `INVALID_TYPE`, `UNSUPPORTED_TYPE`, `INVALID_VALUE`,
+  `UNKNOWN_REFERENCE`, `CIRCULAR_REFERENCE`, `TYPE_MISMATCH`, `NAME_COLLISION`,
+  `INVALID_RESOLVER`, `MISSING_IN_CONTEXT`), and `npm run tokens` writes nothing.
+- Stricter than DTCG on purpose: names are lowercase kebab-case (they become custom properties
+  and TypeScript keys), colours are `srgb` (the contrast check needs sRGB), and composite types
+  are not compiled yet (`UNSUPPORTED_TYPE`). DTCG dimensions are `px` or `rem` only, so a value
+  in `em` is a `number` token multiplied in CSS (`calc(var(--tracking-tight) * 1em)`).
+- `globals.css` only composes tokens. `apps/web/src/styles/tokens.contract.test.ts` fails on a
+  colour literal there, on a `var()` that names no token, on a token set in the app, and on a
+  deprecated token used anywhere under `apps/`.
+- `src/` is pure (`boundaries.contract.test.ts`): only `build.ts` and `cli.ts` touch the disk.
+  `cli.ts` runs on Node 24 as TypeScript (type stripping), which is why this package imports
+  with `.ts` extensions (`allowImportingTsExtensions` in the root `tsconfig.json`) and uses no
+  enum or parameter property.
+
+## Adding a token
+
+1. Add it to the DTCG source. A raw value is a primitive in `core.tokens.json`; what the app
+   reads is a semantic alias to it in every theme file (and every brand file, if it changes per
+   brand). Give it a `$description` in `theme/light.tokens.json` (the default theme documents the
+   generated outputs).
+   Forgotten: `tokens.contract.test.ts` fails on `compiles without issues` with
+   `MISSING_IN_CONTEXT <path>`, naming the brand and theme without it.
+2. Run `npm run tokens` and commit `packages/tokens/generated/` with the source.
+   Forgotten: `tokens.contract.test.ts` fails with `Forgotten: run npm run tokens`.
+3. If it is a text or mark colour, add its pairs to `CONTRAST_PAIRS` in
+   `packages/tokens/src/contrast-pairs.ts` (4.5 for text, 3 for a mark that is not text). They
+   are checked in every brand and theme.
+   Forgotten: nothing fails; a pair is a design decision. Review the pairs in the change.
+4. Read it with `var(--<group>-<name>)` in `apps/web/src/styles/globals.css`, or as
+   `cssVars.<key>` or `values.<brand>.<theme>.<key>` from `@afa/tokens` in TypeScript.
+   Forgotten (a typo): `tokens.contract.test.ts` of the app fails on the unknown `var()`; in
+   TypeScript, a type error.
+
+## Adding a theme or a brand
+
+1. Add the context to the `theme` or `brand` modifier of `tokens.resolver.json` and its file
+   under `theme/` or `brand/`, defining every token the other contexts of that modifier define.
+   Forgotten: `MISSING_IN_CONTEXT`.
+2. Run `npm run tokens`. The CSS gains its `[data-theme]` or `[data-brand]` rules (a `light` or
+   `dark` theme also follows `prefers-color-scheme`), the TypeScript gains the literal in `Theme`
+   or `Brand`, and the contrast tests run on the new context with no edit.
+3. Set `data-theme` or `data-brand` on `<html>` where the app should use it.
+
+## Deprecating a token
+
+A token is renamed, never just removed: consumers get one deprecation period.
+
+1. Add the new token (see "Adding a token"). Keep the old name in `compat.tokens.json` as an
+   alias of the new one with `"$deprecated": "Use {<new.path>}: <why>."`; the first reference in
+   that explanation is the replacement.
+   Forgotten (no reference): `tokens.contract.test.ts` fails with
+   `Forgotten: a $deprecated explanation names its replacement first`.
+2. Run `npm run tokens`. The TypeScript key is marked `@deprecated` (the editor strikes it
+   through), the CSS comment says so, and the command warns about every use under `apps/`.
+3. Run `npm run tokens:codemod`: it rewrites `--old-name`, `.oldKey` and `{old.path}` to the
+   replacement, whole names only (`deprecation.ts`; a string transform, because the three
+   spellings live in CSS, TypeScript and JSON, and TypeScript 7 ships no compiler API).
+   Forgotten: the app's `tokens.contract.test.ts` fails with
+   `Forgotten: run npm run tokens:codemod`, naming file and line.
+4. After the period, delete the alias from `compat.tokens.json`.
+
+`color.select-ink` became `color.on-select` this way (`25a6d45`).
+
+## Components (`@afa/ui`)
+
+- Headless: no style of its own, only the class names the app passes for each part
+  (`classNames`), styled in `globals.css` with the tokens. They import only `react`
+  (`packages/ui/src/boundaries.contract.test.ts`) and are Server Components: no `'use client'`.
+- `Popover` renders a `<button popovertarget>` and a `<div popover="auto" role="dialog">` named by
+  its heading, with a close button (`popovertargetaction="hide"`). The browser opens and closes
+  it (Escape and a click outside included), puts it in the top layer, moves the focus order into
+  it and back to the trigger, and exposes the trigger-popover relation (MDN, "Using the Popover
+  API"). The trigger is the popover's implicit anchor, so `position-area` places it with no
+  `anchor-name` and no script; `@supports (position-area: block-end)` keeps the centred popover
+  of the browser where anchor positioning is missing. React 19.3 writes `popoverTarget` with
+  its capitals; HTML attribute names are case-insensitive, so the browser reads it as
+  `popovertarget`.
+- Why not Base UI: its `Popover.Positioner` positions with Floating UI in JavaScript
+  (`@base-ui/react` 1.9.0 depends on `@floating-ui/react-dom`), and the browser already does it.
+  Base UI is the comparison in the chapter, not a dependency.
+- Motion: the open and close are CSS (`@starting-style`, `transition-behavior: allow-discrete`),
+  because the browser owns the open state: React's `<ViewTransition>` animates only an update
+  React commits inside a Transition, never a light dismiss. `<ViewTransition>` with
+  `addTransitionType` animates what React owns: the share result (`share-actions.tsx`), whose
+  class follows its type (`share-done`, `share-failed`). Both respect
+  `prefers-reduced-motion`.
 
 ## Cache tags
 
@@ -277,7 +399,8 @@ forgot.
    (create that file for a route that has none). Never import a plugin from anywhere else.
    Forgotten: nothing renders, by design. Imported elsewhere: `bundle.contract.test.ts` fails
    with `Forgotten: step 6 of "Adding a plugin"`, naming the route.
-7. Style it in `apps/web/src/styles/globals.css` with the tokens, then run `npm run verify`.
+7. Style it in `apps/web/src/styles/globals.css` with the tokens (see "Design tokens"), then run
+   `npm run verify`.
 
 ## Client islands
 
@@ -300,7 +423,9 @@ forgot.
 
 `packages/registry/src/*.ts` (outside `blocks/` and tests) may import only relative modules and
 `import type` from `@standard-schema/spec`. `packages/plugins/src/*.ts` (outside tests) may
-import only relative modules. Dynamic `import()` and `require()` count as imports (`importsOf` of
+import only relative modules. `packages/tokens/src/*.ts` (outside tests, `build.ts` and `cli.ts`)
+may import only relative modules and `../generated/`. `packages/ui/src/*` may import only `react`
+and relative modules. Dynamic `import()` and `require()` count as imports (`importsOf` of
 `tooling/client-boundary.ts`).
 Forgotten: each package's `boundaries.contract.test.ts` fails, naming the file and the import.
 
@@ -328,11 +453,29 @@ Known gaps, left for later on purpose; do not work around them in a block:
   repository installs no browser; the behaviour is React's (react.dev, `<Activity>`), and the tests
   check what the page builder owns: which panel is visible and what the server HTML holds.
 
+- A browser test of the popover (placement under its trigger, flip near an edge, Escape and a
+  click outside, focus back on the trigger) and of the share result's View Transition. The
+  repository installs no browser; `next build` and the server markup are the gates.
+- The close animation of the popover runs only where `overlay` can be transitioned (web-features
+  3.48.0: Chrome and Edge 117, not Baseline). Elsewhere it closes at once.
+- Anchor positioning is Baseline newly available for what `Popover` uses (`position-area`,
+  `position-try-fallbacks`, the implicit anchor of `popovertarget`: 2026-01-13 in web-features
+  3.48.0), while the `anchor-positioning` feature as a whole is not Baseline yet.
+- Remove `color.select-ink` from `compat.tokens.json` at the end of its deprecation period.
+- The rest of DTCG 2025.10: composite types (typography, shadow, border, transition, gradient,
+  stroke style, cubic Bézier), colour spaces other than `srgb` (OKLCH, Display P3), `$ref` JSON
+  Pointers inside a value, `$extends`, and inline sets or modifiers in a resolver's
+  `resolutionOrder`. Each is a named issue today, never silently dropped.
+- A control that sets `data-theme` and `data-brand`. The CSS and the types support both; the app
+  follows `prefers-color-scheme` and uses the default brand.
+
 ## Skills
 
 - `.claude/skills/add-block/SKILL.md`: "Adding a block" and "Adding a loader to a block", as a
   skill.
 - `.claude/skills/add-plugin/SKILL.md`: "Adding a plugin", as a skill.
+- `.claude/skills/add-token/SKILL.md`: "Adding a token", "Adding a theme or a brand" and
+  "Deprecating a token", as a skill.
 - Planned with their chapters: add a remote (9), migrate a block version (its own skill once
   migrations carry data from the CMS).
 

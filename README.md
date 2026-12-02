@@ -15,6 +15,7 @@ añade una pieza a este repositorio y no reemplaza lo anterior.
 | 2. El registry de componentes tipado | `packages/registry` | Disponible |
 | 3. Page builder sobre Server Components | `apps/web`, `packages/blocks-react` y los loaders del registry | Disponible |
 | 4. Slots y plugins | `packages/plugins`, los plugins de `apps/web` y la prueba de bundle | Disponible |
+| 5. El design system como API pública | `packages/tokens`, `packages/ui` y el estilo de `apps/web` | Disponible |
 | 12. UI generativa | servidor MCP que expone el registry | Pendiente |
 
 El resto de los capítulos se suma en el mismo orden que el libro.
@@ -103,6 +104,45 @@ host los conozca:
 Para añadir un plugin, sigue "Adding a plugin" en `AGENTS.md` o la skill
 `.claude/skills/add-plugin/`.
 
+## Capítulo 5: el design system como API pública, sobre la plataforma
+
+La identidad visual de la aplicación (la del libro: marcos de bloque, etiquetas en monoespaciada,
+un azul de selección y un solo acento naranja) sale entera de tokens de diseño. `globals.css` ya
+no elige ningún color: solo combina tokens.
+
+- `@afa/tokens` (`packages/tokens`) guarda los tokens en el formato estable del W3C Design Tokens
+  Community Group, DTCG 2025.10: primitivas (`core.tokens.json`), una capa por marca (`registry`
+  y `mono`) y otra por tema (`light` y `dark`) con los tokens semánticos como alias. Un documento
+  del módulo Resolver (`tokens.resolver.json`) dice en qué orden se combinan.
+- Un compilador pequeño en TypeScript, sin Style Dictionary, genera `generated/tokens.css` y
+  `generated/tokens.ts`. El CSS conserva cada alias como `var(--destino)`: la regla base fija todos
+  los tokens y las demás (`[data-theme]`, `[data-brand]`, `prefers-color-scheme`) solo lo que
+  cambia. El TypeScript da nombres tipados, el `var()` de cada token y sus valores por marca y
+  tema; el layout los usa para el `theme-color` del navegador.
+- El compilador nunca lanza: devuelve cada error con su código (`UNKNOWN_REFERENCE`,
+  `CIRCULAR_REFERENCE`, `TYPE_MISMATCH`, `MISSING_IN_CONTEXT`...). Los tests de propiedades con
+  fast-check comprueban que resolver alias es determinista, que se rechaza exactamente cada token
+  de un ciclo y que la cascada del CSS da a cada marca y tema sus propios valores.
+- Los tests de contrato comprueban que los archivos generados están al día, que cada token
+  semántico tiene valor en cada marca y tema, y que los pares de texto y fondo cumplen el
+  contraste AA de WCAG 2.2 en todas las combinaciones.
+- Deprecación: `color.select-ink` pasó a llamarse `color.on-select`. El nombre viejo sigue un
+  tiempo como alias con `$deprecated`. El tipo lo marca `@deprecated`, `npm run tokens` avisa de
+  cada uso, `npm run tokens:codemod` los reescribe y un test falla si queda alguno en `apps/`.
+- `@afa/ui` (`packages/ui`) tiene un `Popover` headless sin una línea de JavaScript: el atributo
+  `popover` de HTML abre, cierra (también con Escape o con un clic fuera) y gestiona el foco, y el
+  botón que lo abre es su ancla implícita, así que CSS anchor positioning (`position-area`) lo
+  coloca. Donde no hay anchor positioning, el navegador lo centra. El botón de compartir de la
+  página lo usa.
+- Base UI queda como comparación y no como dependencia: su `Popover` posiciona con Floating UI en
+  JavaScript, y aquí lo hace el navegador. La apertura se anima en CSS con `@starting-style`,
+  porque el estado abierto es del navegador. `<ViewTransition>` y `addTransitionType` de React
+  19.3 animan lo que React sí controla: el mensaje de resultado de compartir, distinto si salió
+  bien o mal.
+
+Para añadir o renombrar un token, o una marca o un tema, sigue "Adding a token" en `AGENTS.md` o
+la skill `.claude/skills/add-token/`.
+
 ## Cómo ejecutarlo
 
 Necesitas Node 24 (`.nvmrc`).
@@ -115,7 +155,7 @@ npm run verify
 `npm run verify` ejecuta, de la comprobación más barata a la más cara: Biome (lint y formato),
 `tsc` sin emitir, Vitest (tests de comportamiento, de tipos con `expectTypeOf`, de propiedades con
 fast-check y de contrato) y `next build`. También tienes `npm run lint`, `npm run typecheck`,
-`npm test` y `npm run build` por separado.
+`npm test` y `npm run build` por separado, y `npm run tokens` para regenerar los tokens.
 
 ## Tests de contrato
 
@@ -126,8 +166,8 @@ falla con un mensaje `Forgotten:` que nombra el paso olvidado. Los pasos están 
 
 `AGENTS.md` es la única fuente de instrucciones para agentes de código. `CLAUDE.md`,
 `.github/copilot-instructions.md` y `.cursor/rules/agents.mdc` solo apuntan a ese archivo. Las
-skills `.claude/skills/add-block/` y `.claude/skills/add-plugin/` describen el camino para añadir
-un bloque y un plugin. El capítulo 16 del
+skills `.claude/skills/add-block/`, `.claude/skills/add-plugin/` y `.claude/skills/add-token/`
+describen el camino para añadir un bloque, un plugin y un token. El capítulo 16 del
 libro explica por qué está organizado así.
 
 ## Licencia
@@ -150,5 +190,8 @@ is cached under `block:<id>`, the only block island is one button, and preview p
 block with `updateTag`. Chapter 4 adds `@afa/plugins`: typed extension points declared by module
 augmentation, plugins that render on the server and ship only their interactive part, sidebar
 panels kept in `<Activity>`, and a contract test proving a route ships only the plugins it
-enables. Run `npm ci && npm run verify` on Node 24. Agent instructions live in
+enables. Chapter 5 adds `@afa/tokens`, DTCG 2025.10 tokens compiled by a small tested TypeScript
+compiler into CSS custom properties per brand and theme and a typed module, with contrast checks
+and a deprecation codemod, and `@afa/ui`, a headless Popover on the HTML popover attribute,
+placed by CSS anchor positioning with no JavaScript. Run `npm ci && npm run verify` on Node 24. Agent instructions live in
 `AGENTS.md`. Code under the MIT license.

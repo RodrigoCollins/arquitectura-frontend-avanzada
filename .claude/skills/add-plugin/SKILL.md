@@ -38,8 +38,10 @@ red before making it green.
 5. Add the plugin to `pluginCatalog` in `apps/web/src/plugins/catalog.ts`.
 6. Enable it on each route that should have it: add it to `createPluginHost([...])` in
    `apps/web/src/app/<route>/plugins.ts`. Never import a plugin from any other module.
-7. Style it in `apps/web/src/styles/globals.css` with the tokens of `tokens.css`, then run
-   `npm run verify` until green (it ends with `next build`); delete `apps/web/.next` after.
+7. Style it in `apps/web/src/styles/globals.css` with the design tokens (`var(--…)` of
+   `packages/tokens/generated/tokens.css`; a new value is a token first, see the `add-token`
+   skill), then run `npm run verify` until green (it ends with `next build`); delete
+   `apps/web/.next` after.
 
 ## Done when
 
