@@ -125,6 +125,11 @@ a {
   letter-spacing: -0.01em;
 }
 
+.product-grid__empty {
+  margin: 0;
+  color: var(--color-ink-muted);
+}
+
 .product-grid__list {
   display: grid;
   grid-template-columns: repeat(var(--columns, 3), minmax(0, 1fr));

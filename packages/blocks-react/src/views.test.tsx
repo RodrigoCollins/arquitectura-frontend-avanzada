@@ -43,7 +43,42 @@ describe('exampleViews', () => {
     expect(html).toContain('data-columns="2"');
     expect(html).toContain('<span class="product__price">€49.90</span>');
     expect(html).toContain('aria-label="Add Kettle to cart"');
+  });
+
+  it('leaves out the products the catalog no longer has, counting them for monitoring', async () => {
+    const html = await render('product-grid', {
+      props: { columns: 2, productIds: ['A-1', 'GONE-1'] },
+      data: {
+        products: [{ id: 'A-1', name: 'Kettle', priceCents: 4990, currency: 'EUR' }],
+        missing: ['GONE-1'],
+      },
+    });
     expect(html).not.toContain('GONE-1');
+    expect(html.match(/<li /g)).toHaveLength(1);
+    expect(html).toContain('<section class="product-grid" data-missing="1">');
+  });
+
+  it('marks nothing when every product is found', async () => {
+    const html = await render('product-grid', {
+      props: { columns: 2, productIds: ['A-1'] },
+      data: {
+        products: [{ id: 'A-1', name: 'Kettle', priceCents: 4990, currency: 'EUR' }],
+        missing: [],
+      },
+    });
+    expect(html).not.toContain('data-missing');
+  });
+
+  it('says so in a sentence, not an empty list, when no product is available', async () => {
+    const html = await render('product-grid', {
+      props: { title: 'Bestsellers', columns: 2, productIds: ['GONE-1'] },
+      data: { products: [], missing: ['GONE-1'] },
+    });
+    expect(html).toContain('<h2 class="product-grid__title">Bestsellers</h2>');
+    expect(html).not.toContain('<ul');
+    expect(html).toContain(
+      '<p class="product-grid__empty">These products are not available right now.</p>',
+    );
   });
 });
 
