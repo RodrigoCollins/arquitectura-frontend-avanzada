@@ -199,8 +199,21 @@ the slot's fields does not compile (`slots.test-d.ts`, checked by `npm run typec
   code point, whatever order the route lists its plugins in.
 - `render` runs on the server (it is a Server Component body) and may be async: it does its async
   work and returns markup. Interactive parts are `'use client'` modules in the plugin's directory,
-  given plain props. Do not return an async component from `render`: an error thrown in it escapes
-  the guard.
+  given plain props. Never return an async component from `render`: React renders a returned
+  component after `host.render` has settled, outside its guard. In development and test,
+  `slotItems` (`plugin-host/slot-items.tsx`) turns a render whose result is a React element of an
+  async function into a `render` fallback naming the component (`render returned the async
+  component <Name>; ...`), reported through `reportPluginFallback`. It checks the returned element
+  only, not its children; production skips the check.
+- A synchronous component that `render` returns also renders outside the guard, and the host does
+  not wrap it: catching its error on the server would mean calling the component inside a guard
+  component, which also catches the exception React throws to suspend `use()`, and an error
+  boundary does not run on the server. Its error is not silent: during prerender it fails
+  `next build` (`Error occurred prerendering page "/care"`, checked with a component that throws
+  in `page.actions` and, inside a block's Suspense boundary, in `block.toolbar`). At request time
+  (a contribution that renders only in Draft Mode) it goes to Next.js's error handling, not to a
+  `PluginFallback`; no test exercises that path. `PluginBoundary` covers the browser only: an error
+  thrown while its children render on the client.
 - `host.render` never rejects: a `when` or `render` that throws is a `PluginFallback` (`stage`
   `when` or `render`), reported through `onFallback` (`reportPluginFallback`, one line, the reason
   only). In development it shows as a `role="note"`; in production it renders nothing. In the
