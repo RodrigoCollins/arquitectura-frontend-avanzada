@@ -40,6 +40,18 @@ describe('defineBlock', () => {
     ).toThrowError(expect.objectContaining({ code: 'MIGRATION_TYPE_MISMATCH' }));
   });
 
+  it('rejects a migration whose up is not a function', () => {
+    const v1 = defineBlock({ type: 'note', version: 1, schema });
+    expect(() =>
+      defineBlock({
+        type: 'note',
+        version: 2,
+        schema,
+        migrate: { from: v1, up: undefined as never },
+      }),
+    ).toThrowError(expect.objectContaining({ code: 'MIGRATION_WITHOUT_UP' }));
+  });
+
   it('rejects a migration that skips a version', () => {
     const v1: AnyBlockDefinition = defineBlock({ type: 'note', version: 1, schema });
     expect(() =>

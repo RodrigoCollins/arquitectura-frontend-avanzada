@@ -112,7 +112,8 @@ export class BlockDefinitionError extends Error {
       | 'RESERVED_TYPE'
       | 'INVALID_VERSION'
       | 'MIGRATION_TYPE_MISMATCH'
-      | 'MIGRATION_VERSION_GAP',
+      | 'MIGRATION_VERSION_GAP'
+      | 'MIGRATION_WITHOUT_UP',
     message: string,
   ) {
     super(`${code}: ${message}`);
@@ -156,6 +157,13 @@ export function defineBlock<
       throw new BlockDefinitionError(
         'MIGRATION_VERSION_GAP',
         `"${config.type}" v${config.version} migrates from v${migrate.from.version}; it must migrate from v${config.version - 1}.`,
+      );
+    }
+    // A migration without `up` would pass stored props through unchanged: never silently.
+    if (typeof migrate.up !== 'function') {
+      throw new BlockDefinitionError(
+        'MIGRATION_WITHOUT_UP',
+        `"${config.type}" v${config.version} migrates from v${migrate.from.version} without an up function.`,
       );
     }
   }
