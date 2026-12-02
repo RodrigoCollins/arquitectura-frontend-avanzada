@@ -98,3 +98,98 @@ describe('resolveBlock properties', () => {
     );
   });
 });
+
+/**
+ * Values a getter may throw, including ones whose `String()` throws too. Generated as factories:
+ * fast-check probes generated values with `in`, which a revoked proxy rejects.
+ */
+const revoked = () => {
+  const { proxy, revoke } = Proxy.revocable({}, {});
+  revoke();
+  return proxy;
+};
+const thrownValue = fc.oneof(
+  fc.anything().map((value) => () => value),
+  fc
+    .constantFrom<unknown>(new Error('getter'), Symbol('thrown'), Object.create(null), {
+      toString() {
+        throw new Error('no string');
+      },
+    })
+    .map((value) => () => value),
+  fc.constant(revoked),
+);
+
+/** A block of a registered type in which at least one field is a getter that throws. */
+const throwingBlock = fc
+  .record({
+    type: fc.constantFrom(...exampleRegistry.types),
+    version: fc.constantFrom(1, 2),
+    props: fc.anything(),
+    throwing: fc.uniqueArray(fc.constantFrom('type', 'version', 'props'), { minLength: 1 }),
+    thrown: thrownValue,
+  })
+  .map(({ throwing, thrown, ...block }) => {
+    const raw: Record<string, unknown> = { ...block };
+    for (const key of throwing) {
+      Object.defineProperty(raw, key, {
+        enumerable: true,
+        get() {
+          throw thrown();
+        },
+      });
+    }
+    return { raw, block, throwing };
+  });
+
+describe('input whose reads throw', () => {
+  it('resolveBlock falls back with the reason of the first read that threw', async () => {
+    await fc.assert(
+      fc.asyncProperty(throwingBlock, async ({ raw, block, throwing }) => {
+        const result = await exampleRegistry.resolveBlock(raw);
+        expect(result.ok).toBe(false);
+        if (result.ok) return;
+        expect(result.error.raw).toBe(raw);
+        const { reason } = result.error;
+        if (throwing.includes('type') || throwing.includes('version')) {
+          expect(reason.kind).toBe('malformed');
+        } else if (exampleRegistry.versionsOf(block.type).includes(block.version)) {
+          expect(reason).toMatchObject({ kind: 'threw', stage: 'read' });
+        } else {
+          expect(reason.kind).toBe('unsupported-version');
+        }
+      }),
+    );
+  });
+
+  it('resolvePage never rejects: one result per block, or a malformed page', async () => {
+    const blocks = fc.array(
+      fc.oneof(
+        throwingBlock.map(({ raw }) => raw),
+        fc.anything(),
+      ),
+    );
+    const page = fc.oneof(
+      blocks.map((items) => ({ raw: () => ({ blocks: items }), length: items.length })),
+      thrownValue.map((thrown) => ({
+        raw: () => ({
+          get blocks() {
+            throw thrown();
+          },
+        }),
+        length: null,
+      })),
+      fc.constant({ raw: revoked, length: null }),
+    );
+    await fc.assert(
+      fc.asyncProperty(page, async ({ raw, length }) => {
+        const result = await exampleRegistry.resolvePage(raw());
+        if (length === null) {
+          expect(result).toMatchObject({ ok: false, error: { kind: 'malformed-page' } });
+        } else {
+          expect(result.ok && result.value.blocks.length).toBe(length);
+        }
+      }),
+    );
+  });
+});

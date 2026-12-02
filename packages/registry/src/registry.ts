@@ -36,7 +36,8 @@ export type FallbackReason =
       readonly kind: 'threw';
       readonly type: string;
       readonly version: number;
-      readonly stage: 'validate' | 'migrate';
+      /** `read`: a getter or proxy trap of the input threw. */
+      readonly stage: 'read' | 'validate' | 'migrate';
       readonly message: string;
     };
 
@@ -116,12 +117,52 @@ async function validate(schema: StandardSchemaV1, value: unknown): Promise<Valid
     : { ok: false, issues: toIssues(result.issues) };
 }
 
+/** A thrown value is untrusted input too: turning it into a string may throw again. */
 function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  try {
+    return error instanceof Error ? String(error.message) : String(error);
+  } catch {
+    return 'unprintable thrown value';
+  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+  try {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+  } catch {
+    // `Array.isArray` throws on a revoked proxy: an object that cannot be read is not a block.
+    return false;
+  }
+}
+
+/**
+ * Reads one field of untrusted input. A getter or a proxy trap may throw, so every read of
+ * `raw` goes through here and a throw becomes data (the error is its message).
+ */
+function readField(record: Record<string, unknown>, key: string): Result<unknown, string> {
+  try {
+    return { ok: true, value: record[key] };
+  } catch (error) {
+    return { ok: false, error: messageOf(error) };
+  }
+}
+
+/**
+ * Copies the items of `raw.blocks` with a plain index loop: never `blocks.map`, which an own
+ * property or a proxy could replace, and every read inside one `try`.
+ */
+function blocksOf(raw: unknown): Result<readonly unknown[], string> {
+  const notAnArray = { ok: false, error: '"blocks" is not an array' } as const;
+  if (!isRecord(raw)) return notAnArray;
+  try {
+    const blocks = raw['blocks'];
+    if (!Array.isArray(blocks)) return notAnArray;
+    const items: unknown[] = [];
+    for (let index = 0; index < blocks.length; index++) items.push(blocks[index]);
+    return { ok: true, value: items };
+  } catch (error) {
+    return { ok: false, error: `reading "blocks" threw: ${messageOf(error)}` };
+  }
 }
 
 /** Walks `migrate.from` back to the oldest version: [v1, v2, ..., latest]. */
@@ -166,10 +207,21 @@ export function createRegistry<const Ds extends readonly AnyBlockDefinition[]>(
 
   const resolveBlock = async (raw: unknown): Promise<ResolveResult<D>> => {
     if (!isRecord(raw)) return fallback(raw, { kind: 'malformed', detail: 'not an object' });
-    const { type, version } = raw;
+    const typeField = readField(raw, 'type');
+    if (!typeField.ok) {
+      const detail = `reading "type" threw: ${typeField.error}`;
+      return fallback(raw, { kind: 'malformed', detail });
+    }
+    const type = typeField.value;
     if (typeof type !== 'string') {
       return fallback(raw, { kind: 'malformed', detail: '"type" is not a string' });
     }
+    const versionField = readField(raw, 'version');
+    if (!versionField.ok) {
+      const detail = `reading "version" threw: ${versionField.error}`;
+      return fallback(raw, { kind: 'malformed', detail });
+    }
+    const version = versionField.value;
     if (typeof version !== 'number' || !Number.isInteger(version)) {
       return fallback(raw, { kind: 'malformed', detail: '"version" is not an integer' });
     }
@@ -182,9 +234,13 @@ export function createRegistry<const Ds extends readonly AnyBlockDefinition[]>(
       return fallback(raw, { kind: 'unsupported-version', type, version, supported });
     }
 
+    const props = readField(raw, 'props');
+    if (!props.ok) {
+      return fallback(raw, { kind: 'threw', type, version, stage: 'read', message: props.error });
+    }
     let current: Validation;
     try {
-      current = await validate(stored.schema, raw['props']);
+      current = await validate(stored.schema, props.value);
     } catch (error) {
       return fallback(raw, {
         kind: 'threw',
@@ -235,10 +291,9 @@ export function createRegistry<const Ds extends readonly AnyBlockDefinition[]>(
   };
 
   const resolvePage = async (raw: unknown): Promise<Result<ResolvedPage<D>, PageError>> => {
-    if (!isRecord(raw) || !Array.isArray(raw['blocks'])) {
-      return { ok: false, error: { kind: 'malformed-page', detail: '"blocks" is not an array' } };
-    }
-    const results = await Promise.all(raw['blocks'].map((block: unknown) => resolveBlock(block)));
+    const blocks = blocksOf(raw);
+    if (!blocks.ok) return { ok: false, error: { kind: 'malformed-page', detail: blocks.error } };
+    const results = await Promise.all(blocks.value.map((block) => resolveBlock(block)));
     const resolved = results.map((result) => (result.ok ? result.value : result.error));
     const fallbacks = results.flatMap((result) => (result.ok ? [] : [result.error]));
     return { ok: true, value: { blocks: resolved, fallbacks } };

@@ -213,6 +213,52 @@ describe('resolveBlock', () => {
     });
   });
 
+  describe('treats input whose reads throw as data, never rejecting', () => {
+    /** A block whose `key` is a getter that throws `thrown`; the other fields are valid. */
+    const throwingOn = (key: 'type' | 'version' | 'props', thrown: unknown) =>
+      Object.defineProperty({ type: 'hero', version: 1, props: { title: 'Sale' } }, key, {
+        enumerable: true,
+        get() {
+          throw thrown;
+        },
+      });
+
+    it.each([
+      ['type', { kind: 'malformed', detail: 'reading "type" threw: getter' }],
+      ['version', { kind: 'malformed', detail: 'reading "version" threw: getter' }],
+      ['props', { kind: 'threw', type: 'hero', version: 1, stage: 'read', message: 'getter' }],
+    ] as const)('a throwing "%s" getter', async (key, reason) => {
+      const raw = throwingOn(key, new Error('getter'));
+      await expect(exampleRegistry.resolveBlock(raw)).resolves.toEqual({
+        ok: false,
+        error: { type: FALLBACK_TYPE, reason, raw },
+      });
+    });
+
+    it('a thrown value that cannot be turned into a string', async () => {
+      const unprintable = {
+        toString() {
+          throw new Error('no string');
+        },
+      };
+      await expect(
+        exampleRegistry.resolveBlock(throwingOn('props', unprintable)),
+      ).resolves.toMatchObject({
+        ok: false,
+        error: { reason: { kind: 'threw', stage: 'read', message: 'unprintable thrown value' } },
+      });
+    });
+
+    it('a revoked proxy', async () => {
+      const { proxy, revoke } = Proxy.revocable({}, {});
+      revoke();
+      await expect(exampleRegistry.resolveBlock(proxy)).resolves.toMatchObject({
+        ok: false,
+        error: { reason: { kind: 'malformed', detail: 'not an object' } },
+      });
+    });
+  });
+
   it('reports every fallback to onFallback, and survives a throwing hook', async () => {
     const seen: FallbackBlock[] = [];
     const audited = createRegistry([hero], { onFallback: (fallback) => seen.push(fallback) });
@@ -254,6 +300,41 @@ describe('resolvePage', () => {
     await expect(exampleRegistry.resolvePage(raw)).resolves.toEqual({
       ok: false,
       error: { kind: 'malformed-page', detail: '"blocks" is not an array' },
+    });
+  });
+
+  it('fails, without rejecting, when reading "blocks" or one of its items throws', async () => {
+    const getterPage = {
+      get blocks() {
+        throw new Error('getter');
+      },
+    };
+    const itemPage = {
+      blocks: Object.defineProperty([{ type: 'hero', version: 1, props: { title: 'A' } }], 0, {
+        get() {
+          throw new Error('item');
+        },
+      }),
+    };
+    await expect(exampleRegistry.resolvePage(getterPage)).resolves.toEqual({
+      ok: false,
+      error: { kind: 'malformed-page', detail: 'reading "blocks" threw: getter' },
+    });
+    await expect(exampleRegistry.resolvePage(itemPage)).resolves.toEqual({
+      ok: false,
+      error: { kind: 'malformed-page', detail: 'reading "blocks" threw: item' },
+    });
+  });
+
+  it('ignores an own "map" on the blocks array: it copies the items itself', async () => {
+    const blocks = Object.assign([{ type: 'hero', version: 1, props: { title: 'A' } }], {
+      map() {
+        throw new Error('own map');
+      },
+    });
+    await expect(exampleRegistry.resolvePage({ blocks })).resolves.toMatchObject({
+      ok: true,
+      value: { fallbacks: [] },
     });
   });
 });
