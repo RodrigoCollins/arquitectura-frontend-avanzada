@@ -17,7 +17,7 @@ export interface DeprecatedUse {
 }
 
 const names = ({ path, cssVar, key }: TokenInfo): Names => ({ path, cssVar, key });
-const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Every deprecated token, and what replaces it. */
 export function deprecationsOf(compiled: Compiled): Deprecation[] {
@@ -44,11 +44,11 @@ function patternsOf({
 }: Names): { pattern: RegExp; spelling: (n: Names) => string }[] {
   return [
     {
-      pattern: new RegExp(`(?<![\\w-])${escape(cssVar)}(?![\\w-])`, 'g'),
+      pattern: new RegExp(`(?<![\\w-])${escapeRegExp(cssVar)}(?![\\w-])`, 'g'),
       spelling: (n) => n.cssVar,
     },
-    { pattern: new RegExp(`\\.${escape(key)}(?![\\w$])`, 'g'), spelling: (n) => `.${n.key}` },
-    { pattern: new RegExp(escape(`{${path}}`), 'g'), spelling: (n) => `{${n.path}}` },
+    { pattern: new RegExp(`\\.${escapeRegExp(key)}(?![\\w$])`, 'g'), spelling: (n) => `.${n.key}` },
+    { pattern: new RegExp(escapeRegExp(`{${path}}`), 'g'), spelling: (n) => `{${n.path}}` },
   ];
 }
 

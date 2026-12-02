@@ -50,7 +50,7 @@ export function printTypeScript(compiled: Compiled, source: string): string {
     'export type TokenName = keyof Tokens;',
     '',
     '/** `var(--…)` of each token, for a style written in TypeScript. */',
-    'export const cssVars: { readonly [K in TokenName]: `var(--${string})` } = {',
+    `export const cssVars: { readonly [K in TokenName]: \`var(--\${string})\` } = {`,
     ...tokens.map((token) => `  ${token.key}: 'var(${token.cssVar})',`),
     '};',
     '',
