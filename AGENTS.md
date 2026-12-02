@@ -36,8 +36,16 @@ Run from the repository root:
 - No `any` (Biome `noExplicitAny` is an error). Erase types with `never` parameters or `unknown`,
   and keep each unavoidable cast in one place with a comment that says why it is sound.
 - `resolveBlock` and `resolvePage` never throw or reject: every failure is a `FallbackBlock` with a
-  `reason`. Definition errors (`defineBlock`, `createRegistry`) throw at module load, on purpose.
+  `reason`. The input is untrusted down to its getters: every read of it is guarded (a throwing
+  getter or proxy trap is `malformed`, or `threw` at stage `read`), and
+  `registry.property.test.ts` generates such input. Definition errors (`defineBlock`,
+  `createRegistry`) throw at module load, on purpose.
 - A published block version is never edited. Change a block by adding a version with a migration.
+- Block schemas validate and set defaults; they never transform a value into another type (no
+  string to `Date`, no string to number, no `.transform()` that reshapes). Resolution must be
+  idempotent: a resolved block is stored again, sent back by an editor or resolved twice, so its
+  output props must be valid input of the same schema. A type-changing transform breaks that, and
+  it cannot be expressed in the input JSON Schema the model is given as the tool.
 - Code, identifiers and comments in English. Conventional commits.
 - Pin dependency versions exactly, and only versions checked with `npm view <pkg> version`.
 
@@ -95,6 +103,16 @@ Strict TDD: write each test first and watch it fail. The contract tests in
 `packages/registry/src/*.ts` (outside `blocks/` and tests) may import only relative modules and
 `import type` from `@standard-schema/spec`.
 Forgotten: `boundaries.contract.test.ts` fails, naming the file and the import.
+
+## Planned
+
+Known gaps, left for later on purpose; do not work around them in a block:
+
+- A redaction hook for `FallbackBlock.raw`: a fallback keeps the raw input, which may carry
+  personal data into logs through `onFallback`.
+- Dynamic `import()` detection in `boundaries.contract.test.ts`: it checks only static imports.
+- Tighter `toolCallToBlock` typing: it returns `{ type: string; version: number }` instead of the
+  registered union.
 
 ## Skills
 

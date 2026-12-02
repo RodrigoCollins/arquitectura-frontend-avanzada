@@ -25,6 +25,9 @@ red before making it green.
 3. Write the zod schema with real limits (`min`, `max`, formats). Use `.default()` when a stored
    document may omit a field: the component then sees it as required. Avoid types JSON Schema
    cannot express (`z.date()`, `z.bigint()`, `z.custom()`): the tool catalog would skip the block.
+   Validate and set defaults only: no `.transform()` or coercion that changes a value's type.
+   Resolution must be idempotent (a resolved block is resolved again when it is stored back), so
+   the output props must be valid input of the same schema.
    Write `description` for a model: what the block is for and when to use it. An empty one fails
    the contract test (step 3).
 4. Register the definition in `createRegistry([...])` in `packages/registry/src/blocks/index.ts`.
@@ -37,6 +40,7 @@ red before making it green.
 
 - `blocks.contract.test.ts` passes (it names the forgotten step otherwise).
 - `toToolDefinitions(exampleRegistry).skipped` is empty (`tool-definition.test.ts`).
-- No `any`, no hand-written props interface, no edit to a published version.
+- No `any`, no hand-written props interface, no edit to a published version, no type-changing
+  transform in the schema.
 
 For a new version of an existing block, follow "Adding a block version" in `AGENTS.md` instead.
