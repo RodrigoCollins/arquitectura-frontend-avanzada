@@ -16,7 +16,7 @@
     "lint:fix": "biome check --write .",
     "typecheck": "tsc --noEmit -p tsconfig.json && npm run typecheck -w @afa/web",
     "test": "vitest run",
-    "verify": "npm run lint && npm run typecheck && npm test",
+    "verify": "npm run lint && npm run typecheck && npm test && npm run build",
     "build": "npm run build -w @afa/web",
     "dev": "npm run dev -w @afa/web"
   },
