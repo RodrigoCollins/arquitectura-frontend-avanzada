@@ -7,4 +7,12 @@ export {
   type PluginConfig,
   PluginDefinitionError,
 } from './define-plugin';
+export {
+  createPluginHost,
+  type PluginFallback,
+  type PluginHost,
+  type PluginHostOptions,
+  type SlotEntry,
+  type SlotOutcome,
+} from './host';
 export type { Register, Rendered, SlotName, SlotProps, Slots } from './slots';
