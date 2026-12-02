@@ -69,4 +69,37 @@ describe('serverExports', () => {
       { name: 'leaked', delegatesTo: null },
     ]);
   });
+
+  it('refuses a delegation whose argument does anything but pass a parameter on', () => {
+    const source = [
+      "'use server';",
+      '',
+      'export async function sideEffect(id: string) {',
+      '  return serve(serverFunctions.sideEffect, await db.delete(id));',
+      '}',
+      '',
+      'export async function callsOut(id: string) {',
+      '  return serve(serverFunctions.callsOut, leak(id));',
+      '}',
+      '',
+      'export async function notAParameter(formData: FormData) {',
+      '  return serve(serverFunctions.notAParameter, fieldsOf(globalForm));',
+      '}',
+      '',
+      'export async function twoArguments(id: string) {',
+      '  return serve(serverFunctions.twoArguments, id, id);',
+      '}',
+      '',
+      'export async function plainParameter(_previous: unknown, raw?: unknown) {',
+      '  return serve(serverFunctions.plainParameter, raw);',
+      '}',
+    ].join('\n');
+    expect(serverExports(source)).toEqual([
+      { name: 'sideEffect', delegatesTo: null },
+      { name: 'callsOut', delegatesTo: null },
+      { name: 'notAParameter', delegatesTo: null },
+      { name: 'twoArguments', delegatesTo: null },
+      { name: 'plainParameter', delegatesTo: 'plainParameter' },
+    ]);
+  });
 });

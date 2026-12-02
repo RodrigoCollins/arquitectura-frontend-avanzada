@@ -65,7 +65,7 @@ describe('server functions', () => {
       expect(exports.length).toBeGreaterThan(0);
       expect(
         exports.filter(({ name, delegatesTo }) => delegatesTo !== name).map(({ name }) => name),
-        'Forgotten: step 4 of "Adding a server function". An export of a "use server" module is `export async function <name>(…) { return serve(serverFunctions.<name>, …); }` and nothing else',
+        'Forgotten: step 4 of "Adding a server function". An export of a "use server" module is `export async function <name>(…) { return serve(serverFunctions.<name>, fieldsOf(<param>)); }` (or the parameter itself) and nothing else',
       ).toEqual([]);
       for (const { name } of exports) expect(Object.keys(serverFunctions)).toContain(name);
     },

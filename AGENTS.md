@@ -359,7 +359,9 @@ never writes logic in a `'use server'` module. It defines a server function and 
   `session.ts`): Draft Mode is on only after `/api/preview` checked the secret.
 - `apps/web/src/server-functions/index.ts` builds every server function with its ports
   (`serverFunctions`). `apps/web/src/app/actions.ts` is the one `'use server'` module, and each
-  export only delegates: `return serve(serverFunctions.<name>, …);`. `serve` (`serve.ts`) supplies
+  export only delegates: `return serve(serverFunctions.<name>, <param>);` or
+  `return serve(serverFunctions.<name>, fieldsOf(<param>));`, where `<param>` is a parameter of
+  the export, so nothing runs before the server function's checks. `serve` (`serve.ts`) supplies
   the session and the reporter; `fieldsOf` turns a form into a plain object for the schema.
 - `proposeBlock` is server-only (no action exports it): it takes an LLM tool call
   `{ name, input }`, maps it with `toolCallToBlock` and resolves it with `resolveBlock`. Model
@@ -388,8 +390,9 @@ the step you forgot.
    the input (ownership) goes in `decide`, never in the handler.
 4. Add it to `serverFunctions` in `apps/web/src/server-functions/index.ts`. Only if the browser
    calls it, export it from `apps/web/src/app/actions.ts` as
-   `export async function <name>(…) { return serve(serverFunctions.<name>, …); }` and nothing
-   else. Never a new `'use server'` module, never a function-level `'use server'`.
+   `export async function <name>(…) { return serve(serverFunctions.<name>, fieldsOf(formData)); }`
+   (or the parameter itself in place of `fieldsOf(formData)`) and nothing else: an argument that
+   computes anything (`await db.delete(id)`) runs before the checks and fails the contract. Never a new `'use server'` module, never a function-level `'use server'`.
    Forgotten: the contract fails with `Forgotten: step 4 of "Adding a server function"`.
 5. Add `<name>: '<policy name>'` to `SERVER_FUNCTIONS` in
    `apps/web/src/server-functions/server-functions.contract.test.ts`.

@@ -38,15 +38,27 @@ export function inlineServerDirectives(source: string): number[] {
 export interface ServerExport {
   readonly name: string;
   /**
-   * The server function its whole body delegates to (`return serve(serverFunctions.<name>, …);`),
-   * or `null` when the export is anything else: another statement, or not an async function.
+   * The server function its whole body delegates to, or `null` when the export is anything else:
+   * another statement, an argument that computes something, or not an async function. The one
+   * shape accepted is `return serve(serverFunctions.<name>, <param>);` or
+   * `return serve(serverFunctions.<name>, fieldsOf(<param>));`, where `<param>` is a parameter of
+   * the export: nothing runs before the server function's own checks.
    */
   readonly delegatesTo: string | null;
 }
 
 const EXPORT =
   /^export\s+(?!type\s|interface\s)(?:async\s+function\s+(\w+)|(?:const|let|var|function|class)\s+(\w+)|default\b)/gm;
-const DELEGATION = /^return serve\(serverFunctions\.(\w+),[^;]*\);$/;
+const DELEGATION = /^return serve\(serverFunctions\.(\w+), (?:fieldsOf\((\w+)\)|(\w+))\);$/;
+const PARAMETER = /(?:^|,)\s*(\w+)\??\s*(?::|,|$)/g;
+
+/** The names of the parameters between the parentheses of a function header. */
+function parametersOf(header: string): Set<string> {
+  const open = header.indexOf('(');
+  const close = header.lastIndexOf(')');
+  const list = open === -1 || close < open ? '' : header.slice(open + 1, close);
+  return new Set([...list.matchAll(PARAMETER)].map((match) => match[1] ?? ''));
+}
 
 /**
  * The value exports of a `'use server'` module, in source order (type exports are erased). The
@@ -59,7 +71,11 @@ export function serverExports(source: string): ServerExport[] {
     if (asyncName === undefined) return { name: match[2] ?? 'default', delegatesTo: null };
     const open = source.indexOf('{\n', match.index);
     const close = source.indexOf('\n}', open);
-    const body = open === -1 || close === -1 ? '' : source.slice(open + 1, close).trim();
-    return { name: asyncName, delegatesTo: DELEGATION.exec(body)?.[1] ?? null };
+    if (open === -1 || close === -1) return { name: asyncName, delegatesTo: null };
+    const delegation = DELEGATION.exec(source.slice(open + 1, close).trim());
+    const argument = delegation?.[2] ?? delegation?.[3];
+    const passedOn =
+      argument !== undefined && parametersOf(source.slice(match.index, open)).has(argument);
+    return { name: asyncName, delegatesTo: passedOn ? (delegation?.[1] ?? null) : null };
   });
 }

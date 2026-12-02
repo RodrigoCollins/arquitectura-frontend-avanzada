@@ -37,8 +37,9 @@ before making it green.
    validated input: write the policy with `definePolicy` in `policies.ts`.
 4. Add the function to `serverFunctions` in `apps/web/src/server-functions/index.ts`. If the
    browser calls it, export it from `apps/web/src/app/actions.ts` exactly as
-   `export async function <name>(…) { return serve(serverFunctions.<name>, …); }` (use
-   `fieldsOf(formData)` for a form). Never a new `'use server'` file, never an inline
+   `export async function <name>(…) { return serve(serverFunctions.<name>, fieldsOf(formData)); }`
+   for a form, or with the parameter itself as the argument; nothing else, not even a call or an
+   `await` inside the argument. Never a new `'use server'` file, never an inline
    `'use server'`.
 5. Add `<name>: '<policy name>'` to `SERVER_FUNCTIONS` in
    `apps/web/src/server-functions/server-functions.contract.test.ts`.
