@@ -142,6 +142,21 @@ describe('compile', () => {
     expect(codes(resolver, source)).toEqual([['NAME_COLLISION', 'a-b.c']]);
   });
 
+  it('names a group that $extends another: the compiler does not inherit, it says so', () => {
+    const source = {
+      ...files,
+      'theme/dark.json': {
+        color: {
+          $type: 'color',
+          $extends: '{color}',
+          ink: { $value: '{palette.white}' },
+          canvas: { $value: '{palette.black}' },
+        },
+      },
+    };
+    expect(codes(resolver, source)).toEqual([['UNSUPPORTED_FEATURE', 'color.$extends']]);
+  });
+
   it('names a resolver outside the subset it reads', () => {
     expect(codes({ ...resolver, version: '2024' })).toEqual([['INVALID_RESOLVER', 'version']]);
     const noDefault = {

@@ -66,4 +66,26 @@ describe('flatten', () => {
     expect(issues).toEqual([]);
     expect([...tokens.keys()]).toEqual(['color.ink']);
   });
+
+  it('names a DTCG feature it does not compile instead of ignoring it, at group or token level', () => {
+    const { tokens, issues } = flatten({
+      $extends: '{base}',
+      color: {
+        $extends: '{base.color}',
+        $deprecated: 'Use {other}.',
+        ink: { $type: 'number', $value: 1, $ref: '#/x', $root: {} },
+        $root: { $type: 'number', $value: 2 },
+      },
+    });
+    expect(issues.map(({ code, path }) => [code, path])).toEqual([
+      ['UNSUPPORTED_FEATURE', '$extends'],
+      ['UNSUPPORTED_FEATURE', 'color.$extends'],
+      ['UNSUPPORTED_FEATURE', 'color.$deprecated'],
+      ['UNSUPPORTED_FEATURE', 'color.ink.$ref'],
+      ['UNSUPPORTED_FEATURE', 'color.ink.$root'],
+      ['UNSUPPORTED_FEATURE', 'color.$root'],
+    ]);
+    expect(issues[0]?.message).toBe('"$extends" is not compiled yet.');
+    expect([...tokens.keys()]).toEqual(['color.ink']);
+  });
 });

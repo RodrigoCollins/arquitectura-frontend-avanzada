@@ -17,6 +17,14 @@ export interface DeclaredToken {
  */
 const NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+/**
+ * The `$` properties this compiler reads. Any other one (`$extends`, `$root`, `$ref`, a group's
+ * `$deprecated`) is a DTCG feature it does not compile yet, and a named issue: ignoring it would
+ * compile something other than what the source says.
+ */
+const GROUP_PROPERTIES = new Set(['$type', '$description', '$extensions']);
+const TOKEN_PROPERTIES = new Set(['$value', '$type', '$description', '$extensions', '$deprecated']);
+
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -32,11 +40,24 @@ export function flatten(tree: unknown): {
   const tokens = new Map<string, DeclaredToken>();
   const issues: TokenIssue[] = [];
 
+  const unsupported = (node: Record<string, unknown>, prefix: string, known: Set<string>) => {
+    for (const name of Object.keys(node)) {
+      if (!name.startsWith('$') || known.has(name)) continue;
+      const path = prefix === '' ? name : `${prefix}.${name}`;
+      issues.push(issue('UNSUPPORTED_FEATURE', path, `"${name}" is not compiled yet.`));
+    }
+  };
+
   const visit = (node: Record<string, unknown>, prefix: string, inherited: string | undefined) => {
     const groupType = typeof node['$type'] === 'string' ? node['$type'] : inherited;
     for (const [name, child] of Object.entries(node)) {
-      if (name.startsWith('$')) continue;
       const path = prefix === '' ? name : `${prefix}.${name}`;
+      if (name.startsWith('$')) {
+        if (!GROUP_PROPERTIES.has(name)) {
+          issues.push(issue('UNSUPPORTED_FEATURE', path, `"${name}" is not compiled yet.`));
+        }
+        continue;
+      }
       if (!NAME.test(name)) {
         issues.push(issue('INVALID_NAME', path, `"${name}" is not lowercase kebab-case.`));
         continue;
@@ -49,6 +70,7 @@ export function flatten(tree: unknown): {
         visit(child, path, groupType);
         continue;
       }
+      unsupported(child, path, TOKEN_PROPERTIES);
       const deprecated = child['$deprecated'];
       tokens.set(path, {
         path,

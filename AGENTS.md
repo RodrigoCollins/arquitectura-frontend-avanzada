@@ -190,13 +190,15 @@ own values.
   repository (and the book) need it without a step, and `tokens.contract.test.ts` regenerates it
   in memory and fails if the committed files differ.
 - The compiler never throws on a bad source: it returns every issue with a code (`INVALID_NAME`,
-  `INVALID_GROUP`, `MISSING_TYPE`, `INVALID_TYPE`, `UNSUPPORTED_TYPE`, `INVALID_VALUE`,
-  `UNKNOWN_REFERENCE`, `CIRCULAR_REFERENCE`, `TYPE_MISMATCH`, `NAME_COLLISION`,
+  `INVALID_GROUP`, `MISSING_TYPE`, `INVALID_TYPE`, `UNSUPPORTED_TYPE`, `UNSUPPORTED_FEATURE`,
+  `INVALID_VALUE`, `UNKNOWN_REFERENCE`, `CIRCULAR_REFERENCE`, `TYPE_MISMATCH`, `NAME_COLLISION`,
   `INVALID_RESOLVER`, `MISSING_IN_CONTEXT`), and `npm run tokens` writes nothing.
 - Stricter than DTCG on purpose: names are lowercase kebab-case (they become custom properties
   and TypeScript keys), colours are `srgb` (the contrast check needs sRGB), and composite types
-  are not compiled yet (`UNSUPPORTED_TYPE`). DTCG dimensions are `px` or `rem` only, so a value
-  in `em` is a `number` token multiplied in CSS (`calc(var(--tracking-tight) * 1em)`).
+  are not compiled yet (`UNSUPPORTED_TYPE`). A `$` property it does not read (`$extends`,
+  `$root`, `$ref` on a group or token, a group's `$deprecated`) is `UNSUPPORTED_FEATURE`, never
+  ignored (`flatten.ts`). DTCG dimensions are `px` or `rem` only, so a value in `em` is a
+  `number` token multiplied in CSS (`calc(var(--tracking-tight) * 1em)`).
 - `globals.css` only composes tokens. `apps/web/src/styles/tokens.contract.test.ts` fails on a
   colour the app chooses itself (a hex colour, a colour function, or any named or system colour
   of CSS Color 4; `transparent`, `currentColor` and `inherit` choose none), there or in an
@@ -471,8 +473,9 @@ Known gaps, left for later on purpose; do not work around them in a block:
 - Remove `color.select-ink` from `compat.tokens.json` at the end of its deprecation period.
 - The rest of DTCG 2025.10: composite types (typography, shadow, border, transition, gradient,
   stroke style, cubic Bézier), colour spaces other than `srgb` (OKLCH, Display P3), `$ref` JSON
-  Pointers inside a value, `$extends`, and inline sets or modifiers in a resolver's
-  `resolutionOrder`. Each is a named issue today, never silently dropped.
+  Pointers inside a value, `$extends` and `$root` (`UNSUPPORTED_FEATURE`), and inline sets or
+  modifiers in a resolver's `resolutionOrder`. Each is a named issue today, never silently
+  dropped.
 - A control that sets `data-theme` and `data-brand`. The CSS and the types support both; the app
   follows `prefers-color-scheme` and uses the default brand.
 

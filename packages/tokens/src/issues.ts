@@ -13,6 +13,8 @@ export type TokenIssueCode =
   | 'INVALID_TYPE'
   /** A type or value the format defines and this compiler does not output yet. */
   | 'UNSUPPORTED_TYPE'
+  /** A DTCG property this compiler does not read yet (`$extends`, `$root`, a group's `$deprecated`). */
+  | 'UNSUPPORTED_FEATURE'
   /** A `$value` that does not match its type. */
   | 'INVALID_VALUE'
   /** `{a.b}` names no token. */
