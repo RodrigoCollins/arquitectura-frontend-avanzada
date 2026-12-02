@@ -6,7 +6,8 @@
   "license": "MIT",
   "exports": {
     ".": "./src/index.ts",
-    "./blocks": "./src/blocks/index.ts"
+    "./blocks": "./src/blocks/index.ts",
+    "./blocks/*": "./src/blocks/*/index.ts"
   },
   "dependencies": {
     "@standard-schema/spec": "1.1.0"
