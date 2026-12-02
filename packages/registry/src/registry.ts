@@ -166,14 +166,34 @@ function blocksOf(raw: unknown): Result<readonly unknown[], string> {
   }
 }
 
-/** Walks `migrate.from` back to the oldest version: [v1, v2, ..., latest]. */
-function chainOf(latest: AnyBlockDefinition): readonly AnyBlockDefinition[] {
-  const chain: AnyBlockDefinition[] = [];
-  for (let current: AnyBlockDefinition | undefined = latest; current; ) {
-    chain.unshift(current);
-    current = current.migrate?.from;
+/** One step of a chain: the version it produces and the `up` that produces its input. */
+interface MigrationStep {
+  readonly definition: AnyBlockDefinition;
+  readonly up: (previous: unknown) => unknown;
+}
+
+/**
+ * Every version of one type. A step always carries its `up`, so a later version without a
+ * migration cannot be represented and resolution has no pass-through branch to get wrong.
+ */
+interface VersionChain {
+  /** [v1, v2, ..., latest]: the oldest, then the definition of each step. */
+  readonly definitions: readonly AnyBlockDefinition[];
+  /** `steps[i]` migrates `definitions[i]` into `definitions[i + 1]`. */
+  readonly steps: readonly MigrationStep[];
+}
+
+/** Walks `migrate.from` back to the oldest version. */
+function chainOf(latest: AnyBlockDefinition): VersionChain {
+  const steps: MigrationStep[] = [];
+  let oldest = latest;
+  for (let migrate = oldest.migrate; migrate !== undefined; migrate = oldest.migrate) {
+    // `up` was type-checked against this exact pair of schemas in defineBlock; the registry
+    // erases it to `(previous: never) => unknown`, so it is widened back here, once.
+    steps.unshift({ definition: oldest, up: migrate.up as (previous: unknown) => unknown });
+    oldest = migrate.from;
   }
-  return chain;
+  return { definitions: [oldest, ...steps.map((step) => step.definition)], steps };
 }
 
 /**
@@ -185,7 +205,7 @@ export function createRegistry<const Ds extends readonly AnyBlockDefinition[]>(
   options: RegistryOptions = {},
 ): Registry<Ds[number]> {
   type D = Ds[number];
-  const chains = new Map<string, readonly AnyBlockDefinition[]>();
+  const chains = new Map<string, VersionChain>();
   for (const block of blocks) {
     if (chains.has(block.type)) {
       throw new RegistryDefinitionError(
@@ -228,10 +248,11 @@ export function createRegistry<const Ds extends readonly AnyBlockDefinition[]>(
     }
     const chain = chains.get(type);
     if (chain === undefined) return fallback(raw, { kind: 'unknown-type', type });
-    const start = chain.findIndex((definition) => definition.version === version);
-    const stored = chain[start];
+    const { definitions, steps } = chain;
+    const start = definitions.findIndex((definition) => definition.version === version);
+    const stored = definitions[start];
     if (stored === undefined) {
-      const supported = chain.map((definition) => definition.version);
+      const supported = definitions.map((definition) => definition.version);
       return fallback(raw, { kind: 'unsupported-version', type, version, supported });
     }
 
@@ -255,16 +276,13 @@ export function createRegistry<const Ds extends readonly AnyBlockDefinition[]>(
       return fallback(raw, { kind: 'invalid-props', type, version, issues: current.issues });
 
     let value = current.value;
-    for (const next of chain.slice(start + 1)) {
+    for (const { definition: next, up } of steps.slice(start)) {
       const from = next.version - 1;
       // One `try` per stage, so a throw is reported where it happened: `up` belongs to the
       // migration from `from`, the schema to the validation of `next.version`.
       let input: unknown;
       try {
-        // `up` was type-checked against this exact pair of schemas in defineBlock; the
-        // registry erases it to `(previous: never) => unknown`, so it is widened back here.
-        const up = next.migrate?.up as ((previous: unknown) => unknown) | undefined;
-        input = up === undefined ? value : up(value);
+        input = up(value);
       } catch (error) {
         return fallback(raw, {
           kind: 'threw',
@@ -298,7 +316,7 @@ export function createRegistry<const Ds extends readonly AnyBlockDefinition[]>(
       value = migrated.value;
     }
 
-    const latest = chain[chain.length - 1] ?? stored;
+    const latest = definitions[definitions.length - 1] ?? stored;
     // The value has just passed the latest schema of this type: this is the one place where the
     // run-time check is turned into the static type the registry promises.
     const resolved = { type, version: latest.version, props: value } as ResolvedBlockOf<D>;
@@ -321,7 +339,8 @@ export function createRegistry<const Ds extends readonly AnyBlockDefinition[]>(
     definitions,
     types,
     has: (type: string): type is D['type'] => chains.has(type),
-    versionsOf: (type: string) => (chains.get(type) ?? []).map((definition) => definition.version),
+    versionsOf: (type: string) =>
+      (chains.get(type)?.definitions ?? []).map((definition) => definition.version),
     resolveBlock,
     resolvePage,
   });
