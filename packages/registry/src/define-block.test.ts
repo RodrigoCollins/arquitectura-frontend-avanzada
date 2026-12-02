@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { type AnyBlockDefinition, BlockDefinitionError, defineBlock } from './define-block';
+import { toolNameOf } from './tool-definition';
 
 const schema = z.object({ text: z.string() });
 
@@ -20,6 +21,21 @@ describe('defineBlock', () => {
   ])('rejects the type %j with %s', (type, code) => {
     expect(() => defineBlock({ type, version: 1, schema })).toThrowError(
       expect.objectContaining({ name: 'BlockDefinitionError', code }),
+    );
+  });
+
+  // LLM APIs cap tool names at 64 characters and a block is offered as `block_<type>`.
+  it('accepts a 58-character type, whose tool name is exactly 64 characters', () => {
+    const type = `${'a'.repeat(28)}-${'b'.repeat(29)}`;
+    expect(type).toHaveLength(58);
+    expect(defineBlock({ type, version: 1, schema }).type).toBe(type);
+    expect(toolNameOf(type)).toHaveLength(64);
+  });
+
+  it('rejects a 59-character type with INVALID_TYPE', () => {
+    const type = 'a'.repeat(59);
+    expect(() => defineBlock({ type, version: 1, schema })).toThrowError(
+      expect.objectContaining({ code: 'INVALID_TYPE', message: expect.stringContaining('58') }),
     );
   });
 

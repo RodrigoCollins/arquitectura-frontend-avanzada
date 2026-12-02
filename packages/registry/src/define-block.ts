@@ -12,6 +12,12 @@ export const FALLBACK_TYPE = '~fallback';
 /** Block types are kebab-case identifiers, so they are safe as directory names and tool names. */
 const BLOCK_TYPE_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 
+/**
+ * LLM APIs cap tool names at 64 characters and a block is offered as the tool `block_<type>`
+ * (`toolNameOf`), so a type has at most 64 - 6 characters.
+ */
+export const MAX_BLOCK_TYPE_LENGTH = 58;
+
 /** One published version of a block: the version number and the schema that validates it. */
 export interface VersionEntry<
   V extends number = number,
@@ -137,6 +143,12 @@ export function defineBlock<
     throw new BlockDefinitionError(
       'INVALID_TYPE',
       `"${config.type}" is not a kebab-case block type (e.g. "product-grid").`,
+    );
+  }
+  if (config.type.length > MAX_BLOCK_TYPE_LENGTH) {
+    throw new BlockDefinitionError(
+      'INVALID_TYPE',
+      `"${config.type}" has ${config.type.length} characters; the most is ${MAX_BLOCK_TYPE_LENGTH}, so its tool name block_<type> fits in 64.`,
     );
   }
   if (!Number.isInteger(config.version) || config.version < 1) {

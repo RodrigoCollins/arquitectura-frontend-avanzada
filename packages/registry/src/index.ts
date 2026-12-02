@@ -6,6 +6,7 @@ export {
   BlockDefinitionError,
   defineBlock,
   FALLBACK_TYPE,
+  MAX_BLOCK_TYPE_LENGTH,
   type Migration,
   type Prev,
   type Props,
