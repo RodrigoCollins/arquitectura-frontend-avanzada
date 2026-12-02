@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { validBlock } from './__testing__/valid-props';
+import { validBlock, validBlockWhere } from './__testing__/valid-props';
 import { exampleRegistry } from './blocks';
 import { FALLBACK_TYPE } from './define-block';
 
@@ -36,9 +36,10 @@ describe('resolveBlock properties', () => {
 
   // The expected value is not a hand-written copy of `up`: the migrated props, stored as the
   // latest version, must resolve to the same block. The exact output of each `up` is pinned by
-  // the example test of its block.
+  // the example test of its block. More runs than the default: a bug in `up` hides in rare values
+  // (a whitespace-only string), and each run costs microseconds.
   it('migrating an old version equals storing its migrated props as the latest version', async () => {
-    const oldBlock = validBlock.filter((raw) => raw.version !== latestVersionOf(raw.type));
+    const oldBlock = validBlockWhere((type, version) => version !== latestVersionOf(type));
     await fc.assert(
       fc.asyncProperty(oldBlock, async (raw) => {
         const migrated = await exampleRegistry.resolveBlock(raw);
@@ -53,6 +54,7 @@ describe('resolveBlock properties', () => {
         });
         expect(stored).toEqual({ ok: true, value: migrated.value, migratedFrom: null });
       }),
+      { numRuns: 1000 },
     );
   });
 

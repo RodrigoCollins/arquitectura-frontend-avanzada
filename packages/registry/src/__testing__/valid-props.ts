@@ -42,11 +42,20 @@ export const VALID_PROPS: Readonly<
   testimonial: { 1: testimonialV1Props, 2: testimonialV2Props },
 };
 
-/** Any block the example registry accepts, in any supported version: derived from VALID_PROPS. */
-export const validBlock = fc.oneof(
-  ...Object.entries(VALID_PROPS).flatMap(([type, versions]) =>
-    Object.entries(versions).map(([version, props]) =>
-      props.map((value) => ({ type, version: Number(version), props: value })),
+/**
+ * Valid blocks of the versions `select` keeps, derived from VALID_PROPS. Selecting here, not with
+ * `.filter`, keeps every generated run on the versions a property is about.
+ */
+export const validBlockWhere = (select: (type: string, version: number) => boolean) =>
+  fc.oneof(
+    ...Object.entries(VALID_PROPS).flatMap(([type, versions]) =>
+      Object.entries(versions)
+        .filter(([version]) => select(type, Number(version)))
+        .map(([version, props]) =>
+          props.map((value) => ({ type, version: Number(version), props: value })),
+        ),
     ),
-  ),
-);
+  );
+
+/** Any block the example registry accepts, in any supported version. */
+export const validBlock = validBlockWhere(() => true);
