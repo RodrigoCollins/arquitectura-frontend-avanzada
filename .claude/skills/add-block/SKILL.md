@@ -41,7 +41,8 @@ red before making it green.
    added to `exampleViews` in `packages/blocks-react/src/index.ts`. Markup and class names only;
    the app's `globals.css` styles them with the tokens of `apps/web/src/styles/tokens.css`.
 7. Only if the block needs data, follow "Adding a loader to a block" in `AGENTS.md`:
-   - Write `<type>/<type>.load.test.ts` first with a fake port.
+   - Write `<type>/<type>.load.test.ts` first with a fake port (the contract test fails without
+     it).
    - Add `load: async (props, context: { readonly <port>: <Port> }) => data` and
      `cache: { tags: (props) => ['<entity>:<id>', ...], life: 'hours' }`. Data is plain and
      serializable; tags never start with `block:` (the renderer adds `block:<id>`).
@@ -49,8 +50,8 @@ red before making it green.
      `loadContext` (`apps/web/src/page-builder/registry.ts`); `npm run typecheck` names it if
      forgotten.
 8. Only if part of it is interactive: a `'use client'` component in `packages/blocks-react/src/`
-   that takes plain props and imports nothing from the server, added to `CLIENT_ISLANDS` in
-   `apps/web/src/client-boundary.contract.test.ts`.
+   that takes plain props and imports nothing from the server (a `'use server'` Server Action is
+   the exception), added to `CLIENT_ISLANDS` in `apps/web/src/client-boundary.contract.test.ts`.
 9. Run `npm run verify` until green (it ends with `next build`).
 
 ## Done when

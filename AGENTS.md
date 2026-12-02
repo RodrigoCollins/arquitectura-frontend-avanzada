@@ -131,6 +131,8 @@ applies them with `'use cache'`, `cacheTag` and `cacheLife`.
 1. Write `<type>/<type>.load.test.ts` first, with a fake of the port (see
    `product-grid.load.test.ts`): what the loader returns for given props, and the tags it
    declares.
+   Forgotten: `blocks.contract.test.ts` fails with
+   `Forgotten: step 1 of "Adding a loader to a block"`, naming the block.
 2. Add `load: async (props, context: { readonly <port>: <Port> }) => data` and
    `cache: { tags: (props) => [...], life }` to the `defineBlock` call. `props` are the schema
    OUTPUT; `data` must be serializable. `life` is a `CacheLifeProfile` (`seconds`, `minutes`,
@@ -154,7 +156,9 @@ applies them with `'use cache'`, `cacheTag` and `cacheLife`.
 
 - `block:<id>`: one block instance on a page. Added by the renderer (`loadPlanOf`, `getPage`),
   reserved: a block never declares it. It is what preview invalidates.
-- `page:<slug>`: the stored page (`getPage`), together with `block:<id>` of every block it holds.
+- `page:<slug>`: the stored page (`getPage`), together with `block:<id>` of every block it holds
+  (`pageEntryTags` in `apps/web/src/page-builder/page-tags.ts`). Publishing a block the published
+  page does not hold yet expires it: that entry is not tagged with the new block.
 - `<entity>:<id>`: data a loader read, declared by the block (`product:<id>`). A webhook from the
   catalog would invalidate it with `revalidateTag(tag, 'max')` in a Route Handler.
 
@@ -169,7 +173,13 @@ Handler). In Draft Mode every `'use cache'` scope runs on each request and store
 cache scope). The preview bar lists the blocks whose draft is not published; its form calls the
 `publishBlock` Server Action, which publishes that block and calls `updateTag('block:<id>')`.
 `updateTag` runs only in a Server Action. The page entry and the data of that block expire. The
-other blocks keep their cached data.
+other blocks keep their cached data. A block's first publish (it had no published version) also
+calls `updateTag('page:<slug>')`: the published page entry holds no `block:<id>` for it yet
+(`publishBlockWith` in `apps/web/src/preview/publish.ts` returns the expired tags).
+
+In production a block that cannot render (a resolution fallback, or a loader that threw) renders
+nothing, not even its section and tag: `BlockSlot` renders the frame after the data. In
+development it shows a `role="note"` that names the block and the reason.
 
 ## Client islands
 
@@ -179,25 +189,28 @@ other blocks keep their cached data.
   for `AddToCart`), never a server module.
 - A server module that must never reach a client bundle starts with `import 'server-only'`
   (`content.ts`, `catalog.ts`, `registry.ts`, `load-block.ts`, `get-page.ts`).
-- `apps/web/src/client-boundary.contract.test.ts` follows the value imports of every
-  `'use client'` module (relative paths and `@afa/*` exports) and fails, with the chain, on
-  `server-only`, `next/cache`, `next/headers` or `node:*`.
+- `apps/web/src/client-boundary.contract.test.ts` follows the value imports, dynamic `import()`
+  and `require()` of every `'use client'` module (relative paths and `@afa/*` exports) and fails,
+  with the chain, on `server-only`, `next/cache`, `next/headers` or `node:*`. It stops at a
+  `'use server'` module: an island may import a Server Action (it gets a reference, not the
+  code). A function-level `'use server'` does not count: that module is followed.
   Forgotten: it also pins `CLIENT_ISLANDS`, so a new `'use client'` file fails until it is listed
   there in the same change.
 
 ## Core boundaries
 
 `packages/registry/src/*.ts` (outside `blocks/` and tests) may import only relative modules and
-`import type` from `@standard-schema/spec`.
+`import type` from `@standard-schema/spec`. Dynamic `import()` and `require()` count as imports
+(`importsOf` of `tooling/client-boundary.ts`).
 Forgotten: `boundaries.contract.test.ts` fails, naming the file and the import.
 
 ## Planned
 
 Known gaps, left for later on purpose; do not work around them in a block:
 
-- A redaction hook for `FallbackBlock.raw`: a fallback keeps the raw input, which may carry
-  personal data into logs through `onFallback`.
-- Dynamic `import()` detection in `boundaries.contract.test.ts`: it checks only static imports.
+- A redaction hook for `FallbackBlock.raw`: a fallback keeps the stored input (also for a load
+  fallback), which may carry personal data. `reportFallback` logs only the reason; a custom
+  `onFallback` must do the same until the hook exists.
 - Tighter `toolCallToBlock` typing: it returns `{ type: string; version: number }` instead of the
   registered union.
 - Next.js 16.4.6 logs `Unexpected cache miss after cache warming phase during prerendering` on
