@@ -1,0 +1,16 @@
+{
+  "name": "@afa/tokens",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./generated/tokens.ts",
+    "./tokens.css": "./generated/tokens.css",
+    "./compiler": "./src/index.ts"
+  },
+  "devDependencies": {
+    "fast-check": "4.11.0"
+  },
+  "description": "DTCG 2025.10 design tokens compiled to CSS custom properties per theme and brand and to a typed TypeScript module, with validation, contrast checks and a deprecation codemod (chapter 5)."
+}

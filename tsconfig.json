@@ -15,7 +15,8 @@
     "noPropertyAccessFromIndexSignature": true,
     "isolatedModules": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "allowImportingTsExtensions": true
   },
-  "include": ["packages/*/src", "tooling", "vitest.config.ts"]
+  "include": ["packages/*/src", "packages/*/generated", "tooling", "vitest.config.ts"]
 }
