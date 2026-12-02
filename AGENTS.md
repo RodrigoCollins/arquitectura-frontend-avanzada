@@ -580,7 +580,11 @@ Known gaps, left for later on purpose; do not work around them in a block:
 - The static checks of `tooling/` read source text with regular expressions, not a parser: a
   computed import, an export built by a function call or a `process.env` read through an alias
   is not followed. Each check fails closed where it can (a computed `process.env[name]` counts as
-  a read of the whole object).
+  a read of the whole object; a delegation the formatter wraps over several lines is not "only
+  delegates").
+- A structured logger and an error tracker for incidents. `reportIncident` writes the redacted
+  incident to `console.error`; the classes of an error's `cause` chain are not logged yet, and a
+  thrown value that is not an Error (or an Error from another realm) is logged by its type only.
 - Next.js 16.5.0 is published (2026-12-02); the repository stays on 16.4.6, which no advisory
   lists as affected, until the slice that upgrades it.
 
