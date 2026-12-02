@@ -69,7 +69,8 @@ function checkContribution(id: string, slot: string, contribution: unknown): voi
  * Defines a plugin. Throws a `PluginDefinitionError` at definition time (module load), never at
  * render time: a broken plugin fails the build, not a page. The slots and their props are checked
  * by the compiler against the host's `Slots`; this checks what a type cannot (the id's shape, a
- * render that is not a function when the config comes from JavaScript).
+ * render that is not a function, a missing description or slots, when the config comes from
+ * JavaScript).
  */
 export function definePlugin<const I extends string>(config: PluginConfig<I>): Plugin<I> {
   if (!PLUGIN_ID.test(config.id) || config.id.length > MAX_PLUGIN_ID_LENGTH) {
@@ -78,13 +79,15 @@ export function definePlugin<const I extends string>(config: PluginConfig<I>): P
       `"${config.id}" is not a kebab-case plugin id of at most ${MAX_PLUGIN_ID_LENGTH} characters (e.g. "edit-in-cms").`,
     );
   }
-  if (config.description.trim() === '') {
+  // A JavaScript config may omit what the type requires: each such case is a named error too.
+  if (typeof config.description !== 'string' || config.description.trim() === '') {
     throw new PluginDefinitionError(
       'MISSING_DESCRIPTION',
       `plugin "${config.id}" has no description.`,
     );
   }
-  const slots = Object.entries(config.slots);
+  const slots =
+    typeof config.slots === 'object' && config.slots !== null ? Object.entries(config.slots) : [];
   if (slots.length === 0) {
     throw new PluginDefinitionError(
       'NO_CONTRIBUTION',

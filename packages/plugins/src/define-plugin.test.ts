@@ -49,6 +49,15 @@ describe('definePlugin', () => {
     expect(codeOf(() => definePlugin({ ...share, slots: {} }))).toBe('NO_CONTRIBUTION');
   });
 
+  it.each([
+    ['no description', { id: 'share', slots: share.slots }, 'MISSING_DESCRIPTION'],
+    ['a description that is not a string', { ...share, description: 7 }, 'MISSING_DESCRIPTION'],
+    ['no slots', { id: 'share', description: share.description }, 'NO_CONTRIBUTION'],
+    ['null slots', { ...share, slots: null }, 'NO_CONTRIBUTION'],
+  ])('rejects a JavaScript config with %s, with a named code', (_, config, code) => {
+    expect(codeOf(() => definePlugin(config as never))).toBe(code);
+  });
+
   it('rejects a contribution without a render function', () => {
     const slots = { 'test.actions': { render: 'share' } } as never;
     expect(codeOf(() => definePlugin({ ...share, slots }))).toBe('INVALID_CONTRIBUTION');

@@ -195,8 +195,9 @@ augmenting `Slots` of `@afa/plugins` (declaration merging): `page.actions` (the 
 contribution to an undeclared slot, one that reads props its slot does not pass, or one without
 the slot's fields does not compile (`slots.test-d.ts`, checked by `npm run typecheck`).
 
-- A plugin contributes at most one entry per slot. Order: `order` (default 0), then plugin id by
-  code point, whatever order the route lists its plugins in.
+- A plugin contributes at most one entry per slot. Order: `order` (default 0), then plugin id in
+  UTF-16 code unit order (the same as code-point order for the ASCII ids allowed), whatever order
+  the route lists its plugins in.
 - `render` runs on the server (it is a Server Component body) and may be async: it does its async
   work and returns markup. Interactive parts are `'use client'` modules in the plugin's directory,
   given plain props. Never return an async component from `render`: React renders a returned
@@ -263,8 +264,9 @@ forgot.
    against the slots of `plugin-host/slots.ts`. A slot the page builder lacks is a new entry in
    `Slots` there plus the place that renders it (`slotItems` in `page-renderer.tsx` or
    `block-slot.tsx`).
-   Forgotten: a type error on the contribution; an empty description throws
-   `MISSING_DESCRIPTION`, no contribution throws `NO_CONTRIBUTION`.
+   Forgotten: a type error on the contribution; an empty or missing description throws
+   `MISSING_DESCRIPTION`, no contribution (or no `slots` in a JavaScript config) throws
+   `NO_CONTRIBUTION`.
 4. If part of it is interactive, put that part in a `'use client'` module of the plugin's
    directory that receives plain props, and add it to `CLIENT_ISLANDS` (see "Client islands").
    Forgotten: `client-boundary.contract.test.ts` fails until it is listed.
