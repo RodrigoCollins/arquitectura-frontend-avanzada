@@ -21,6 +21,13 @@ describe('createPluginHost', () => {
     expect(host.has('edit')).toBe(false);
   });
 
+  it('freezes its ids, so a caller cannot enable a plugin by pushing an id', () => {
+    const host = createPluginHost([actionPlugin('share')]);
+    expect(Object.isFrozen(host.ids)).toBe(true);
+    expect(() => (host.ids as string[]).push('edit')).toThrow(TypeError);
+    expect(host.has('edit')).toBe(false);
+  });
+
   it('rejects two plugins with the same id, naming it', () => {
     expect(() => createPluginHost([actionPlugin('share'), panel, actionPlugin('share')])).toThrow(
       new PluginDefinitionError('DUPLICATE_ID', 'two plugins have the id "share".'),

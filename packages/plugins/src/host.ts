@@ -32,7 +32,7 @@ export interface PluginHostOptions {
 }
 
 export interface PluginHost<I extends string = string> {
-  /** The enabled plugins' ids, in the order given. */
+  /** The enabled plugins' ids, in the order given. Frozen. */
   readonly ids: readonly I[];
   has(id: string): boolean;
   /** The contributions to a slot: by `order`, then by plugin id. */
@@ -53,7 +53,10 @@ function messageOf(error: unknown): string {
   }
 }
 
-/** Code-point order, not `localeCompare`: the same on every machine and in every locale. */
+/**
+ * UTF-16 code unit order (`<` on strings), not `localeCompare`: the same on every machine and in
+ * every locale. For the ASCII ids the id pattern allows it equals code-point order.
+ */
 type Sortable = { readonly plugin: string; readonly contribution: { readonly order?: number } };
 const byOrderThenId = (a: Sortable, b: Sortable) =>
   (a.contribution.order ?? 0) - (b.contribution.order ?? 0) ||
@@ -68,7 +71,7 @@ export function createPluginHost<const P extends readonly Plugin[]>(
   plugins: P,
   options: PluginHostOptions = {},
 ): PluginHost<P[number]['id']> {
-  const ids = plugins.map(({ id }) => id);
+  const ids = Object.freeze(plugins.map(({ id }) => id));
   const duplicate = ids.find((id, index) => ids.indexOf(id) !== index);
   if (duplicate !== undefined) {
     throw new PluginDefinitionError('DUPLICATE_ID', `two plugins have the id "${duplicate}".`);
