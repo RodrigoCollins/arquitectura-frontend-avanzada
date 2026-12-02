@@ -6,7 +6,7 @@ export interface InputIssue {
 
 /**
  * The errors every server function may answer, whatever its handler does. An INTERNAL error
- * carries an id and nothing else: the message, the stack and the cause stay in the server log.
+ * carries an id and nothing else; the server log keeps its class and stack frames (see `redactIncident`).
  */
 export type ServerFunctionError =
   | { readonly code: 'INVALID_INPUT'; readonly issues: readonly InputIssue[] }
