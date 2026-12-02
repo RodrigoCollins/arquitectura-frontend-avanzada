@@ -1,23 +1,15 @@
 'use server';
 
-import { updateTag } from 'next/cache';
-import { draftMode } from 'next/headers';
-import { content } from '../content/content';
-import { publishBlockWith } from '../preview/publish';
+import { serverFunctions } from '../server-functions';
+import { fieldsOf, serve } from '../server-functions/serve';
 
-const publish = publishBlockWith({
-  content,
-  // A Server Action is the only place `updateTag` runs: the editor's next read waits for the
-  // published block instead of being served the stale one.
-  invalidate: updateTag,
-  isDraft: async () => (await draftMode()).isEnabled,
-});
+/*
+ * The app's public endpoints. Each export is a Server Action: anyone who can send the POST can
+ * call it, whatever the UI shows. So each one only hands its untrusted input to a server function
+ * (`server-functions/index.ts`), which validates it, asks its policy and never throws.
+ */
 
-/** Publishes one block from the preview bar. Every Server Action is a public endpoint. */
-export async function publishBlock(formData: FormData): Promise<void> {
-  const slug = formData.get('slug');
-  const id = formData.get('id');
-  if (typeof slug !== 'string' || typeof id !== 'string') return;
-  const result = await publish(slug, id);
-  if (!result.ok) console.warn('[publish-block]', result.error, `${slug}/${id}`);
+/** Publishes one block from the preview bar (`useActionState`: the previous answer comes first). */
+export async function publishBlock(_previous: unknown, formData: FormData) {
+  return serve(serverFunctions.publishBlock, fieldsOf(formData));
 }

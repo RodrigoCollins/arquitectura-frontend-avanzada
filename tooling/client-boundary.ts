@@ -23,7 +23,8 @@ export interface BoundaryViolation {
 const isSource = (file: string) =>
   /\.tsx?$/.test(file) && !/\.test(-d)?\.tsx?$/.test(file) && !file.endsWith('.d.ts');
 
-function filesUnder(root: string): string[] {
+/** Every TypeScript source under a root, without tests, declarations, `node_modules` or `.next`. */
+export function filesUnder(root: string): string[] {
   return readdirSync(root, { withFileTypes: true }).flatMap((entry) => {
     const path = join(root, entry.name);
     if (entry.isDirectory()) {

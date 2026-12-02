@@ -10,6 +10,7 @@ const roots = [
   join(repo, 'packages', 'plugins', 'src'),
   join(repo, 'packages', 'tokens', 'src'),
   join(repo, 'packages', 'ui', 'src'),
+  join(repo, 'packages', 'server-functions', 'src'),
 ];
 
 /**
@@ -21,6 +22,7 @@ const CLIENT_ISLANDS = [
   'apps/web/src/plugin-host/plugin-boundary.tsx',
   'apps/web/src/plugins/notes/notes-panel.tsx',
   'apps/web/src/plugins/share/share-actions.tsx',
+  'apps/web/src/preview/publish-button.tsx',
   'packages/blocks-react/src/add-to-cart.tsx',
 ];
 

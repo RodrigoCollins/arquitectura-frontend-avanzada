@@ -84,6 +84,9 @@ export interface ServerFunction<S extends StandardSchemaV1, P, O, E> {
   ) => Promise<Result<O, E | ServerFunctionError>>;
 }
 
+/** Any server function whose session yields `P`: what a host's adapter accepts. */
+export type AnyServerFunction<P> = ServerFunction<StandardSchemaV1, P, unknown, unknown>;
+
 /** The input a well-behaved caller sends (the schema INPUT: defaults may be left out). */
 export type InputOf<F> = F extends { readonly input: infer S extends StandardSchemaV1 }
   ? StandardSchemaV1.InferInput<S>

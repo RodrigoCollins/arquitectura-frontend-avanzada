@@ -1,6 +1,6 @@
 import { draftMode } from 'next/headers';
-import { publishBlock } from '../app/actions';
 import { content } from '../content/content';
+import { PublishButton } from './publish-button';
 
 /**
  * The editor's bar in preview: one publish button per block whose draft is not published. It
@@ -19,11 +19,7 @@ export async function PreviewBar({ slug }: { slug: string }) {
         <ul>
           {pending.map((id) => (
             <li key={id}>
-              <form action={publishBlock}>
-                <input type="hidden" name="slug" value={slug} />
-                <input type="hidden" name="id" value={id} />
-                <button type="submit">Publish block:{id}</button>
-              </form>
+              <PublishButton slug={slug} id={id} />
             </li>
           ))}
         </ul>

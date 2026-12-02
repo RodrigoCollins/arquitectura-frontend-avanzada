@@ -1,4 +1,5 @@
 export {
+  type AnyServerFunction,
   type DomainError,
   defineServerFunction,
   type HandlerResult,
