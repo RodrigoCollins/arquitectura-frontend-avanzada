@@ -40,12 +40,20 @@ const validBlock = fc.oneof(
   testimonialV2Props.map((props) => ({ type: 'testimonial', version: 2, props })),
 );
 
+type Resolution = Awaited<ReturnType<typeof exampleRegistry.resolveBlock>>;
+
+/** The failure message of an `ok` assertion: why the block fell back. */
+const reasonOf = (result: Resolution) =>
+  result.ok ? 'resolved' : `fell back: ${JSON.stringify(result.error.reason)}`;
+
+const latestVersionOf = (type: string) => exampleRegistry.versionsOf(type).at(-1);
+
 describe('resolveBlock properties', () => {
   it('accepts every valid block, in every supported version', async () => {
     await fc.assert(
       fc.asyncProperty(validBlock, async (raw) => {
         const result = await exampleRegistry.resolveBlock(raw);
-        expect(result.ok).toBe(true);
+        expect(result.ok, reasonOf(result)).toBe(true);
       }),
     );
   });
@@ -54,6 +62,7 @@ describe('resolveBlock properties', () => {
     await fc.assert(
       fc.asyncProperty(validBlock, async (raw) => {
         const first = await exampleRegistry.resolveBlock(raw);
+        expect(first.ok, reasonOf(first)).toBe(true);
         if (!first.ok) return;
         const second = await exampleRegistry.resolveBlock(first.value);
         expect(second).toEqual({ ok: true, value: first.value, migratedFrom: null });
@@ -61,20 +70,24 @@ describe('resolveBlock properties', () => {
     );
   });
 
-  it('migrating v1 equals storing the migrated v2 by hand', async () => {
+  // The expected value is not a hand-written copy of `up`: the migrated props, stored as the
+  // latest version, must resolve to the same block. The exact output of each `up` is pinned by
+  // the example test of its block.
+  it('migrating an old version equals storing its migrated props as the latest version', async () => {
+    const oldBlock = validBlock.filter((raw) => raw.version !== latestVersionOf(raw.type));
     await fc.assert(
-      fc.asyncProperty(testimonialV1Props, async (props) => {
-        const migrated = await exampleRegistry.resolveBlock({
-          type: 'testimonial',
-          version: 1,
-          props,
+      fc.asyncProperty(oldBlock, async (raw) => {
+        const migrated = await exampleRegistry.resolveBlock(raw);
+        expect(migrated.ok, reasonOf(migrated)).toBe(true);
+        if (!migrated.ok) return;
+        expect(migrated.migratedFrom).toBe(raw.version);
+        expect(migrated.value.version).toBe(latestVersionOf(raw.type));
+        const stored = await exampleRegistry.resolveBlock({
+          type: raw.type,
+          version: migrated.value.version,
+          props: migrated.value.props,
         });
-        const direct = await exampleRegistry.resolveBlock({
-          type: 'testimonial',
-          version: 2,
-          props: { quote: props.quote, author: { name: props.author } },
-        });
-        expect(migrated.ok && direct.ok && migrated.value).toEqual(direct.ok && direct.value);
+        expect(stored).toEqual({ ok: true, value: migrated.value, migratedFrom: null });
       }),
     );
   });
