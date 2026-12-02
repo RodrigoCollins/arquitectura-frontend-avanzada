@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { publishMessage } from './publish-message';
+import { type PublishAnswer, publishMessage } from './publish-message';
 
 describe('publishMessage', () => {
   it.each([
@@ -18,5 +18,12 @@ describe('publishMessage', () => {
     ],
   ] as const)('says what happened: %j', (answer, message) => {
     expect(publishMessage(answer)).toBe(message);
+  });
+
+  it('still says something when a server newer than this bundle answers a code it does not know', () => {
+    // The types rule this out (see publish-message.test-d.ts); a deploy that changes the server
+    // before the client can still send one.
+    const answer = { ok: false, error: { code: 'MAINTENANCE' } } as unknown as PublishAnswer;
+    expect(publishMessage(answer)).toBe('Publishing failed: try again');
   });
 });
