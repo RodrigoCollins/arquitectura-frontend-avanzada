@@ -191,6 +191,31 @@ describe('resolveBlock', () => {
       });
     });
 
+    it('a next-version schema that throws: the validate stage of that version, not migrate', async () => {
+      const v2 = defineBlock({
+        type: 'price',
+        version: 2,
+        schema: {
+          '~standard': {
+            version: 1,
+            vendor: 'test',
+            validate: () => {
+              throw new Error('v2 library bug');
+            },
+          },
+        } satisfies StandardSchemaV1<{ cents: number }>,
+        migrate: { from: priceV1, up: (v1) => ({ cents: v1.amount * 100 }) },
+      });
+      await expect(
+        createRegistry([v2]).resolveBlock({ type: 'price', version: 1, props: { amount: 1 } }),
+      ).resolves.toMatchObject({
+        ok: false,
+        error: {
+          reason: { kind: 'threw', stage: 'validate', version: 2, message: 'v2 library bug' },
+        },
+      });
+    });
+
     it('a schema whose validate throws', async () => {
       const throwing: StandardSchemaV1 = {
         '~standard': {

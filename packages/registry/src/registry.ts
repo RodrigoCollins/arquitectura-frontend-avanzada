@@ -35,8 +35,9 @@ export type FallbackReason =
   | {
       readonly kind: 'threw';
       readonly type: string;
+      /** The version the stage ran for: the one validated, or the one migrated FROM. */
       readonly version: number;
-      /** `read`: a getter or proxy trap of the input threw. */
+      /** `read`: a getter or proxy trap of the input threw; `migrate`: an `up` threw. */
       readonly stage: 'read' | 'validate' | 'migrate';
       readonly message: string;
     };
@@ -256,18 +257,32 @@ export function createRegistry<const Ds extends readonly AnyBlockDefinition[]>(
     let value = current.value;
     for (const next of chain.slice(start + 1)) {
       const from = next.version - 1;
-      let migrated: Validation;
+      // One `try` per stage, so a throw is reported where it happened: `up` belongs to the
+      // migration from `from`, the schema to the validation of `next.version`.
+      let input: unknown;
       try {
         // `up` was type-checked against this exact pair of schemas in defineBlock; the
         // registry erases it to `(previous: never) => unknown`, so it is widened back here.
         const up = next.migrate?.up as ((previous: unknown) => unknown) | undefined;
-        migrated = await validate(next.schema, up === undefined ? value : up(value));
+        input = up === undefined ? value : up(value);
       } catch (error) {
         return fallback(raw, {
           kind: 'threw',
           type,
           version: from,
           stage: 'migrate',
+          message: messageOf(error),
+        });
+      }
+      let migrated: Validation;
+      try {
+        migrated = await validate(next.schema, input);
+      } catch (error) {
+        return fallback(raw, {
+          kind: 'threw',
+          type,
+          version: next.version,
+          stage: 'validate',
           message: messageOf(error),
         });
       }
