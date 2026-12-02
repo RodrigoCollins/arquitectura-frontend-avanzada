@@ -17,6 +17,8 @@ const roots = [
 const CLIENT_ISLANDS = [
   'apps/web/src/plugin-host/panel-tabs.tsx',
   'apps/web/src/plugin-host/plugin-boundary.tsx',
+  'apps/web/src/plugins/notes/notes-panel.tsx',
+  'apps/web/src/plugins/share/share-button.tsx',
   'packages/blocks-react/src/add-to-cart.tsx',
 ];
 
