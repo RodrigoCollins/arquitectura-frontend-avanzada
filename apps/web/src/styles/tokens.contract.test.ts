@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { cssVars } from '@afa/tokens';
+import { buildTokens, deprecationsOf, findDeprecatedUses, sourceFiles } from '@afa/tokens/compiler';
 import { describe, expect, it } from 'vitest';
 
+const repo = join(import.meta.dirname, '..', '..', '..', '..');
 const globals = readFileSync(join(import.meta.dirname, 'globals.css'), 'utf8');
 const layout = readFileSync(join(import.meta.dirname, '..', 'app', 'layout.tsx'), 'utf8');
 
@@ -46,5 +48,20 @@ describe('the app is styled by the tokens', () => {
   it('never sets a token in the app: tokens change in packages/tokens only', () => {
     const overridden = [...declaredHere].filter((name) => tokenNames.has(name));
     expect(overridden, 'Forgotten: change the DTCG source, not the app').toEqual([]);
+  });
+
+  it('uses no deprecated token anywhere under apps/', () => {
+    const built = buildTokens();
+    if (!built.ok) throw new Error('the token source does not compile');
+    const deprecations = deprecationsOf(built.compiled);
+    const uses = sourceFiles([join(repo, 'apps')]).flatMap((file) =>
+      findDeprecatedUses(readFileSync(file, 'utf8'), deprecations).map(
+        ({ line, found }) => `${relative(repo, file)}:${line} ${found}`,
+      ),
+    );
+    expect(
+      uses,
+      'Forgotten: run `npm run tokens:codemod` to move off deprecated tokens (AGENTS.md, "Deprecating a token")',
+    ).toEqual([]);
   });
 });

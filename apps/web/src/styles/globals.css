@@ -129,7 +129,7 @@ a {
   left: var(--space-4);
   padding: 0 var(--space-2);
   background: var(--color-select);
-  color: var(--color-select-ink);
+  color: var(--color-on-select);
   font: var(--text-tag) / var(--leading-tag) var(--face-mono);
 }
 
@@ -319,7 +319,7 @@ a {
   padding: var(--space-1) var(--space-2);
   border: var(--size-rule) solid var(--color-select);
   background: var(--color-select);
-  color: var(--color-select-ink);
+  color: var(--color-on-select);
   font: inherit;
   cursor: pointer;
 }
@@ -369,7 +369,7 @@ a {
 
 .panel-tabs__list button[aria-selected="true"] {
   background: var(--color-select);
-  color: var(--color-select-ink);
+  color: var(--color-on-select);
 }
 
 .panel-tabs__panel {
