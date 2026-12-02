@@ -1,0 +1,75 @@
+import { FALLBACK_TYPE, type FallbackBlock } from '@afa/registry';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BlockSlot } from './block-slot';
+import { loadBlockData } from './load-block';
+
+vi.mock('next/cache', () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }));
+vi.mock('next/navigation', () => ({ unstable_rethrow: vi.fn() }));
+vi.mock('./load-block', { spy: true });
+
+const render = async (element: Parameters<typeof BlockSlot>[0]) =>
+  renderToStaticMarkup(await BlockSlot(element));
+
+const unknownType: FallbackBlock = {
+  type: FALLBACK_TYPE,
+  reason: { kind: 'unknown-type', type: 'carousel' },
+  raw: { type: 'carousel', version: 1, props: {} },
+};
+
+describe('BlockSlot', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('renders a block without a loader from its props, loading nothing', async () => {
+    const html = await render({
+      id: 'hero-1',
+      block: { type: 'hero', version: 1, props: { title: 'Sale' } },
+      showFallbacks: true,
+    });
+    expect(html).toContain('Sale');
+    expect(loadBlockData).not.toHaveBeenCalled();
+  });
+
+  it('renders a block with a loader from its props and its loaded data', async () => {
+    const html = await render({
+      id: 'grid-1',
+      block: { type: 'product-grid', version: 1, props: { columns: 2, productIds: ['MUG-2'] } },
+      showFallbacks: true,
+    });
+    expect(loadBlockData).toHaveBeenCalledOnce();
+    expect(html).toContain('data-columns="2"');
+    expect(html).toContain('aria-label="Add');
+  });
+
+  it('shows a fallback as an accessible note in development', async () => {
+    const html = await render({ id: 'promo-1', block: unknownType, showFallbacks: true });
+    expect(html).toContain('role="note"');
+    expect(html).toContain('promo-1');
+    expect(html).toContain('unknown-type');
+  });
+
+  it('renders nothing for a fallback in production', async () => {
+    expect(await render({ id: 'promo-1', block: unknownType, showFallbacks: false })).toBe('');
+  });
+
+  it('turns a loader that throws into a reported fallback, never a broken page', async () => {
+    vi.mocked(loadBlockData).mockRejectedValueOnce(new Error('catalog down'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const html = await render({
+      id: 'grid-1',
+      block: { type: 'product-grid', version: 1, props: { columns: 3, productIds: ['MUG-2'] } },
+      showFallbacks: true,
+    });
+    expect(html).toContain('role="note"');
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      '[block-fallback]',
+      JSON.stringify({
+        kind: 'threw',
+        type: 'product-grid',
+        version: 1,
+        stage: 'load',
+        message: 'catalog down',
+      }),
+    );
+  });
+});

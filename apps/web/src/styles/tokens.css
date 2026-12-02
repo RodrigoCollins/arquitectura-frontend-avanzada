@@ -1,0 +1,49 @@
+/*
+ * Design tokens: the only place a colour, a size or a font is chosen. Chapter 5 generates this
+ * file from DTCG tokens; until then it is written by hand. Concept: the page is the editor canvas
+ * of the page builder, and every block wears its registry tag.
+ */
+:root {
+  --color-workspace: #e6e7e9;
+  --color-canvas: #ffffff;
+  --color-ink: #15171a;
+  --color-ink-muted: #5b6068;
+  --color-rule: #c8ccd2;
+  --color-select: #1d4ed8;
+  --color-select-ink: #ffffff;
+  --color-warn: #b42318;
+  --color-skeleton: #eef0f2;
+
+  --font-display: var(--font-schibsted), "Helvetica Neue", Arial, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, Menlo, monospace;
+
+  --text-tag: 0.75rem;
+  --text-body: 1rem;
+  --text-lead: 1.25rem;
+  --text-block-title: 1.75rem;
+  --text-hero: clamp(2.25rem, 6vw, 4.5rem);
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --space-5: 2.5rem;
+  --space-6: 4rem;
+
+  --rule: 1px solid var(--color-rule);
+  --measure: 68rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-workspace: #0e0f11;
+    --color-canvas: #17191c;
+    --color-ink: #eceef1;
+    --color-ink-muted: #9aa0a9;
+    --color-rule: #343840;
+    --color-select: #7aa2ff;
+    --color-select-ink: #0e0f11;
+    --color-warn: #ff8a7a;
+    --color-skeleton: #22252a;
+  }
+}
