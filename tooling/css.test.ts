@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { customPropertyCycles, rulesOf } from './css';
+import {
+  colourLiteralsIn,
+  customPropertyCycles,
+  inlineStylesOf,
+  NAMED_COLOURS,
+  rulesOf,
+} from './css';
 
 describe('rulesOf', () => {
   it('reads each rule with its selector, its enclosing at-rules and its declarations', () => {
@@ -58,5 +64,48 @@ describe('customPropertyCycles', () => {
   it('reports each cycle once and accepts chains that end', () => {
     const css = ':root { --a: var(--b); --b: var(--a); --c: var(--d); --d: 1px; }';
     expect(cycles(css)).toEqual([['--a', '--b', '--a']]);
+  });
+});
+
+describe('colourLiteralsIn', () => {
+  it('finds hex colours, colour functions and every CSS named colour, in any case', () => {
+    expect(colourLiteralsIn('1px solid #fff')).toEqual(['#fff']);
+    expect(colourLiteralsIn('0 0 1px rgb(0 0 0 / 50%), oklch(0.5 0.1 200)')).toEqual([
+      'rgb(',
+      'oklch(',
+    ]);
+    expect(colourLiteralsIn('red')).toEqual(['red']);
+    expect(colourLiteralsIn('1px solid RebeccaPurple')).toEqual(['RebeccaPurple']);
+    expect(colourLiteralsIn('CanvasText')).toEqual(['CanvasText']);
+  });
+
+  it('knows the 148 named colours of CSS Color 4', () => {
+    expect(NAMED_COLOURS.size).toBe(148);
+    expect(NAMED_COLOURS).toContain('lightgoldenrodyellow');
+  });
+
+  it('allows the keywords that choose no colour, and names inside tokens and strings', () => {
+    expect(
+      colourLiteralsIn(
+        'transparent currentColor inherit var(--color-red) var(--palette-white) "black"',
+      ),
+    ).toEqual([]);
+    expect(colourLiteralsIn('opacity var(--duration-calm), display 1s allow-discrete')).toEqual([]);
+  });
+});
+
+describe('inlineStylesOf', () => {
+  it('returns the string values of each style={{ … }} of a TSX module', () => {
+    // biome-ignore-start lint/suspicious/noTemplateCurlyInString: the text of a TSX module
+    const tsx = [
+      '<p style={{ color: "red", padding: 4 }}>a</p>',
+      "<div style={{ border: `1px solid ${x}`, inset: { a: 'b' }.a }} className='blue' />",
+    ].join('\n');
+    expect(inlineStylesOf(tsx)).toEqual([
+      { line: 1, value: 'red' },
+      { line: 2, value: '1px solid ${x}' },
+      { line: 2, value: 'b' },
+    ]);
+    // biome-ignore-end lint/suspicious/noTemplateCurlyInString: the text of a TSX module
   });
 });

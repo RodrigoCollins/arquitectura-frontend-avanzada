@@ -198,7 +198,9 @@ own values.
   are not compiled yet (`UNSUPPORTED_TYPE`). DTCG dimensions are `px` or `rem` only, so a value
   in `em` is a `number` token multiplied in CSS (`calc(var(--tracking-tight) * 1em)`).
 - `globals.css` only composes tokens. `apps/web/src/styles/tokens.contract.test.ts` fails on a
-  colour literal there, on a `var()` that names no token, on a token set in the app, on a
+  colour the app chooses itself (a hex colour, a colour function, or any named or system colour
+  of CSS Color 4; `transparent`, `currentColor` and `inherit` choose none), there or in an
+  inline `style={{ … }}` of a TSX module under `apps/web/src`, on a `var()` that names no token, on a token set in the app, on a
   deprecated token used anywhere under `apps/`, and on a custom property that reads itself,
   directly or through others, in `globals.css` and `tokens.css` together (`customPropertyCycles`
   of `tooling/css.ts`, which prints the cycle: `--face-display -> --face-display`). Such a

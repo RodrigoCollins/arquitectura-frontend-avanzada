@@ -3,7 +3,12 @@ import { join, relative } from 'node:path';
 import { cssVars } from '@afa/tokens';
 import { buildTokens, deprecationsOf, findDeprecatedUses, sourceFiles } from '@afa/tokens/compiler';
 import { describe, expect, it } from 'vitest';
-import { customPropertyCycles, rulesOf } from '../../../../tooling/css';
+import {
+  colourLiteralsIn,
+  customPropertyCycles,
+  inlineStylesOf,
+  rulesOf,
+} from '../../../../tooling/css';
 
 const repo = join(import.meta.dirname, '..', '..', '..', '..');
 const globals = readFileSync(join(import.meta.dirname, 'globals.css'), 'utf8');
@@ -25,13 +30,40 @@ describe('the app is styled by the tokens', () => {
     expect(layout).toContain("import '@afa/tokens/tokens.css';");
   });
 
-  it('chooses no colour in globals.css: every colour is a token', () => {
-    const literals = globals.match(
-      /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(|\b(?:white|black)\b/gi,
+  /** Each colour a stylesheet chooses itself, as `<selector> <property>: <literal>`. */
+  const colourChoicesIn = (css: string) =>
+    rulesOf(css).flatMap(({ selector, declarations }) =>
+      declarations.flatMap(({ property, value }) =>
+        colourLiteralsIn(value).map((literal) => `${selector} ${property}: ${literal}`),
+      ),
     );
+
+  it('finds a colour a stylesheet chooses, named colours included', () => {
+    expect(colourChoicesIn('.a { color: red; border: 1px solid #fff; background: none }')).toEqual([
+      '.a color: red',
+      '.a border: #fff',
+    ]);
+    expect(colourChoicesIn('.a { background: transparent; color: currentColor }')).toEqual([]);
+  });
+
+  it('chooses no colour in globals.css: every colour is a token', () => {
     expect(
-      literals ?? [],
+      colourChoicesIn(globals),
       'Forgotten: a colour is a token in packages/tokens/tokens, read with var() (AGENTS.md, "Adding a token")',
+    ).toEqual([]);
+  });
+
+  it('chooses no colour in an inline style of the app either', () => {
+    const chosen = sourceFiles([join(repo, 'apps', 'web', 'src')])
+      .filter((file) => file.endsWith('.tsx'))
+      .flatMap((file) =>
+        inlineStylesOf(readFileSync(file, 'utf8')).flatMap(({ line, value }) =>
+          colourLiteralsIn(value).map((literal) => `${relative(repo, file)}:${line} ${literal}`),
+        ),
+      );
+    expect(
+      chosen,
+      'Forgotten: style with a class in globals.css, or read the token with var() (AGENTS.md, "Adding a token")',
     ).toEqual([]);
   });
 

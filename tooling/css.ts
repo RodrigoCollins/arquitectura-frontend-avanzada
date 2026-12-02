@@ -114,3 +114,81 @@ export function customPropertyCycles(rules: readonly Rule[]): string[][] {
   for (const name of order) walk(name, []);
   return cycles;
 }
+
+/** The named colours of CSS Color 4 (section 6.1), lowercase. */
+export const NAMED_COLOURS: ReadonlySet<string> = new Set(
+  (
+    'aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue ' +
+    'blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk ' +
+    'crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki ' +
+    'darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen ' +
+    'darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue ' +
+    'dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite ' +
+    'gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki ' +
+    'lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan ' +
+    'lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen ' +
+    'lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen ' +
+    'magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen ' +
+    'mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream ' +
+    'mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid ' +
+    'palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum ' +
+    'powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown ' +
+    'seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen ' +
+    'steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen'
+  ).split(' '),
+);
+
+/** The system colours of CSS Color 4 (section 6.2), lowercase: the browser's, not a token. */
+const SYSTEM_COLOURS: ReadonlySet<string> = new Set(
+  (
+    'accentcolor accentcolortext activetext buttonborder buttonface buttontext canvas ' +
+    'canvastext field fieldtext graytext highlight highlighttext linktext mark marktext ' +
+    'selecteditem selecteditemtext visitedtext'
+  ).split(' '),
+);
+
+/**
+ * The colours a CSS value chooses itself: a hex colour, a colour function or a named or system
+ * colour. `transparent`, `currentColor` and `inherit` choose none; a name inside a custom
+ * property (`var(--color-red)`) or a string is not a colour.
+ */
+export function colourLiteralsIn(value: string): string[] {
+  const bare = value.replace(/"[^"]*"|'[^']*'/g, '""');
+  const literals = bare.match(
+    /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(|(?<![\w-])[a-z]+(?![\w(-])/gi,
+  );
+  return (literals ?? []).filter((literal) => {
+    if (literal.startsWith('#') || literal.endsWith('(')) return true;
+    const name = literal.toLowerCase();
+    return NAMED_COLOURS.has(name) || SYSTEM_COLOURS.has(name);
+  });
+}
+
+/**
+ * The string values of every inline `style={{ … }}` of a TSX module, with their line: the only
+ * place a colour could hide in markup. Strings are read whole; a template keeps its `${…}`.
+ */
+export function inlineStylesOf(source: string): { line: number; value: string }[] {
+  const found: { line: number; value: string }[] = [];
+  for (const match of source.matchAll(/\bstyle=\{\{/g)) {
+    let depth = 2;
+    let index = match.index + match[0].length;
+    while (index < source.length && depth > 0) {
+      const char = source[index] as string;
+      if (char === '"' || char === "'" || char === '`') {
+        let end = index + 1;
+        while (end < source.length && source[end] !== char) end += source[end] === '\\' ? 2 : 1;
+        found.push({
+          line: source.slice(0, index).split('\n').length,
+          value: source.slice(index + 1, end),
+        });
+        index = end + 1;
+        continue;
+      }
+      if (char === '{') depth += 1;
+      else if (char === '}') depth -= 1;
+      index += 1;
+    }
+  }
+  return found;
+}
