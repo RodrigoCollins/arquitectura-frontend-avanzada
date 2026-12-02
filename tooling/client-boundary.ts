@@ -34,7 +34,7 @@ function filesUnder(root: string): string[] {
 }
 
 /** True when the first statement, after comments, is this directive (`'use client'`...). */
-function hasDirective(source: string, directive: 'use client' | 'use server'): boolean {
+export function hasDirective(source: string, directive: 'use client' | 'use server'): boolean {
   const code = source.replace(/^(?:\s|\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)*/, '');
   return new RegExp(`^['"]${directive}['"]`).test(code);
 }
@@ -107,6 +107,16 @@ function resolveWorkspace(specifier: string): string | null {
   return null;
 }
 
+/**
+ * The file a specifier names, from the module at `from`: relative paths and `@afa/*` exports.
+ * Null for any other package (React, Next.js): those are not followed.
+ */
+export function resolveImport(from: string, specifier: string): string | null {
+  return specifier.startsWith('.')
+    ? resolveFile(resolve(dirname(from), specifier))
+    : resolveWorkspace(specifier);
+}
+
 export function clientBoundaryViolations(roots: readonly string[]): BoundaryViolation[] {
   const violations: BoundaryViolation[] = [];
   const visited = new Set<string>();
@@ -123,9 +133,7 @@ export function clientBoundaryViolations(roots: readonly string[]): BoundaryViol
         violations.push({ chain: path, specifier });
         continue;
       }
-      const target = specifier.startsWith('.')
-        ? resolveFile(resolve(dirname(file), specifier))
-        : resolveWorkspace(specifier);
+      const target = resolveImport(file, specifier);
       if (target !== null) visit(target, path);
     }
   };
