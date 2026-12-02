@@ -31,11 +31,16 @@ book excerpts this code, so a change here is a change to the book: keep it small
   per brand and theme) and `generated/tokens.ts` (typed names and values). No Style Dictionary.
 - `packages/ui` (`@afa/ui`, chapter 5): headless components on platform primitives. `Popover`
   is the HTML `popover` attribute, anchored in CSS: no JavaScript, no positioning library.
-- `apps/web` (`@afa/web`, chapters 3 to 5): Next.js 16.4.6 App Router with Cache Components
+- `packages/server-functions` (`@afa/server-functions`, chapter 6): `defineServerFunction`,
+  `definePolicy`, `anyone`, `ok`/`fail` and `isPlainData`. Server functions as public endpoints
+  with a contract. Framework-free: only `import type` from `@standard-schema/spec`.
+- `apps/web` (`@afa/web`, chapters 3 to 6): Next.js 16.4.6 App Router with Cache Components
   (`cacheComponents: true`, `partialPrefetching: true`), React 19.3.1. The composition root of
   the page builder: content source, catalog, renderer, preview, the slots it declares
   (`src/plugin-host/`) and its plugins (`src/plugins/<id>/`). Two routes: `/` and `/care`.
-- `tooling/`: repository checks shared by the tests (`client-boundary.ts`, `route-graph.ts`).
+- `tooling/`: repository checks shared by the tests (`client-boundary.ts`, `server-boundary.ts`,
+  `route-graph.ts`).
+- `docs/security-sources.md`: every security fact of chapter 6 with its primary source.
 
 ## Commands
 
@@ -313,16 +318,109 @@ blocks (one `cacheTag` call: the page tag plus one per block); the in-memory ada
 `/api/preview?secret=<PREVIEW_SECRET>` enables Draft Mode (`draftMode().enable()` in a Route
 Handler). In Draft Mode every `'use cache'` scope runs on each request and stores nothing, and
 `getPage` reads the drafts (it reads `draftMode().isEnabled`, the one request value allowed in a
-cache scope). The preview bar lists the blocks whose draft is not published; its form calls the
-`publishBlock` Server Action, which publishes that block and calls `updateTag('block:<id>')`.
-`updateTag` runs only in a Server Action. The page entry and the data of that block expire. The
+cache scope). The preview bar lists the blocks whose draft is not published; each has a
+`PublishButton` island whose form calls the `publishBlock` Server Action through
+`useActionState`. The action runs the `publishBlock` server function (see "Server functions"):
+only the draft-mode editor may call it, and it publishes that block and calls
+`updateTag('block:<id>')`. `updateTag` runs only in a Server Action. The page entry and the data of that block expire. The
 other blocks keep their cached data. A block's first publish (it had no published version) also
 calls `updateTag('page:<slug>')`: the published page entry holds no `block:<id>` for it yet
-(`publishBlockWith` in `apps/web/src/preview/publish.ts` returns the expired tags).
+(`publishBlockFunction` in `apps/web/src/preview/publish.ts` returns the expired tags).
 
 In production a block that cannot render (a resolution fallback, or a loader that threw) renders
 nothing, not even its section and tag: `BlockSlot` renders the frame after the data. In
 development it shows a `role="note"` that names the block and the reason.
+
+## Server functions
+
+Every Server Action is a public endpoint: the client holds only its action ID, and anyone who can
+send the same POST can call it, whatever the UI renders (`docs/security-sources.md`). So the app
+never writes logic in a `'use server'` module. It defines a server function and exposes it:
+
+- `defineServerFunction({ name, input, policy, handler })` (`packages/server-functions`). On every
+  call: read the principal through the `Session` port; if the policy `requiresPrincipal` and there
+  is none, answer `UNAUTHENTICATED` before reading the input; validate the input with its Standard
+  Schema (`INVALID_INPUT` with at most `MAX_ISSUES` issues, each a message and a path); ask the
+  policy with the validated input (`FORBIDDEN`, `RATE_LIMITED`); run the handler; check that the
+  answer is a `Result` of plain data. `call` never throws or rejects.
+- The handler receives the schema OUTPUT (typed from the schema) and `{ principal }` (`P` for a
+  policy that requires one, `P | null` for `anyone()`). It returns `ok(value)` or
+  `fail({ code: 'CONSTANT_CASE', ...plain })`. The value and the error are typed through to the
+  caller (`ResultOf<typeof fn>`); a value that is not plain data (a function, a `Date`, a class
+  instance) and a domain error that takes a contract code are type errors, and are `INTERNAL` at
+  run time too.
+- Anything unexpected (the session, the schema, the policy or the handler throws; the policy
+  answers something that is not a decision; the output is not plain data) is
+  `{ code: 'INTERNAL', errorId }`. The error itself goes to `runtime.report` with that id
+  (`reportIncident` logs it on the server); the client never sees a message or a stack.
+- Policies come from `definePolicy({ name, requiresPrincipal, decide })` only, kebab-case names.
+  There is no implicit public function: `anyone()` is the explicit one, named `public`. The app's
+  principal is the draft-mode editor (`apps/web/src/server-functions/policies.ts`,
+  `session.ts`): Draft Mode is on only after `/api/preview` checked the secret.
+- `apps/web/src/server-functions/index.ts` builds every server function with its ports
+  (`serverFunctions`). `apps/web/src/app/actions.ts` is the one `'use server'` module, and each
+  export only delegates: `return serve(serverFunctions.<name>, …);`. `serve` (`serve.ts`) supplies
+  the session and the reporter; `fieldsOf` turns a form into a plain object for the schema.
+- `proposeBlock` is server-only (no action exports it): it takes an LLM tool call
+  `{ name, input }`, maps it with `toolCallToBlock` and resolves it with `resolveBlock`. Model
+  output meets the same contract as a form post (see "Security rules").
+- `server-functions.contract.test.ts` pins the `'use server'` modules (`SERVER_ACTION_MODULES`)
+  and every server function with its policy name (`SERVER_FUNCTIONS`), fails on any
+  function-level `'use server'`, and checks that each export delegates to the server function of
+  its own name.
+
+## Adding a server function
+
+Strict TDD: write each test first and watch it fail. `server-functions.contract.test.ts` names
+the step you forgot.
+
+1. Write `<feature>/<name>.test.ts` first, calling `fn.call(raw, runtime)` with a fake session
+   (see `preview/publish.test.ts`): the success, each domain error, `UNAUTHENTICATED` (and
+   `FORBIDDEN`) with the ports untouched, `INVALID_INPUT` for hostile input, and `INTERNAL` with
+   no internal message when a port throws.
+2. Write `<name>Function(ports)` returning `defineServerFunction({ name, input, policy, handler })`
+   beside its feature (`preview/publish.ts`, `ai/propose-block.ts`). The input is a zod schema
+   that bounds every string and array (lengths, patterns); identity never comes from the input,
+   only from `principal`.
+   Forgotten: a missing policy is a type error, and `MISSING_POLICY` at module load; a value that
+   is not plain data is a type error.
+3. Pick or write the policy in `apps/web/src/server-functions/policies.ts`. A check that needs
+   the input (ownership) goes in `decide`, never in the handler.
+4. Add it to `serverFunctions` in `apps/web/src/server-functions/index.ts`. Only if the browser
+   calls it, export it from `apps/web/src/app/actions.ts` as
+   `export async function <name>(…) { return serve(serverFunctions.<name>, …); }` and nothing
+   else. Never a new `'use server'` module, never a function-level `'use server'`.
+   Forgotten: the contract fails with `Forgotten: step 4 of "Adding a server function"`.
+5. Add `<name>: '<policy name>'` to `SERVER_FUNCTIONS` in
+   `apps/web/src/server-functions/server-functions.contract.test.ts`.
+   Forgotten: `Forgotten: step 5 of "Adding a server function"`.
+6. In the island that calls it, give every code of `ResultOf` a message (a `switch` on
+   `error.code`, see `preview/publish-message.ts`: a missing case is a type error) and show
+   `errorId` for `INTERNAL`. Run `npm run verify`.
+
+## Security rules
+
+- A Server Function's arguments are client-controlled (react.dev, `'use server'`). Validate them
+  with the function's schema; render-time gating is not authorization.
+- Authorize on every call through the policy. Identity comes from the session port, never from
+  the input (a well-formed id can still name a row the caller does not own).
+- Answer plain data only, shaped to what the UI shows. Never a record as stored, never a thrown
+  message: `INTERNAL` carries an id.
+- No module a client island reaches reads `process.env`, except `NEXT_PUBLIC_*`
+  (`clientEnvReads` in `tooling/client-boundary.ts`, checked by
+  `client-boundary.contract.test.ts`). A secret is read on the server and the island receives the
+  plain value it needs.
+- Model output is untrusted input. A tool call goes through a server function and
+  `resolveBlock`: an unknown tool is `UNKNOWN_TOOL`, invalid or oversized props are
+  `REJECTED_BLOCK` with issue paths (never the input), props the schema does not declare are
+  dropped, and text that carries instructions is a string, rendered escaped by React. One call is
+  at most one block, and nothing publishes without the editor (`ai/propose-block.test.tsx`).
+- The framework's protections are a second layer, not the first (`docs/security-sources.md`):
+  encrypted action IDs and closures, the Origin check, the 1 MB body limit. The React taint APIs
+  are experimental (not in stable React 19.3.1); the repository does not use them.
+- Keep `next` patched. The RSC protocol is attack surface (React2Shell, CVE-2025-55182): Next.js
+  bundles its own React server build, so the fix comes with the `next` version its advisory
+  names, not with the app's `react` version.
 
 ## Plugins
 
@@ -424,7 +522,7 @@ forgot.
 `'use client'` marks a module and everything it imports as client code. Rules:
 
 - Only a block's or a plugin's interactive part is an island, and it receives plain data as props
-  (two strings for `AddToCart` and `ShareButton`), never a server module. A Server Component may
+  (two strings for `AddToCart`, `ShareButton` and `PublishButton`), never a server module. A Server Component may
   pass it rendered markup as a prop (`PanelTabs` receives each panel as `content`).
 - A server module that must never reach a client bundle starts with `import 'server-only'`
   (`content.ts`, `catalog.ts`, `registry.ts`, `load-block.ts`, `get-page.ts`, `is-preview.ts`).
@@ -435,12 +533,15 @@ forgot.
   code). A function-level `'use server'` does not count: that module is followed.
   Forgotten: it also pins `CLIENT_ISLANDS`, so a new `'use client'` file fails until it is listed
   there in the same change.
+- The same walk fails on a read of `process.env` other than `NEXT_PUBLIC_*` (see "Security
+  rules").
 
 ## Core boundaries
 
 `packages/registry/src/*.ts` (outside `blocks/` and tests) may import only relative modules and
 `import type` from `@standard-schema/spec`. `packages/plugins/src/*.ts` (outside tests) may
-import only relative modules. `packages/tokens/src/*.ts` (outside tests, `build.ts` and `cli.ts`)
+import only relative modules. `packages/server-functions/src/*.ts` (outside tests) may import only
+relative modules and `import type` from `@standard-schema/spec`. `packages/tokens/src/*.ts` (outside tests, `build.ts` and `cli.ts`)
 may import only relative modules and `../generated/`. `packages/ui/src/*` may import only `react`
 and relative modules. Dynamic `import()` and `require()` count as imports (`importsOf` of
 `tooling/client-boundary.ts`).
@@ -449,6 +550,27 @@ Forgotten: each package's `boundaries.contract.test.ts` fails, naming the file a
 ## Planned
 
 Known gaps, left for later on purpose; do not work around them in a block:
+
+- A real auth session. The only principal is the draft-mode editor (the preview secret's cookie):
+  one role, no user id, no expiry of its own. A `Session` adapter over the auth library replaces
+  `draftModeSession`, and the policies read its roles.
+- A rate limiter. `RATE_LIMITED` is a code of the contract and a policy may answer it, but no
+  policy counts calls yet (a store shared by the instances: Redis, a KV, the edge).
+- `proposeBlock` has no transport: the agent loop that calls a model and runs it with the
+  request's session is chapter 12. The evals (valid-block rate, rejected invented blocks) come
+  with it.
+- `serverActions.allowedOrigins` and `bodySizeLimit` keep their defaults (same origin, 1 MB).
+  Next.js lets a request without an `Origin` header through with a warning (seen with `curl`
+  against `next dev`); a deployment behind a proxy sets `allowedOrigins`.
+- The React taint APIs (`experimental_taintObjectReference`, `experimental_taintUniqueValue`):
+  experimental, absent from stable React 19.3.1, and `experimental.taint` switches the app to the
+  experimental React channel. Revisit when they are stable.
+- The static checks of `tooling/` read source text with regular expressions, not a parser: a
+  computed import, an export built by a function call or a `process.env` read through an alias
+  is not followed. Each check fails closed where it can (a computed `process.env[name]` counts as
+  a read of the whole object).
+- Next.js 16.5.0 is published (2026-12-02); the repository stays on 16.4.6, which no advisory
+  lists as affected, until the slice that upgrades it.
 
 - A redaction hook for `FallbackBlock.raw`: a fallback keeps the stored input (also for a load
   fallback), which may carry personal data. `reportFallback` logs only the reason; a custom
@@ -501,6 +623,8 @@ Known gaps, left for later on purpose; do not work around them in a block:
 - `.claude/skills/add-plugin/SKILL.md`: "Adding a plugin", as a skill.
 - `.claude/skills/add-token/SKILL.md`: "Adding a token", "Adding a theme or a brand" and
   "Deprecating a token", as a skill.
+- `.claude/skills/add-server-function/SKILL.md`: "Adding a server function", with the "Security
+  rules", as a skill.
 - Planned with their chapters: add a remote (9), migrate a block version (its own skill once
   migrations carry data from the CMS).
 

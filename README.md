@@ -16,6 +16,7 @@ añade una pieza a este repositorio y no reemplaza lo anterior.
 | 3. Page builder sobre Server Components | `apps/web`, `packages/blocks-react` y los loaders del registry | Disponible |
 | 4. Slots y plugins | `packages/plugins`, los plugins de `apps/web` y la prueba de bundle | Disponible |
 | 5. El design system como API pública | `packages/tokens`, `packages/ui` y el estilo de `apps/web` | Disponible |
+| 6. La frontera servidor-cliente es una frontera de seguridad | `packages/server-functions`, las server functions de `apps/web` y los checks de `tooling/` | Disponible |
 | 12. UI generativa | servidor MCP que expone el registry | Pendiente |
 
 El resto de los capítulos se suma en el mismo orden que el libro.
@@ -143,6 +144,43 @@ no elige ningún color: solo combina tokens.
 Para añadir o renombrar un token, o una marca o un tema, sigue "Adding a token" en `AGENTS.md` o
 la skill `.claude/skills/add-token/`.
 
+## Capítulo 6: la frontera servidor-cliente es una frontera de seguridad
+
+Una Server Action es un endpoint público: el cliente solo guarda su ID, y cualquiera que pueda
+enviar el mismo POST la llama, muestre lo que muestre la interfaz. El caso de estudio es
+React2Shell (CVE-2025-55182, diciembre de 2025): una ejecución remota de código sin autenticación
+en la deserialización del protocolo de RSC. Las fuentes de cada dato están en
+`docs/security-sources.md`. El repositorio no reproduce la vulnerabilidad.
+
+- `@afa/server-functions` (`packages/server-functions`), sin framework:
+  `defineServerFunction({ name, input, policy, handler })`. En cada llamada lee al usuario por un
+  puerto (`Session`), responde `UNAUTHENTICATED` sin leer la entrada si la política lo exige,
+  valida la entrada con Standard Schema (`INVALID_INPUT`), pregunta a la política (`FORBIDDEN`,
+  `RATE_LIMITED`), ejecuta el handler y comprueba que la respuesta sea un `Result` de datos
+  planos. Nunca lanza: un fallo inesperado es `INTERNAL` con un `errorId`, y el error real va al
+  log del servidor con ese id.
+- Los tipos llegan al cliente: el handler recibe la salida del schema, y quien llama ve el valor y
+  los errores exactos (`ResultOf`). Devolver una función, un `Date` o una instancia de clase es un
+  error de tipos, y también un `INTERNAL` en ejecución. No hay funciones públicas implícitas: la
+  política es obligatoria, y `anyone()` es la forma explícita de decir "pública".
+- `publishBlock` ya pasa por aquí: solo el editor en Draft Mode puede publicar, y la barra de
+  vista previa muestra un mensaje por cada código de error. `app/actions.ts` es el único módulo
+  `'use server'` y cada export solo delega en su server function.
+- La salida de un LLM es entrada no confiable: `proposeBlock` recibe una llamada a herramienta y
+  la resuelve con `toolCallToBlock` y `resolveBlock`. Los tests prueban herramientas inventadas,
+  props enormes, un `javascript:` como enlace, props que el schema no declara e instrucciones de
+  prompt injection dentro del texto, que quedan como texto escapado.
+- Tests de contrato: ningún módulo que llegue a una isla lee `process.env` salvo
+  `NEXT_PUBLIC_*`, la lista de módulos `'use server'` y la de server functions con su política
+  están fijadas, y no se permite ningún `'use server'` dentro de una función.
+- Lo que el diseño contiene y lo que no: la validación, la autorización y las respuestas planas
+  protegen la lógica de la aplicación, pero React2Shell estaba en la deserialización, antes de
+  que corra cualquier código de la aplicación. Contra eso solo sirve actualizar `next`, que trae
+  su propia copia del servidor de React.
+
+Para añadir una server function, sigue "Adding a server function" en `AGENTS.md` o la skill
+`.claude/skills/add-server-function/`.
+
 ## Cómo ejecutarlo
 
 Necesitas Node 24 (`.nvmrc`).
@@ -166,8 +204,9 @@ falla con un mensaje `Forgotten:` que nombra el paso olvidado. Los pasos están 
 
 `AGENTS.md` es la única fuente de instrucciones para agentes de código. `CLAUDE.md`,
 `.github/copilot-instructions.md` y `.cursor/rules/agents.mdc` solo apuntan a ese archivo. Las
-skills `.claude/skills/add-block/`, `.claude/skills/add-plugin/` y `.claude/skills/add-token/`
-describen el camino para añadir un bloque, un plugin y un token. El capítulo 16 del
+skills `.claude/skills/add-block/`, `.claude/skills/add-plugin/`, `.claude/skills/add-token/` y
+`.claude/skills/add-server-function/` describen el camino para añadir un bloque, un plugin, un
+token y una server function. El capítulo 16 del
 libro explica por qué está organizado así.
 
 ## Licencia
@@ -193,5 +232,9 @@ panels kept in `<Activity>`, and a contract test proving a route ships only the 
 enables. Chapter 5 adds `@afa/tokens`, DTCG 2025.10 tokens compiled by a small tested TypeScript
 compiler into CSS custom properties per brand and theme and a typed module, with contrast checks
 and a deprecation codemod, and `@afa/ui`, a headless Popover on the HTML popover attribute,
-placed by CSS anchor positioning with no JavaScript. Run `npm ci && npm run verify` on Node 24. Agent instructions live in
+placed by CSS anchor positioning with no JavaScript. Chapter 6 adds `@afa/server-functions`:
+server functions as public endpoints with a contract (Standard Schema validation, an
+authorization policy through a session port, a typed Result that never throws, an error id
+instead of an internal message), the preview's publish action and an LLM tool call migrated to
+it, and contract tests that keep server variables out of client bundles. Run `npm ci && npm run verify` on Node 24. Agent instructions live in
 `AGENTS.md`. Code under the MIT license.

@@ -140,3 +140,30 @@ Bundled in `node_modules/next/dist/docs/01-app/`; the same pages are on nextjs.o
   and the chapter should not go further.
 - Exploitation details reported by third parties (AWS, Akamai, Fastly blogs linked from the
   Next.js advisory) were not read for this slice; cite them only after reading them.
+
+## What the design of this repository contains, and what it does not
+
+Each claim is a test the chapter can point to.
+
+- Contained: a call that skips the UI. Only the draft-mode editor may publish; without a
+  session the answer is `UNAUTHENTICATED` and the content is untouched
+  (`apps/web/src/preview/publish.test.ts`). Checked by hand against `next dev` with `curl`: a
+  form post without the Draft Mode cookie answered `UNAUTHENTICATED`, and with it a path-like id
+  answered `INVALID_INPUT`.
+- Contained: untrusted input never reaches a handler unvalidated, whatever its shape, getters
+  included (`packages/server-functions/src/define-server-function.property.test.ts`).
+- Contained: an internal failure never sends its message; the client gets an error id
+  (`define-server-function.test.ts`, "INTERNAL").
+- Contained: a value that cannot cross the boundary (a function, a class instance) is a type
+  error and an `INTERNAL` at run time (`define-server-function.test-d.ts`, `plain-data.test.ts`).
+- Contained: no module a client island reaches reads a non-public environment variable
+  (`apps/web/src/client-boundary.contract.test.ts`).
+- Contained: every endpoint is listed, with its policy, and none is created by an inline
+  `'use server'` (`apps/web/src/server-functions/server-functions.contract.test.ts`).
+- Contained: model output goes through the same gates (`apps/web/src/ai/propose-block.test.tsx`).
+- Not contained: React2Shell itself. The flaw was in the deserialization of the request, which
+  React runs before any code of the application, and the advisory says an app may be vulnerable
+  even with no Server Function endpoint. Validation, policies and plain answers limit what an
+  attacker reaches through the application's own logic (and what a stolen session can do); only
+  a patched `next` closes the protocol flaw. The same holds for the denial-of-service and source
+  exposure follow-ups.
