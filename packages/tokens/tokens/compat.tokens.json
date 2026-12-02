@@ -1,0 +1,9 @@
+{
+  "$description": "Deprecated names, kept for one deprecation period. Each points at its replacement, which its $deprecated names first.",
+  "color": {
+    "select-ink": {
+      "$value": "{color.on-select}",
+      "$deprecated": "Use {color.on-select}: an on-<surface> token names what sits on that surface. Removed in the next major version."
+    }
+  }
+}

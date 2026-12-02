@@ -1,0 +1,66 @@
+{
+  "name": "Arquitectura frontend avanzada",
+  "version": "2025.10",
+  "sets": {
+    "core": {
+      "sources": [
+        {
+          "$ref": "core.tokens.json"
+        }
+      ]
+    },
+    "compat": {
+      "sources": [
+        {
+          "$ref": "compat.tokens.json"
+        }
+      ]
+    }
+  },
+  "modifiers": {
+    "brand": {
+      "contexts": {
+        "registry": [
+          {
+            "$ref": "brand/registry.tokens.json"
+          }
+        ],
+        "mono": [
+          {
+            "$ref": "brand/mono.tokens.json"
+          }
+        ]
+      },
+      "default": "registry"
+    },
+    "theme": {
+      "contexts": {
+        "light": [
+          {
+            "$ref": "theme/light.tokens.json"
+          }
+        ],
+        "dark": [
+          {
+            "$ref": "theme/dark.tokens.json"
+          }
+        ]
+      },
+      "default": "light"
+    }
+  },
+  "resolutionOrder": [
+    {
+      "$ref": "#/sets/core"
+    },
+    {
+      "$ref": "#/modifiers/brand"
+    },
+    {
+      "$ref": "#/modifiers/theme"
+    },
+    {
+      "$ref": "#/sets/compat"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "$description": "A second brand: selection in ink, for print and for reading. Same accent.",
+  "brand": {
+    "$type": "color",
+    "select": {
+      "strong": {
+        "$value": "{palette.gray.900}"
+      },
+      "soft": {
+        "$value": "{palette.gray.50}"
+      }
+    },
+    "accent": {
+      "strong": {
+        "$value": "{palette.orange.700}"
+      },
+      "soft": {
+        "$value": "{palette.orange.300}"
+      }
+    }
+  }
+}

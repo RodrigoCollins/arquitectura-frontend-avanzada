@@ -1,0 +1,24 @@
+{
+  "$description": "The Registry identity of the book cover: a selection blue and one orange accent.",
+  "brand": {
+    "$type": "color",
+    "select": {
+      "strong": {
+        "$value": "{palette.blue.600}",
+        "$description": "Selection on a light surface"
+      },
+      "soft": {
+        "$value": "{palette.blue.300}",
+        "$description": "Selection on a dark surface"
+      }
+    },
+    "accent": {
+      "strong": {
+        "$value": "{palette.orange.700}"
+      },
+      "soft": {
+        "$value": "{palette.orange.300}"
+      }
+    }
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "$description": "Semantic colours on a light workspace. Components read only these.",
+  "color": {
+    "$type": "color",
+    "workspace": {
+      "$value": "{palette.gray.100}",
+      "$description": "The editor around the page"
+    },
+    "canvas": {
+      "$value": "{palette.gray.0}",
+      "$description": "The page being edited, and every panel on it"
+    },
+    "ink": {
+      "$value": "{palette.gray.900}",
+      "$description": "Body text"
+    },
+    "ink-muted": {
+      "$value": "{palette.gray.600}",
+      "$description": "Secondary text: metadata, captions, counts"
+    },
+    "rule": {
+      "$value": "{palette.gray.300}",
+      "$description": "Block outlines and separators"
+    },
+    "select": {
+      "$value": "{brand.select.strong}",
+      "$description": "The selection: block tags, the selected tab, focus rings"
+    },
+    "on-select": {
+      "$value": "{palette.gray.0}",
+      "$description": "Text and icons on the selection colour"
+    },
+    "accent": {
+      "$value": "{brand.accent.strong}",
+      "$description": "One accent: what is unpublished or needs attention, never decoration"
+    },
+    "warn": {
+      "$value": "{palette.red.700}",
+      "$description": "Fallbacks and errors"
+    },
+    "skeleton": {
+      "$value": "{palette.gray.50}",
+      "$description": "A block that is still loading"
+    }
+  }
+}

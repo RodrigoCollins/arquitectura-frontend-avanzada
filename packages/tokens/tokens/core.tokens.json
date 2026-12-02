@@ -1,0 +1,309 @@
+{
+  "$description": "Primitives. Nothing outside this package reads them directly: a brand or a theme points its semantic tokens at them.",
+  "palette": {
+    "$type": "color",
+    "gray": {
+      "0": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [1, 1, 1],
+          "hex": "#ffffff"
+        }
+      },
+      "50": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.9333, 0.9412, 0.949],
+          "hex": "#eef0f2"
+        }
+      },
+      "100": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.902, 0.9059, 0.9137],
+          "hex": "#e6e7e9"
+        }
+      },
+      "300": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.7843, 0.8, 0.8235],
+          "hex": "#c8ccd2"
+        }
+      },
+      "400": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.6039, 0.6275, 0.6627],
+          "hex": "#9aa0a9"
+        }
+      },
+      "600": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.3569, 0.3765, 0.4078],
+          "hex": "#5b6068"
+        }
+      },
+      "700": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.2039, 0.2196, 0.251],
+          "hex": "#343840"
+        }
+      },
+      "800": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.1333, 0.1451, 0.1647],
+          "hex": "#22252a"
+        }
+      },
+      "850": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.0902, 0.098, 0.1098],
+          "hex": "#17191c"
+        }
+      },
+      "900": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.0824, 0.0902, 0.102],
+          "hex": "#15171a"
+        }
+      },
+      "950": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.0549, 0.0588, 0.0667],
+          "hex": "#0e0f11"
+        }
+      }
+    },
+    "blue": {
+      "300": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.4902, 0.6078, 1],
+          "hex": "#7d9bff"
+        }
+      },
+      "600": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.1412, 0.3137, 0.902],
+          "hex": "#2450e6"
+        }
+      }
+    },
+    "orange": {
+      "300": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [1, 0.549, 0.2588],
+          "hex": "#ff8c42"
+        }
+      },
+      "700": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.7608, 0.2549, 0.0471],
+          "hex": "#c2410c"
+        }
+      }
+    },
+    "red": {
+      "300": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [1, 0.5412, 0.4784],
+          "hex": "#ff8a7a"
+        }
+      },
+      "700": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.7059, 0.1373, 0.0941],
+          "hex": "#b42318"
+        }
+      }
+    }
+  },
+  "font": {
+    "display": {
+      "$type": "fontFamily",
+      "$value": ["Helvetica Neue", "Arial", "sans-serif"],
+      "$description": "Fallback stack after the self-hosted Schibsted Grotesk"
+    },
+    "mono": {
+      "$type": "fontFamily",
+      "$value": ["ui-monospace", "Menlo", "monospace"],
+      "$description": "Fallback stack after the self-hosted JetBrains Mono"
+    },
+    "weight": {
+      "$type": "fontWeight",
+      "regular": {
+        "$value": "regular"
+      },
+      "medium": {
+        "$value": "medium"
+      },
+      "semi-bold": {
+        "$value": "semi-bold"
+      },
+      "extra-bold": {
+        "$value": "extra-bold"
+      }
+    }
+  },
+  "text": {
+    "$type": "dimension",
+    "tag": {
+      "$value": {
+        "value": 0.75,
+        "unit": "rem"
+      },
+      "$description": "Block tags, toolbars and metadata, in the mono face"
+    },
+    "body": {
+      "$value": {
+        "value": 1,
+        "unit": "rem"
+      }
+    },
+    "lead": {
+      "$value": {
+        "value": 1.25,
+        "unit": "rem"
+      }
+    },
+    "title": {
+      "$value": {
+        "value": 1.75,
+        "unit": "rem"
+      }
+    },
+    "hero-min": {
+      "$value": {
+        "value": 2.25,
+        "unit": "rem"
+      }
+    },
+    "hero-max": {
+      "$value": {
+        "value": 4.5,
+        "unit": "rem"
+      },
+      "$description": "The hero title grows with the viewport between hero-min and hero-max"
+    }
+  },
+  "leading": {
+    "$type": "number",
+    "tight": {
+      "$value": 1
+    },
+    "snug": {
+      "$value": 1.25
+    },
+    "tag": {
+      "$value": 1.6
+    },
+    "body": {
+      "$value": 1.5
+    }
+  },
+  "tracking": {
+    "$type": "number",
+    "tight": {
+      "$value": -0.03,
+      "$description": "Letter spacing in em. DTCG dimensions are px or rem only, so the CSS multiplies it by 1em"
+    },
+    "caps": {
+      "$value": 0.02
+    }
+  },
+  "space": {
+    "1": {
+      "$value": {
+        "value": 0.25,
+        "unit": "rem"
+      }
+    },
+    "2": {
+      "$value": {
+        "value": 0.5,
+        "unit": "rem"
+      }
+    },
+    "3": {
+      "$value": {
+        "value": 1,
+        "unit": "rem"
+      }
+    },
+    "4": {
+      "$value": {
+        "value": 1.5,
+        "unit": "rem"
+      }
+    },
+    "5": {
+      "$value": {
+        "value": 2.5,
+        "unit": "rem"
+      }
+    },
+    "6": {
+      "$value": {
+        "value": 4,
+        "unit": "rem"
+      }
+    },
+    "$type": "dimension"
+  },
+  "size": {
+    "$type": "dimension",
+    "measure": {
+      "$value": {
+        "value": 68,
+        "unit": "rem"
+      },
+      "$description": "Widest the workspace grows"
+    },
+    "sidebar": {
+      "$value": {
+        "value": 16,
+        "unit": "rem"
+      }
+    },
+    "rule": {
+      "$value": {
+        "value": 1,
+        "unit": "px"
+      }
+    },
+    "focus": {
+      "$value": {
+        "value": 2,
+        "unit": "px"
+      }
+    }
+  },
+  "duration": {
+    "$type": "duration",
+    "quick": {
+      "$value": {
+        "value": 120,
+        "unit": "ms"
+      }
+    },
+    "calm": {
+      "$value": {
+        "value": 200,
+        "unit": "ms"
+      },
+      "$description": "Popover open and close"
+    }
+  }
+}

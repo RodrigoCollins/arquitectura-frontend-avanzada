@@ -1,0 +1,36 @@
+{
+  "$description": "The same semantic colours on a dark workspace.",
+  "color": {
+    "$type": "color",
+    "workspace": {
+      "$value": "{palette.gray.950}"
+    },
+    "canvas": {
+      "$value": "{palette.gray.850}"
+    },
+    "ink": {
+      "$value": "{palette.gray.50}"
+    },
+    "ink-muted": {
+      "$value": "{palette.gray.400}"
+    },
+    "rule": {
+      "$value": "{palette.gray.700}"
+    },
+    "select": {
+      "$value": "{brand.select.soft}"
+    },
+    "on-select": {
+      "$value": "{palette.gray.950}"
+    },
+    "accent": {
+      "$value": "{brand.accent.soft}"
+    },
+    "warn": {
+      "$value": "{palette.red.300}"
+    },
+    "skeleton": {
+      "$value": "{palette.gray.800}"
+    }
+  }
+}

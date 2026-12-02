@@ -18,7 +18,9 @@
     "test": "vitest run",
     "verify": "npm run lint && npm run typecheck && npm test && npm run build",
     "build": "npm run build -w @afa/web",
-    "dev": "npm run dev -w @afa/web"
+    "dev": "npm run dev -w @afa/web",
+    "tokens": "node packages/tokens/src/cli.ts build",
+    "tokens:codemod": "node packages/tokens/src/cli.ts codemod"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
