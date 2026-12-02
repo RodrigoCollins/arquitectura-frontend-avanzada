@@ -226,12 +226,25 @@ the slot's fields does not compile (`slots.test-d.ts`, checked by `npm run typec
   visible panel only, and an empty `hidden` tab panel for each other one (`panel-tabs.test.tsx`,
   through `renderToStaticMarkup`). The hidden panels mount in the browser; react.dev: "React can
   hydrate the tab buttons first, before it even mounts `Home` or `Video`."
+- A fallback hit while a route is prerendered is part of its static shell: the shell keeps the
+  note (or nothing, in production) and the fallback is reported once, at build, not on each
+  request. A plugin that recovers shows again only when the route renders again: the next build,
+  or a revalidation of a cache tag the shell depends on.
 - A route enables plugins by importing them in its own `plugins.ts` (`createPluginHost([...],
   { onFallback: reportPluginFallback })`) and passing the host to `PageRenderer`. Nothing else
   imports a plugin: `plugins/catalog.ts` lists them all and only tests import it.
   `plugins/bundle.contract.test.ts` walks each route's layouts and page (`routeGraph` of
   `tooling/route-graph.ts`) and fails if the plugins it reaches, on the server or in its client
   bundle, are not exactly the ones its host enables.
+
+Module augmentation is global to a TypeScript program: every file a `tsconfig` compiles sees the
+same `Slots` and `Register`. Two hosts in one program merge their slots (and two declarations of
+one slot with different props are an error). A second host needs its own `tsconfig.json`, one
+that neither includes nor imports the first host's `slots.ts`, checked by its own `tsc -p` run (as
+`npm run typecheck` checks the packages and `apps/web` apart) or joined by project references
+(`references` and `composite`). The plugin core keeps its test slots apart the same way:
+`packages/plugins/src/__testing__/slots.ts` is in the root `tsconfig`'s program, never in
+`apps/web`'s.
 
 ## Adding a plugin
 
