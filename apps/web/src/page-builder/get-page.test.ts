@@ -1,7 +1,8 @@
 import { cacheLife, cacheTag } from 'next/cache';
 import { draftMode } from 'next/headers';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getPage, pageTag } from './get-page';
+import { getPage } from './get-page';
+import { pageTag } from './page-tags';
 
 vi.mock('next/cache', () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }));
 vi.mock('next/headers', () => ({ draftMode: vi.fn() }));
