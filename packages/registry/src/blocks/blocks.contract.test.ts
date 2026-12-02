@@ -94,13 +94,15 @@ describe('registered blocks contract', () => {
 describe('block loaders contract', () => {
   const loaded = exampleRegistry.definitions.filter((definition) => definition.load !== undefined);
 
-  it('every block with a loader declares a cache strategy', () => {
+  // A loader without a cache cannot be registered (`defineBlock` throws LOAD_WITHOUT_CACHE at
+  // module load), so no test checks it here; its load test can be forgotten.
+  it('every block with a loader has its load test', () => {
     const missing = loaded
-      .filter((definition) => definition.cache === undefined)
-      .map((definition) => definition.type);
+      .map((definition) => definition.type)
+      .filter((type) => !existsSync(join(blocksDir, type, `${type}.load.test.ts`)));
     expect(
       missing,
-      `Forgotten: step 2 of "Adding a loader to a block". Declare cache: { tags, life } next to load: ${missing.join(', ')}`,
+      `Forgotten: step 1 of "Adding a loader to a block". Write <type>/<type>.load.test.ts first, with a fake of the port: ${missing.join(', ')}`,
     ).toEqual([]);
   });
 
