@@ -75,7 +75,8 @@ export interface ServerFunction<S extends StandardSchemaV1, P, O, E> {
   readonly input: S;
   readonly policy: { readonly name: string; readonly requiresPrincipal: boolean };
   /**
-   * Runs the function on untrusted input: session, policy, validation, handler, output check.
+   * Runs the function on untrusted input: session (an anonymous caller is UNAUTHENTICATED here
+   * when the policy requires a principal), validation, policy, handler, output check.
    * Never throws and never rejects; every failure is an error of the contract.
    */
   readonly call: (
