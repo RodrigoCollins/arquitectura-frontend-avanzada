@@ -1,7 +1,8 @@
-import type { Metadata } from 'next';
+import { values } from '@afa/tokens';
+import type { Metadata, Viewport } from 'next';
 import { JetBrains_Mono, Schibsted_Grotesk } from 'next/font/google';
 import type { ReactNode } from 'react';
-import '../styles/tokens.css';
+import '@afa/tokens/tokens.css';
 import '../styles/globals.css';
 
 const display = Schibsted_Grotesk({ subsets: ['latin'], variable: '--font-schibsted' });
@@ -10,7 +11,15 @@ const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains' }
 export const metadata: Metadata = {
   title: 'Page builder on Server Components',
   description:
-    'Chapters 3 and 4 of Arquitectura frontend avanzada: per-block data, cache and streaming, extended by typed plugins.',
+    'Chapters 3 to 5 of Arquitectura frontend avanzada: per-block data, cache and streaming, typed plugins, and a design system built from DTCG tokens.',
+};
+
+/** The browser chrome takes the workspace colour of each theme, read from the generated tokens. */
+export const viewport: Viewport = {
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: values.registry.light.colorWorkspace },
+    { media: '(prefers-color-scheme: dark)', color: values.registry.dark.colorWorkspace },
+  ],
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -19,7 +28,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <div className="shell">
           <div className="shell__meta">
-            <span>arquitectura-frontend-avanzada / chapter 4</span>
+            <span>arquitectura-frontend-avanzada / chapter 5</span>
             {/*
               Plain <a>, not next/link, on purpose: each click is a full page load, so a route
               shows only its own bundle and plugins, and a reload is a real one. A <Link> in the
