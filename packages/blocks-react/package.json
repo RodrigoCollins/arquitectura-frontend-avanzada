@@ -1,0 +1,22 @@
+{
+  "name": "@afa/blocks-react",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@afa/registry": "0.1.0"
+  },
+  "peerDependencies": {
+    "react": "19.3.1"
+  },
+  "description": "React views of the example blocks: Server Components, with one client island (chapter 3).",
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "react-dom": "19.3.1"
+  }
+}

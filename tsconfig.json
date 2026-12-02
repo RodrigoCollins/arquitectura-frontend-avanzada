@@ -5,6 +5,7 @@
     "module": "preserve",
     "moduleResolution": "bundler",
     "types": ["node"],
+    "jsx": "react-jsx",
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
@@ -16,5 +17,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["packages/*/src", "vitest.config.ts"]
+  "include": ["packages/*/src", "tooling", "vitest.config.ts"]
 }
