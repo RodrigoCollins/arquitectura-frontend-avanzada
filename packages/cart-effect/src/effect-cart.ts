@@ -44,7 +44,7 @@ export const cartsFrom = (repository: CartRepository) =>
 
 /**
  * `cartCommands().add` of `@afa/cart`, written as an Effect: the same domain functions, the same
- * optimistic retry. The service it needs is in its type (`Carts`), and a runtime runs it only
+ * check of the cart the repository answers, the same optimistic retry. The service it needs is in its type (`Carts`), and a runtime runs it only
  * after it provides a layer for it.
  */
 export const addToCart = (id: string, sku: string, quantity: number) =>
@@ -52,7 +52,11 @@ export const addToCart = (id: string, sku: string, quantity: number) =>
     if (!isCartId(id)) return yield* new CartRefused({ error: { code: 'INVALID_CART_ID' } });
     const carts = yield* Carts;
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
-      const changed = addItem((yield* carts.load(id)) ?? emptyCart(id), sku, quantity);
+      const stored = yield* carts.load(id);
+      if (stored !== null && stored.id !== id) {
+        return yield* new StoreFailed({ cause: `the repository answered cart ${stored.id}` });
+      }
+      const changed = addItem(stored ?? emptyCart(id), sku, quantity);
       if (!changed.ok) return yield* new CartRefused({ error: changed.error });
       const saved = yield* carts.save(changed.value);
       if (saved.status === 'saved') return saved.cart;

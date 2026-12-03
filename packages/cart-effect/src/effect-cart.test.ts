@@ -1,4 +1,4 @@
-import { type CartRepository, MAX_ATTEMPTS, memoryCartRepository } from '@afa/cart';
+import { type CartRepository, cartOf, MAX_ATTEMPTS, memoryCartRepository } from '@afa/cart';
 import { Effect } from 'effect';
 import { describe, expect, it } from 'vitest';
 import { addToCart, cartsFrom } from './effect-cart';
@@ -34,6 +34,15 @@ describe('addToCart, composed with Effect layers', () => {
       save: async () => ({ status: 'conflict' }),
     };
     const result = await run(broken, 'c-1', 'MUG-2', 1);
+    expect(result).toMatchObject({ _tag: 'Failure', failure: { _tag: 'StoreFailed' } });
+  });
+
+  it('fails with a store failure when the repository answers another cart, as the plain service does', async () => {
+    const leaking: CartRepository = {
+      load: async () => cartOf('other', 1, []),
+      save: async (cart) => ({ status: 'saved', cart }),
+    };
+    const result = await run(leaking, 'mine', 'MUG-2', 1);
     expect(result).toMatchObject({ _tag: 'Failure', failure: { _tag: 'StoreFailed' } });
   });
 
