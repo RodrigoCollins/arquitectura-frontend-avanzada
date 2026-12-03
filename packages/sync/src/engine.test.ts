@@ -356,19 +356,16 @@ describe('createSyncEngine: persistence', () => {
     expect(disk.get()).toMatchObject({ pending: [], confirmed: { version: 2, state: 2 } });
   });
 
-  it('reads what it stored as untrusted: anything it cannot read is a fresh start', () => {
+  it('reads what it stored as untrusted: a record it cannot read is a fresh start', () => {
     const { connect, engine } = world();
+    const entry = { clientId: 'old-tab', seq: 1, payload: { by: 1 } };
     for (const raw of [
       'not an object',
-      { confirmed: { version: -1, state: 0 }, pending: [] },
-      { confirmed: { version: 1, state: 'x' }, pending: [] },
+      { schema: 2, confirmed: { version: 1, state: 1 }, pending: [entry] },
+      { confirmed: { version: 1, state: 1 }, pending: [entry] },
+      { schema: 1, confirmed: { version: 1, state: 1 }, pending: 'x' },
       {
-        confirmed: { version: 1, state: 1 },
-        pending: [{ clientId: '', seq: 1, payload: { by: 1 } }],
-      },
-      { confirmed: { version: 1, state: 1 }, pending: [{ clientId: 'a', seq: 1, payload: {} }] },
-      { confirmed: { version: 1, state: 1 }, pending: 'x' },
-      {
+        schema: 1,
         get confirmed() {
           throw new Error('a getter that throws');
         },
@@ -382,6 +379,28 @@ describe('createSyncEngine: persistence', () => {
       expect(counter.view().confirmed).toEqual({ version: 0, state: 0 });
       expect(counter.view().pending).toEqual([]);
     }
+  });
+
+  it('drops only what it cannot read: one bad entry never costs the rest of the outbox', () => {
+    const { connect, engine } = world();
+    const disk = memory();
+    disk.set({
+      schema: 1,
+      confirmed: { version: -1, state: 0 },
+      pending: [
+        { clientId: 'old-tab', seq: 1, payload: { by: 1 } },
+        { clientId: '', seq: 2, payload: { by: 1 } },
+        { clientId: 'old tab', seq: 3, payload: { by: 1 } },
+        { clientId: 'old-tab', seq: 4, payload: {} },
+        { clientId: 'old-tab', seq: 5, payload: { by: 2 } },
+      ],
+    });
+    const counter = engine('tab-1', connect().transport, {
+      persistence: { store: disk.store, ...decode },
+    });
+    expect(counter.view().confirmed).toEqual({ version: 0, state: 0 });
+    expect(counter.view().pending.map(({ seq }) => seq)).toEqual([1, 5]);
+    expect(counter.view().state).toBe(3);
   });
 
   it('keeps working in memory when the storage refuses to write', () => {

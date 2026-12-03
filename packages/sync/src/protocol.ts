@@ -9,6 +9,18 @@ export type Result<T, E> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly error: E };
 
+/** A client id: one engine's name in its mutation keys (a UUID fits). */
+const CLIENT_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+export function isClientId(value: unknown): value is string {
+  return typeof value === 'string' && CLIENT_ID.test(value);
+}
+
+/** A mutation key: a client id and a sequence number from 1 to the largest safe integer. */
+export function isMutationKey(clientId: unknown, seq: unknown): boolean {
+  return isClientId(clientId) && Number.isSafeInteger(seq) && (seq as number) >= 1;
+}
+
 /**
  * An intent, not a state ("add one mug", never "the cart holds three mugs"), keyed for
  * idempotency: `clientId` names one engine (one tab), `seq` grows with every mutation it makes.

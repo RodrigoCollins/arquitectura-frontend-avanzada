@@ -135,6 +135,7 @@ describe('browserCartSync: the browser composition root of the cart sync', () =>
     storage.items.set(
       `afa.sync.${cartId}`,
       JSON.stringify({
+        schema: 1,
         confirmed: { version: 1, state: [{ sku: 'MUG-2', quantity: 1000 }] },
         pending: [],
       }),
