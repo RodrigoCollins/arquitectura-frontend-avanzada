@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, relative, sep } from 'node:path';
 import { hasDirective, importsOf, resolveImport } from './client-boundary';
 
 /**
@@ -48,4 +49,30 @@ export function routeGraph(entries: readonly string[]): RouteGraph {
 
   for (const entry of entries) visitServer(entry);
   return { server: [...server].sort(), client: [...client].sort() };
+}
+
+export interface AppRoute {
+  /** The URL path: `/`, `/care`. */
+  readonly route: string;
+  /** What Next.js renders for it: the layouts from the app root down, then the page. */
+  readonly entries: readonly string[];
+}
+
+/** Every `page.tsx` under an App Router folder, sorted by path. Route groups are not handled. */
+export function appRoutes(appDir: string): AppRoute[] {
+  const pagesUnder = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) return pagesUnder(path);
+      return entry.name === 'page.tsx' ? [path] : [];
+    });
+  return pagesUnder(appDir)
+    .map((page) => {
+      const folders = relative(appDir, dirname(page)).split(sep).filter(Boolean);
+      const layouts = [appDir, ...folders.map((_, i) => join(appDir, ...folders.slice(0, i + 1)))]
+        .map((folder) => join(folder, 'layout.tsx'))
+        .filter((layout) => existsSync(layout));
+      return { route: `/${folders.join('/')}`, entries: [...layouts, page] };
+    })
+    .sort((a, b) => (a.route < b.route ? -1 : a.route > b.route ? 1 : 0));
 }

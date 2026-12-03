@@ -1,8 +1,8 @@
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import type { PluginHost } from '@afa/plugins';
 import { describe, expect, it } from 'vitest';
-import { routeGraph } from '../../../../tooling/route-graph';
+import { appRoutes, routeGraph } from '../../../../tooling/route-graph';
 import { pluginCatalog } from './catalog';
 
 /**
@@ -16,52 +16,30 @@ const src = join(import.meta.dirname, '..');
 const appDir = join(src, 'app');
 const pluginsDir = import.meta.dirname;
 
-function pagesUnder(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) return pagesUnder(path);
-    return entry.name === 'page.tsx' ? [path] : [];
-  });
-}
-
-/** The layouts from the app root down to the page's folder, then the page: what Next.js renders. */
-function entriesOf(page: string): string[] {
-  const folders = relative(appDir, dirname(page)).split(sep).filter(Boolean);
-  const layouts = [
-    appDir,
-    ...folders.map((_, index) => join(appDir, ...folders.slice(0, index + 1))),
-  ]
-    .map((folder) => join(folder, 'layout.tsx'))
-    .filter((layout) => existsSync(layout));
-  return [...layouts, page];
-}
-
 /** The plugin directory a module belongs to, or null. */
 const pluginOf = (file: string): string | null => {
   const [first, ...rest] = relative(pluginsDir, file).split(sep);
   return rest.length > 0 && first !== undefined && first !== '..' ? first : null;
 };
 
-const routes = (
-  await Promise.all(
-    pagesUnder(appDir).map(async (page) => {
-      const hostModule = join(dirname(page), 'plugins.ts');
-      const host: PluginHost | null = existsSync(hostModule)
-        ? (await import(hostModule)).plugins
-        : null;
-      const graph = routeGraph(entriesOf(page));
-      const reached = (files: readonly string[]) =>
-        [...new Set(files.map(pluginOf).filter((id) => id !== null))].sort();
-      return {
-        route: `/${relative(appDir, dirname(page)).split(sep).join('/')}`.replace(/\/$/, '') || '/',
-        enabled: [...(host?.ids ?? [])].sort(),
-        graph,
-        server: reached(graph.server),
-        client: reached(graph.client),
-      };
-    }),
-  )
-).sort((a, b) => (a.route < b.route ? -1 : a.route > b.route ? 1 : 0));
+const routes = await Promise.all(
+  appRoutes(appDir).map(async ({ route, entries }) => {
+    const hostModule = join(dirname(entries.at(-1) ?? appDir), 'plugins.ts');
+    const host: PluginHost | null = existsSync(hostModule)
+      ? (await import(hostModule)).plugins
+      : null;
+    const graph = routeGraph(entries);
+    const reached = (files: readonly string[]) =>
+      [...new Set(files.map(pluginOf).filter((id) => id !== null))].sort();
+    return {
+      route,
+      enabled: [...(host?.ids ?? [])].sort(),
+      graph,
+      server: reached(graph.server),
+      client: reached(graph.client),
+    };
+  }),
+);
 const route = (path: string) => {
   const found = routes.find((candidate) => candidate.route === path);
   if (found === undefined) throw new Error(`No route ${path}`);
