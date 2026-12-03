@@ -24,6 +24,7 @@ añade una pieza a este repositorio y no reemplaza lo anterior.
 | 11. Estado de servidor, UI optimista y sync engines | `packages/sync`, las mutaciones de `packages/cart` y el checkout de `apps/web` | Disponible |
 | 12. UI generativa: el registry como catálogo seguro para agentes | `packages/agent`, `packages/registry/src/generative.ts`, `apps/web/src/ai` y `apps/registry-mcp` | Disponible |
 | 13. Tests de arquitectura y de contrato | `tooling/guards.ts`, el contrato de núcleo compartido, las pruebas plantadas, los pacts del remote y Stryker | Disponible |
+| 14. Rendimiento y caché como arquitectura | `apps/web/src/cache` y `apps/web/src/performance` | Disponible |
 
 El resto de los capítulos se suma en el mismo orden que el libro.
 
@@ -331,6 +332,23 @@ Los tests de arquitectura que fueron llegando capítulo a capítulo pasan a ser 
 - Los presupuestos por ruta tienen trinquete y `npm run mutation` pasa Stryker por el código de
   las guardas.
 
+## Capítulo 14: rendimiento y caché como arquitectura
+
+La caché deja de ser una llamada suelta a `cacheTag` y pasa a ser un contrato:
+
+- `apps/web/src/cache/` declara las familias de etiquetas (qué cubre cada una y quién es su
+  dueño), cada ámbito `'use cache'` con su clave y las familias que lleva, y cada mutación que
+  caduca etiquetas, cómo y desde qué módulo. `tagScope` y `expire` son la única puerta a
+  `cacheTag`, `updateTag` y `revalidateTag`, y sus tipos solo aceptan lo declarado.
+- Un test de contrato encuentra los ámbitos en el código, comprueba que ninguno compartido tenga en
+  la clave o alcance datos de un visitante, y que cada familia tenga quien la caduque.
+- `POST /api/catalog-changed` caduca `product:<sku>` en segundo plano cuando cambia el catálogo.
+- Cada ruta exporta `ensureStatic = 'navigation'`, y `npm run check:shell` mide, sobre la salida
+  de `next build`, el HTML, el JavaScript que carga (framework incluido), el CSS, las fronteras de
+  Suspense que el HTML deja esperando y las etiquetas de cada ruta.
+
+Para añadir un ámbito de caché, sigue "Adding a cache scope" en `AGENTS.md`.
+
 ## Cómo ejecutarlo
 
 Necesitas Node 24 (`.nvmrc`).
@@ -342,7 +360,8 @@ npm run verify
 
 `npm run verify` ejecuta, de la comprobación más barata a la más cara: Biome (lint y formato),
 `tsc` sin emitir, Vitest (tests de comportamiento, de tipos con `expectTypeOf`, de propiedades con
-fast-check y de contrato) y el build: el remote de reseñas con Vite y la web con `next build`. También tienes `npm run lint`, `npm run typecheck`,
+fast-check y de contrato), el build (el remote de reseñas con Vite y la web con `next build`) y
+`npm run check:shell`, que mide la salida del build contra los presupuestos de cada ruta. También tienes `npm run lint`, `npm run typecheck`,
 `npm test` y `npm run build` por separado, y `npm run tokens` para regenerar los tokens.
 
 ## Tests de contrato

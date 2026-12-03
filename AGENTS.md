@@ -87,6 +87,16 @@ book excerpts this code, so a change here is a change to the book: keep it small
   (`defineUrlVersion`), and `createUrlCodec`: `decode` reads any query and never throws, `encode`
   writes the one canonical query. Under `@afa/url-state/testing`, `urlContract`: the released
   snapshot, the pinned links and the properties. Framework-free and runtime-free.
+- `apps/web/src/cache/` (chapter 14): the cache as an API. `tags.ts` (the tag families, each
+  with what it covers and who owns it, and `tags` that spells every tag), `scopes.ts`
+  (`CACHE_SCOPES`: every `'use cache'` function with its key and the families it carries),
+  `invalidations.ts` (`INVALIDATIONS`: every mutation that expires tags, how and from which
+  module; `invalidationGaps`), `next-cache.ts` (`tagScope` and `expire`, the one module that
+  calls `cacheTag`, `updateTag` and `revalidateTag`), `life.ts` (the `cacheLife` presets and
+  where each lands: App Shell, prerender or dynamic hole) and the catalog webhook.
+- `apps/web/src/performance/` (chapter 14): `PERFORMANCE_BUDGETS` per route (`ensureStatic`, and
+  the HTML, first-load JavaScript and CSS bytes of the build) and `check-built-shell.ts`, which
+  measures them on the output of `next build`.
 - `tooling/` (chapter 8 adds the workspace and the budgets): repository checks shared by the
   tests (`client-boundary.ts`, `server-boundary.ts`, `route-graph.ts`), the workspace graph
   (`workspace-graph.ts`, checked against the layers of `architecture.ts` by
@@ -130,8 +140,11 @@ Run from the repository root:
   `apps/web`, which loads that folder while it prerenders. It fails on a Cache Components error
   (uncached data outside Suspense) and on a type error; a remote that does not load does not fail
   it (the block falls back, see "Remotes").
-- `npm run verify`: all of the above, cheapest first, ending with `npm run build`. CI runs
-  exactly this. Run it before every commit.
+- `npm run check:shell`: after `npm run build`, measures each route's built HTML, the JavaScript
+  and CSS it loads (framework included) and its cache tags against `PERFORMANCE_BUDGETS` (see
+  "Performance budgets"). It reads `apps/web/.next`; run the build first.
+- `npm run verify`: all of the above, cheapest first, ending with `npm run build` and `npm run
+  check:shell`. CI runs exactly this. Run it before every commit.
 - `npm run dev`: the web app on http://localhost:3000. Preview needs a secret:
   `PREVIEW_SECRET=dev npm run dev`, then open `/api/preview?secret=dev` (`/api/preview/exit`
   leaves it). Without `PREVIEW_SECRET`, preview answers 404. Never install browsers here: there
@@ -378,16 +391,59 @@ A token is renamed, never just removed: consumers get one deprecation period.
 
 ## Cache tags
 
-- `block:<id>`: one block instance on a page. Added by the renderer (`loadPlanOf`, `getPage`),
-  reserved: a block never declares it. It is what preview invalidates.
-- `page:<slug>`: the stored page (`getPage`), together with `block:<id>` of every block it holds
-  (`pageEntryTags` in `apps/web/src/page-builder/page-tags.ts`). Publishing a block the published
-  page does not hold yet expires it: that entry is not tagged with the new block.
-- `<entity>:<id>`: data a loader read, declared by the block (`product:<id>`). A webhook from the
-  catalog would invalidate it with `revalidateTag(tag, 'max')` in a Route Handler.
+A cache tag is an API between the data and every cache entry that holds it, so the tags, the
+scopes that carry them and the mutations that expire them are declared tables in
+`apps/web/src/cache/` (strict TDD; `cache.contract.test.ts` and `invalidations.test.ts` name what
+you forgot):
+
+- `TAG_FAMILIES` (`tags.ts`): `block:<id>` (one block instance: its stored props and its loaded
+  data; added by the renderer, a block never declares it), `page:<slug>` (the stored page: its
+  title and its list of blocks), `product:<sku>` (data a loader read from the catalog) and
+  `remote:<name>` (what a remote resolved or rendered). Each names its owner, whose change must
+  expire it. `tags.<family>(id)` is the one place a tag is spelled; `familyOf` refuses an
+  undeclared family, an empty id, a space and a tag over 256 characters (Next.js skips those
+  with only a warning).
+- `CACHE_SCOPES` (`scopes.ts`): every `'use cache'` function, with its directive, its parameters
+  (the cache key Next.js serializes, together with the build and the function) and the families
+  its entries carry.
+- `INVALIDATIONS` (`invalidations.ts`): `publishBlock` expires `block` and `page` now
+  (`updateTag`, read-your-own-writes, Server Actions only); `catalogChanged` expires `product` in
+  the background (`revalidateTag(tag, 'max')`: the next visitor gets the stale entry while a
+  fresh one is made), from `POST /api/catalog-changed`. `remote` is expired by nothing, and
+  says why in `unexpiredBecause` (see "Planned", Remotes).
+- Only `apps/web/src/cache/next-cache.ts` imports `cacheTag`, `updateTag`, `revalidateTag`,
+  `revalidatePath` or `refresh`. A scope calls `tagScope('<its name>', ...tags)`, typed to its
+  families; a mutation calls `expire('<its name>', tag)`, typed to its families, and `expire`
+  picks `updateTag` or `revalidateTag` from its row. `cacheLife` stays in each scope, where
+  Next.js asks for it. A block's own tags come from its code: `loadBlockData` checks each with
+  `cacheTagOf`, and one of an undeclared family throws (the block falls back; nothing is cached).
+- A shared scope (`'use cache'`, or `'use cache: remote'`) keys on nothing that names a visitor
+  (`cart`, `client`, `session`, `user`... in a parameter name) and reaches no visitor state: no
+  `cookies()` or `headers()` (only `draftMode`, the one request value Next.js allows in a cache
+  scope) and no module of `VISITOR_STATE.modules` (the server copy of each cart). Read those
+  outside the scope; data that belongs to one visitor is not cached in a shared entry.
 
 Block ids are kebab-case, at most 64 characters, unique per page, and a page holds at most 127
 blocks (one `cacheTag` call: the page tag plus one per block); the in-memory adapter enforces it.
+
+## Adding a cache scope
+
+1. Declare it in `CACHE_SCOPES`: file, directive, key (its parameter names, in order) and
+   families, and tag it with `tagScope('<name>', ...)` from its own module, after one `cacheLife`.
+   Forgotten: `Forgotten: step 1 of "Adding a cache scope"`.
+2. Keep the key to what the entry depends on: every argument, and every variable the function
+   captures, is serialized into it. Nothing that names a visitor.
+   Forgotten: `Forgotten: step 2 of "Adding a cache scope"`, or the hygiene tests of the contract.
+3. Each family it carries is expired by a mutation of `INVALIDATIONS`, or its row in
+   `TAG_FAMILIES` says why not (`unexpiredBecause`). A new family is a new row there, with its
+   owner.
+   Forgotten: `Forgotten: step 3 of "Adding a cache scope"`, naming the family.
+4. A new mutation is a row of `INVALIDATIONS` (the families, `now` or `in-background`, its
+   module) and an `expire('<name>', tag)` in that module. A Route Handler cannot use `now`.
+   Forgotten: `Forgotten: step 4 of "Adding a cache scope"`.
+5. Give it a life that keeps it in the App Shell (`placementOf` in `life.ts`; every preset but
+   `seconds`): every route is static (see "Performance budgets").
+6. Run `npm run verify`.
 
 ## Preview
 
@@ -1004,7 +1060,34 @@ production minifier, comparable between commits, not the bytes a visitor downloa
 3. Give it a budget in `ROUTE_BUDGETS` of `apps/web/src/route-budgets.contract.test.ts`, from
    `npm run measure:routes` and what the route will add.
    Forgotten: `Forgotten: step 3 of "Adding a route"`.
-4. Run `npm run verify`.
+4. Give it a row in `PERFORMANCE_BUDGETS` of `apps/web/src/performance/budgets.ts` (its
+   `ensureStatic` level and its built bytes, from `npm run build && npm run check:shell`) and
+   export the same `ensureStatic` from its `page.tsx`.
+   Forgotten: `Forgotten: step 4 of "Adding a route"`.
+5. Run `npm run verify`.
+
+## Performance budgets
+
+Core Web Vitals are measured in a browser, and the field values (what visitors get) need real
+visitors. This repository installs no browser, so its budgets are the architectural causes of
+those metrics, checked where they can be checked without one:
+
+- Static by declaration. Every page exports `ensureStatic = 'navigation'` (Next.js 16.4 route
+  segment config): `next build` fails when a route needs request-time server rendering (uncached
+  data, `cookies()`, a `'use cache'` scope that leaves the prerender). `performance.contract.test.ts`
+  holds each page to its row. Draft Mode still renders the drafts on each request.
+- Lives in the App Shell. The CMS can place any block on any page after the build, so no block
+  with a loader may use a life that leaves the shell (`seconds`: a dynamic hole, rendered on each
+  request). The contract checks every block of the registry, not only the seed's.
+- The built shell (`npm run check:shell`, after the build): per route, the bytes of the static
+  HTML, of the JavaScript it loads (`<script src>`, framework included; `noModule` scripts are
+  reported apart) and of its CSS, within `PERFORMANCE_BUDGETS`; no Suspense boundary left
+  waiting in the HTML (`<!--$?-->`: content that streams in later and moves the page, the cause
+  of most layout shift on these pages); and every cache tag Next.js recorded for the route of a
+  declared family. The tags come from the `.meta` file beside the HTML, Next.js's own format,
+  not an API: a Next.js upgrade may need the reader changed.
+- The client code of the app per route stays in `ROUTE_BUDGETS` ("Client budgets"): those are
+  the app's own bytes; these are what the browser loads.
 
 ## The URL as a contract
 
@@ -1186,6 +1269,17 @@ Known gaps, left for later on purpose; do not work around them in a block:
   characterization. A proof is only checked to exist, not to exercise its guard.
 - Next.js 16.5.0 is published (2026-12-02); the repository stays on 16.4.6, which no advisory
   lists as affected, until the slice that upgrades it.
+- Field Core Web Vitals (LCP, INP, CLS at the 75th percentile of real visits): no reporter yet.
+  `useReportWebVitals` sending to an endpoint, with the budgets of "Performance budgets" read at
+  p75, comes with the traces of chapter 15. No lab run either: Lighthouse needs a browser.
+- The catalog webhook trusts its secret alone: no signature over the body, no timestamp against
+  replays, no rate limit (see "A rate limiter"). A replay only expires tags again.
+- A CDN in front of `next start` caches by `s-maxage` (3600 s for `/`, from the `hours` life of
+  its grid) and is not purged by `revalidateTag`: a deployment behind one purges it from the
+  same mutation, or keeps `s-maxage` short.
+- Content published after the build is not checked by `next build`: `ensureStatic` validates the
+  pages it prerenders. The life contract covers every block type the CMS can place; what Next.js
+  does when a revalidation of a static route meets request-time data was not run.
 
 - A redaction hook for `FallbackBlock.raw`: a fallback keeps the stored input (also for a load
   fallback), which may carry personal data. `reportFallback` logs only the reason; a custom
@@ -1333,6 +1427,8 @@ Known gaps, left for later on purpose; do not work around them in a block:
 - `.claude/skills/change-prompt/SKILL.md`: "Changing a prompt" and "Adding an eval case", with
   "Generative UI", as a skill.
 - `.claude/skills/add-guard/SKILL.md`: "Adding a guard", with "Architecture tests", as a skill.
+- `.claude/skills/add-cache-scope/SKILL.md`: "Adding a cache scope", with "Cache tags" and
+  "Performance budgets", as a skill.
 - Planned with its chapter: migrate a block version (its own skill once migrations carry data
   from the CMS).
 
