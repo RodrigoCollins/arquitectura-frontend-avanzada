@@ -1,0 +1,15 @@
+{
+  "name": "@afa/cart-effect",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@afa/cart": "0.1.0",
+    "effect": "4.2.0"
+  },
+  "description": "The cart commands composed with Effect 4 services and layers: a comparison for chapter 7, used by no app."
+}

@@ -20,11 +20,13 @@
     "build": "npm run build -w @afa/web",
     "dev": "npm run dev -w @afa/web",
     "tokens": "node packages/tokens/src/cli.ts build",
-    "tokens:codemod": "node packages/tokens/src/cli.ts codemod"
+    "tokens:codemod": "node packages/tokens/src/cli.ts codemod",
+    "measure:cart": "node tooling/measure-cart-bundles.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
     "@types/node": "24.19.4",
+    "rolldown": "1.3.4",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
   }
