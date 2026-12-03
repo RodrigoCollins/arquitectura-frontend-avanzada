@@ -73,12 +73,17 @@ export const VISITOR_STATE: {
   headersAllowed: ['draftMode'],
   words: [
     'account',
+    'auth',
     'cart',
     'client',
     'cookie',
+    'customer',
+    'device',
     'email',
     'header',
     'ip',
+    'jwt',
+    'member',
     'session',
     'token',
     'user',
@@ -86,8 +91,14 @@ export const VISITOR_STATE: {
   ],
 };
 
-/** The words of a camelCase name (`cartId` is cart and id) that name a visitor. */
+/**
+ * The words of a parameter name (`cartId` is cart and id, `USER_ID` is user and id) that name a
+ * visitor. A heuristic for review, not a proof: a name it does not know passes, and the reach check
+ * of the contract is the stronger of the two.
+ */
 export function visitorWordsIn(name: string): string[] {
-  const words = name.split(/(?=[A-Z])|[_\d]+/).map((word) => word.toLowerCase().replace(/s$/, ''));
+  const words = name
+    .split(/[_\-\d]+|(?<=[a-z])(?=[A-Z])/)
+    .map((word) => word.toLowerCase().replace(/s$/, ''));
   return words.filter((word) => VISITOR_STATE.words.includes(word));
 }

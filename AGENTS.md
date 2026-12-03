@@ -417,8 +417,14 @@ you forgot):
   picks `updateTag` or `revalidateTag` from its row. `cacheLife` stays in each scope, where
   Next.js asks for it. A block's own tags come from its code: `loadBlockData` checks each with
   `cacheTagOf`, and one of an undeclared family throws (the block falls back; nothing is cached).
+- Every scope is a function at the top level of its module: a scope nested in another function
+  keys on the variables it captures, and a module-level directive on every export, and neither
+  shows in a parameter list. No package and no other app has a cache scope or imports
+  `next/cache`. Import `tagScope` and `expire` by their names (no alias, no namespace); a dynamic
+  `import('next/cache')` or a deep `next/dist/` import is a finding.
 - A shared scope (`'use cache'`, or `'use cache: remote'`) keys on nothing that names a visitor
-  (`cart`, `client`, `session`, `user`... in a parameter name) and reaches no visitor state: no
+  (`cart`, `client`, `session`, `user`... in a parameter name: a heuristic for review, not a
+  proof) and reaches no visitor state: no
   `cookies()` or `headers()` (only `draftMode`, the one request value Next.js allows in a cache
   scope) and no module of `VISITOR_STATE.modules` (the server copy of each cart). Read those
   outside the scope; data that belongs to one visitor is not cached in a shared entry.
@@ -430,6 +436,7 @@ blocks (one `cacheTag` call: the page tag plus one per block); the in-memory ada
 
 1. Declare it in `CACHE_SCOPES`: file, directive, key (its parameter names, in order) and
    families, and tag it with `tagScope('<name>', ...)` from its own module, after one `cacheLife`.
+   At most 128 tags: `tagScope` throws past that (Next.js would drop the rest).
    Forgotten: `Forgotten: step 1 of "Adding a cache scope"`.
 2. Keep the key to what the entry depends on: every argument, and every variable the function
    captures, is serialized into it. Nothing that names a visitor.
@@ -1075,15 +1082,17 @@ those metrics, checked where they can be checked without one:
 - Static by declaration. Every page exports `ensureStatic = 'navigation'` (Next.js 16.4 route
   segment config): `next build` fails when a route needs request-time server rendering (uncached
   data, `cookies()`, a `'use cache'` scope that leaves the prerender). `performance.contract.test.ts`
-  holds each page to its row. Draft Mode still renders the drafts on each request.
-- Lives in the App Shell. The CMS can place any block on any page after the build, so no block
+  holds each route to its row, with the strictest level its layouts and page export. Draft Mode still renders the drafts on each request.
+- Lives in the App Shell. `LIFE_PROFILES` are held to the profiles of the installed Next.js and of
+  `next.config.ts`. The CMS can place any block on any page after the build, so no block
   with a loader may use a life that leaves the shell (`seconds`: a dynamic hole, rendered on each
   request). The contract checks every block of the registry, not only the seed's.
 - The built shell (`npm run check:shell`, after the build): per route, the bytes of the static
   HTML, of the JavaScript it loads (`<script src>`, framework included; `noModule` scripts are
   reported apart) and of its CSS, within `PERFORMANCE_BUDGETS`; no Suspense boundary left
-  waiting in the HTML (`<!--$?-->`: content that streams in later and moves the page, the cause
-  of most layout shift on these pages); and every cache tag Next.js recorded for the route of a
+  waiting in the HTML (`<!--$?-->`, or `<!--$!-->` for one left to the client: content that
+  arrives later and moves the page, the cause of most layout shift on these pages); no script or
+  stylesheet from outside the build folder, whose bytes it cannot count; and every cache tag Next.js recorded for the route of a
   declared family. The tags come from the `.meta` file beside the HTML, Next.js's own format,
   not an API: a Next.js upgrade may need the reader changed.
 - The client code of the app per route stays in `ROUTE_BUDGETS` ("Client budgets"): those are
@@ -1277,6 +1286,11 @@ Known gaps, left for later on purpose; do not work around them in a block:
 - A CDN in front of `next start` caches by `s-maxage` (3600 s for `/`, from the `hours` life of
   its grid) and is not purged by `revalidateTag`: a deployment behind one purges it from the
   same mutation, or keeps `s-maxage` short.
+- Tags the contract does not see: `fetch(url, { next: { tags } })` and `unstable_cache` (the app
+  uses neither), and a `tagScope` call outside its scope's function (the contract checks the
+  module, not the enclosing function).
+- The shell check counts the scripts in the HTML: a script that `next/script` injects after load,
+  or a chunk loaded later by `import()`, is not in it (the app has none of either).
 - Content published after the build is not checked by `next build`: `ensureStatic` validates the
   pages it prerenders. The life contract covers every block type the CMS can place; what Next.js
   does when a revalidation of a static route meets request-time data was not run.

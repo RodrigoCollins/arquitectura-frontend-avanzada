@@ -1,12 +1,13 @@
 import { defaultConfig } from 'next/dist/server/config-shared';
 import { describe, expect, it } from 'vitest';
+import nextConfig from '../../next.config';
 import { LIFE_PROFILES, placementOf } from './life';
 
 describe('LIFE_PROFILES', () => {
-  it('are the presets of the Next.js this app runs: an upgrade that changes one fails here', () => {
-    const { cacheLife } = defaultConfig;
+  it('are the profiles this app runs: an upgrade, or a next.config.ts, that changes one fails here', () => {
+    const cacheLife = { ...defaultConfig.cacheLife, ...nextConfig.cacheLife };
     for (const name of Object.keys(LIFE_PROFILES) as (keyof typeof LIFE_PROFILES)[]) {
-      expect(cacheLife?.[name], name).toEqual(LIFE_PROFILES[name]);
+      expect(cacheLife[name], name).toEqual(LIFE_PROFILES[name]);
     }
   });
 });
