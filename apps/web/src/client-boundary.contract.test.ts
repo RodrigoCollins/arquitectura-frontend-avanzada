@@ -22,6 +22,7 @@ const roots = [
  * new `'use client'` file fails here until it is added to this list in the same change.
  */
 const CLIENT_ISLANDS = [
+  'apps/web/src/cart/browser-cart.tsx',
   'apps/web/src/plugin-host/panel-tabs.tsx',
   'apps/web/src/plugin-host/plugin-boundary.tsx',
   'apps/web/src/plugins/notes/notes-panel.tsx',

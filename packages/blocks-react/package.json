@@ -5,7 +5,8 @@
   "type": "module",
   "license": "MIT",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./cart": "./src/cart-port.ts"
   },
   "dependencies": {
     "@afa/registry": "0.1.0"
@@ -13,7 +14,7 @@
   "peerDependencies": {
     "react": "19.3.1"
   },
-  "description": "React views of the example blocks: Server Components, with one client island (chapter 3).",
+  "description": "React views of the example blocks: Server Components, with one client island (chapter 3) that reaches the cart through a port it declares (chapter 7).",
   "devDependencies": {
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
