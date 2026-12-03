@@ -16,6 +16,15 @@ describe('kvCartRepository', () => {
     });
   });
 
+  it('rejects a save past the largest safe version and keeps the record it has', async () => {
+    const record = JSON.stringify({ version: Number.MAX_SAFE_INTEGER, lines: [] });
+    const { store, items } = memoryKv([['cart:c-1', record]]);
+    await expect(
+      kvCartRepository(store).save(cartOf('c-1', Number.MAX_SAFE_INTEGER, [])),
+    ).rejects.toThrow('cart version overflow');
+    expect(items.get('cart:c-1')).toBe(record);
+  });
+
   it('reads a record it cannot trust as no cart, and lets a save replace it', async () => {
     for (const record of [
       '{',

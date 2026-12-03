@@ -11,6 +11,7 @@ export {
   linesFrom,
   MAX_LINES,
   MAX_QUANTITY,
+  nextVersion,
   type Result,
   removeItem,
   setQuantity,

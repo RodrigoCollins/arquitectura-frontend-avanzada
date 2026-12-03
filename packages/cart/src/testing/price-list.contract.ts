@@ -31,6 +31,14 @@ export function priceListContract(
       expect(await (await make([MUG])).pricesOf([])).toEqual([]);
     });
 
+    it('answers only the SKUs asked for, and a fresh copy each time', async () => {
+      const prices = await make([MUG, PAN]);
+      const [first] = await prices.pricesOf(['MUG-2']);
+      expect(first).toEqual(MUG);
+      if (first !== undefined) (first as { unitCents: number }).unitCents = 1;
+      expect(await prices.pricesOf(['MUG-2'])).toEqual([MUG]);
+    });
+
     it('answers a SKU once, even when asked for it twice', async () => {
       expect(await (await make([MUG])).pricesOf(['MUG-2', 'MUG-2'])).toEqual([MUG]);
     });

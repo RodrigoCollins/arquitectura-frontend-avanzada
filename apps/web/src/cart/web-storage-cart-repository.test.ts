@@ -64,6 +64,17 @@ describe('webStorageCartRepository', () => {
     expect(result).toEqual({ status: 'saved', cart: { id: 'guest', version: 1, lines: [] } });
   });
 
+  it('rejects a save past the largest safe version and keeps the record it has', async () => {
+    const storage = memoryStorage();
+    const record = JSON.stringify({ schema: 1, version: Number.MAX_SAFE_INTEGER, lines: [] });
+    storage.items.set('afa.cart.guest', record);
+    const carts = webStorageCartRepository(() => storage);
+    await expect(carts.save(cartOf('guest', Number.MAX_SAFE_INTEGER, []))).rejects.toThrow(
+      'cart version overflow',
+    );
+    expect(storage.items.get('afa.cart.guest')).toBe(record);
+  });
+
   it('rejects when the storage refuses the write (a full quota, a blocked storage)', async () => {
     const storage: StorageLike = {
       getItem: () => null,

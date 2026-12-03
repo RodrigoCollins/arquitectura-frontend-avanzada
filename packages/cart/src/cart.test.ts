@@ -8,6 +8,7 @@ import {
   linesFrom,
   MAX_LINES,
   MAX_QUANTITY,
+  nextVersion,
   removeItem,
   setQuantity,
 } from './cart';
@@ -117,6 +118,14 @@ describe('the cart model', () => {
   });
 });
 
+describe('nextVersion', () => {
+  it('counts up, and throws rather than write a version no adapter could read back', () => {
+    expect(nextVersion(0)).toBe(1);
+    expect(nextVersion(41)).toBe(42);
+    expect(() => nextVersion(Number.MAX_SAFE_INTEGER)).toThrow('cart version overflow');
+  });
+});
+
 describe('linesFrom: lines from untrusted data', () => {
   it('copies valid lines into frozen ones, leaving undeclared keys out', () => {
     const result = linesFrom([{ sku: 'MUG-2', quantity: 2, price: 1 }]);
@@ -138,6 +147,16 @@ describe('linesFrom: lines from untrusted data', () => {
     for (const raw of invalid) {
       expect(linesFrom(raw).ok, JSON.stringify(raw)).toBe(false);
     }
+  });
+
+  it('reads an array by index, never through its own iterator, so the limit holds', () => {
+    const raw: unknown[] = [];
+    Object.defineProperty(raw, Symbol.iterator, {
+      *value() {
+        for (let index = 0; index < 500; index += 1) yield { sku: `SKU-${index}`, quantity: 99 };
+      },
+    });
+    expect(linesFrom(raw)).toEqual({ ok: true, value: [] });
   });
 
   it('refuses two lines of one SKU: the stored cart has one line per SKU', () => {

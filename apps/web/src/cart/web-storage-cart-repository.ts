@@ -1,4 +1,4 @@
-import { type Cart, type CartRepository, cartOf, linesFrom } from '@afa/cart';
+import { type Cart, type CartRepository, cartOf, linesFrom, nextVersion } from '@afa/cart';
 
 /** The part of the Web Storage API the adapter uses: `localStorage` has it, and so does a fake. */
 export interface StorageLike {
@@ -43,7 +43,7 @@ export function webStorageCartRepository(storage: () => StorageLike): CartReposi
       // Read and write with no `await` between them: one tab cannot interleave its own saves.
       const stored = read(cart.id)?.version ?? 0;
       if (cart.version !== stored) return { status: 'conflict' };
-      const next = cartOf(cart.id, stored + 1, cart.lines);
+      const next = cartOf(cart.id, nextVersion(stored), cart.lines);
       storage().setItem(
         PREFIX + cart.id,
         JSON.stringify({ schema: SCHEMA, version: next.version, lines: next.lines }),

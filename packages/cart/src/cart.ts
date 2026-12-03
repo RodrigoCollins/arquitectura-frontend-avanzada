@@ -77,6 +77,16 @@ export function cartOf(id: string, version: number, lines: readonly CartLine[]):
   });
 }
 
+/**
+ * The version a save writes over `stored`. It throws past the largest safe integer instead of
+ * writing a version that no adapter could read back as one (a record edited by hand can get
+ * there): a failing port, not a cart that silently disappears.
+ */
+export function nextVersion(stored: number): number {
+  if (stored >= Number.MAX_SAFE_INTEGER) throw new RangeError('cart version overflow');
+  return stored + 1;
+}
+
 export function emptyCart(id: string): Cart {
   return cartOf(id, 0, []);
 }
@@ -125,8 +135,12 @@ export function itemCount(cart: Pick<Cart, 'lines'>): number {
 export function linesFrom(raw: unknown): Result<readonly CartLine[], CartError> {
   const lines: CartLine[] = [];
   try {
-    if (!Array.isArray(raw) || raw.length > MAX_LINES) return fail({ code: 'INVALID_LINES' });
-    for (const item of raw as readonly unknown[]) {
+    if (!Array.isArray(raw)) return fail({ code: 'INVALID_LINES' });
+    const length: number = raw.length;
+    if (length > MAX_LINES) return fail({ code: 'INVALID_LINES' });
+    // By index, never `for…of`: an array's own `Symbol.iterator` could yield past the limit.
+    for (let index = 0; index < length; index += 1) {
+      const item: unknown = raw[index];
       if (typeof item !== 'object' || item === null) return fail({ code: 'INVALID_LINES' });
       const { sku, quantity } = item as { sku?: unknown; quantity?: unknown };
       if (!isSku(sku) || !isQuantity(quantity)) return fail({ code: 'INVALID_LINES' });

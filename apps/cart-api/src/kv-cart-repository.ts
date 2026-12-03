@@ -1,4 +1,4 @@
-import { type Cart, type CartRepository, cartOf, linesFrom } from '@afa/cart';
+import { type Cart, type CartRepository, cartOf, linesFrom, nextVersion } from '@afa/cart';
 import type { KeyValueStore } from './kv';
 
 const keyOf = (id: string) => `cart:${id}`;
@@ -32,7 +32,7 @@ export function kvCartRepository(kv: KeyValueStore): CartRepository {
     async save(cart) {
       const stored = (await read(cart.id))?.version ?? 0;
       if (cart.version !== stored) return { status: 'conflict' };
-      const next = cartOf(cart.id, stored + 1, cart.lines);
+      const next = cartOf(cart.id, nextVersion(stored), cart.lines);
       await kv.put(keyOf(cart.id), JSON.stringify({ version: next.version, lines: next.lines }));
       return { status: 'saved', cart: next };
     },

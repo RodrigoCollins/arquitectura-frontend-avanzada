@@ -1,4 +1,4 @@
-import { type Cart, cartOf } from './cart';
+import { type Cart, cartOf, nextVersion } from './cart';
 import type { CartRepository } from './ports';
 
 /**
@@ -15,7 +15,7 @@ export function memoryCartRepository(): CartRepository {
     async save(cart) {
       const stored = carts.get(cart.id)?.version ?? 0;
       if (cart.version !== stored) return { status: 'conflict' };
-      const next = cartOf(cart.id, stored + 1, cart.lines);
+      const next = cartOf(cart.id, nextVersion(stored), cart.lines);
       carts.set(cart.id, next);
       return { status: 'saved', cart: next };
     },
