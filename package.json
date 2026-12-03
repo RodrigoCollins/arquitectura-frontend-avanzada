@@ -22,7 +22,8 @@
     "tokens": "node packages/tokens/src/cli.ts build",
     "tokens:codemod": "node packages/tokens/src/cli.ts codemod",
     "measure:cart": "node tooling/measure-cart-bundles.ts",
-    "measure:routes": "node tooling/measure-route-bundles.ts"
+    "measure:routes": "node tooling/measure-route-bundles.ts",
+    "measure:remote": "node tooling/measure-remote.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
