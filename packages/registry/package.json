@@ -7,7 +7,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./blocks": "./src/blocks/index.ts",
-    "./blocks/*": "./src/blocks/*/index.ts"
+    "./blocks/*": "./src/blocks/*/index.ts",
+    "./testing": "./src/testing/index.ts"
   },
   "dependencies": {
     "@standard-schema/spec": "1.1.0",
