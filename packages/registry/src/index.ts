@@ -28,6 +28,19 @@ export {
   type RemoteRegistration,
   type RemoteState,
 } from './federation';
+export {
+  type AdmittedCall,
+  admitToolCall,
+  admitToolCalls,
+  type ComposeOptions,
+  composePage,
+  copyModelInput,
+  type DraftPage,
+  GENERATIVE_LIMITS,
+  type GenerativeLimits,
+  type GenerativeRejection,
+  type ToolCall,
+} from './generative';
 export { BLOCK_TAG_PREFIX, blockTag, type LoadPlan, loadPlanOf } from './load';
 export {
   type BlockIssue,

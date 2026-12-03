@@ -1,0 +1,242 @@
+import type { AnyBlockDefinition } from './define-block';
+import type { FallbackReason, Registry } from './registry';
+import type { Result } from './result';
+import { toolCallToBlock } from './tool-definition';
+import type { ResolvedBlockOf } from './types';
+import { isRecord, readField } from './untrusted';
+
+/**
+ * How much of a model's output the registry reads. A page is a few blocks of short text; a model
+ * that writes more is wrong or being steered, and every limit is checked while copying, so an
+ * oversized input is refused before anything walks all of it.
+ */
+export const GENERATIVE_LIMITS = {
+  /** Blocks admitted into one page; later calls are rejected as `too-many-blocks`. */
+  maxBlocks: 12,
+  /** Tool calls read from one turn at all: past it the stream is not read any further. */
+  maxCalls: 32,
+  /** Characters of one call's input in its JSON form (keys, strings, numbers, punctuation). */
+  maxChars: 8192,
+  /** Nesting of objects and arrays in one call's input. */
+  maxDepth: 8,
+  /** Values (objects, arrays and scalars) in one call's input. */
+  maxValues: 512,
+} as const;
+
+export type GenerativeLimits = { readonly [K in keyof typeof GENERATIVE_LIMITS]: number };
+
+/** Why a tool call did not become a block. It never carries the input: log it as it is. */
+export type GenerativeRejection =
+  /** The name is not a tool of the catalog; `tool` is the name in a safe form, for the audit. */
+  | { readonly kind: 'unknown-tool'; readonly tool: string }
+  | {
+      readonly kind: 'oversized';
+      readonly limit: 'chars' | 'depth' | 'values';
+      readonly max: number;
+    }
+  /** Not JSON-shaped data: a function, a class instance, a getter that throws. */
+  | { readonly kind: 'not-data'; readonly detail: string }
+  | { readonly kind: 'too-many-blocks'; readonly max: number }
+  /** The registry refused the props: the fallback's reason, without the raw input. */
+  | { readonly kind: 'rejected'; readonly reason: FallbackReason };
+
+export interface ToolCall {
+  readonly name: string;
+  readonly input: unknown;
+}
+
+type Oversized = Extract<GenerativeRejection, { kind: 'oversized' }>;
+type NotData = Extract<GenerativeRejection, { kind: 'not-data' }>;
+
+class Refused extends Error {
+  constructor(readonly rejection: Oversized | NotData) {
+    super(rejection.kind);
+  }
+}
+
+/**
+ * Copies model output into fresh plain data, reading every value exactly once and checking the
+ * limits as it goes. The copy is what the schema validates: a proxy or a getter cannot pass the
+ * check with one value and hand the renderer another.
+ */
+export function copyModelInput(
+  value: unknown,
+  limits: GenerativeLimits = GENERATIVE_LIMITS,
+): Result<unknown, Oversized | NotData> {
+  const budget = { chars: 0, values: 0 };
+  const charge = (chars: number) => {
+    budget.chars += chars;
+    budget.values += 1;
+    if (budget.chars > limits.maxChars) {
+      throw new Refused({ kind: 'oversized', limit: 'chars', max: limits.maxChars });
+    }
+    if (budget.values > limits.maxValues) {
+      throw new Refused({ kind: 'oversized', limit: 'values', max: limits.maxValues });
+    }
+  };
+  const copy = (current: unknown, depth: number): unknown => {
+    if (current === null) {
+      charge(4);
+      return null;
+    }
+    switch (typeof current) {
+      case 'string':
+        charge(current.length + 2);
+        return current;
+      case 'boolean':
+        charge(current ? 4 : 5);
+        return current;
+      case 'number':
+        if (!Number.isFinite(current)) throw notData('a number JSON cannot carry');
+        charge(String(current).length);
+        return current;
+      case 'object':
+        break;
+      default:
+        throw notData(`a ${typeof current}`);
+    }
+    if (depth >= limits.maxDepth) {
+      throw new Refused({ kind: 'oversized', limit: 'depth', max: limits.maxDepth });
+    }
+    if (Array.isArray(current)) {
+      // The length is read once and charged before any item: a proxy cannot keep the loop going.
+      const length: number = current.length;
+      charge(2 + Math.max(0, length - 1));
+      if (length > limits.maxValues) {
+        throw new Refused({ kind: 'oversized', limit: 'values', max: limits.maxValues });
+      }
+      const items: unknown[] = [];
+      for (let index = 0; index < length; index += 1) {
+        if (!Object.hasOwn(current, index)) throw notData('a sparse array');
+        items.push(copy(current[index], depth + 1));
+      }
+      return items;
+    }
+    const prototype: unknown = Object.getPrototypeOf(current);
+    if (prototype !== Object.prototype && prototype !== null) throw notData('a class instance');
+    const keys = Object.keys(current);
+    charge(2 + Math.max(0, keys.length - 1));
+    const entries: [string, unknown][] = [];
+    for (const key of keys) {
+      charge(key.length + 3);
+      entries.push([key, copy((current as Record<string, unknown>)[key], depth + 1)]);
+    }
+    // `fromEntries` defines own properties: a "__proto__" key stays a key, never a prototype.
+    return Object.fromEntries(entries);
+  };
+  try {
+    return { ok: true, value: copy(value, 0) };
+  } catch (error) {
+    if (error instanceof Refused) return { ok: false, error: error.rejection };
+    // A getter or a proxy trap threw (or a revoked proxy was touched): unreadable is not data.
+    return { ok: false, error: { kind: 'not-data', detail: 'reading the input threw' } };
+  }
+}
+
+function notData(detail: string): Refused {
+  return new Refused({ kind: 'not-data', detail });
+}
+
+/** The tool name as the audit may log it: the catalog's alphabet only, at most 64 characters. */
+function safeName(name: string): string {
+  return name.slice(0, 64).replace(/[^a-zA-Z0-9_-]/g, '_');
+}
+
+/** The reason a block fell back, without its stored input (`raw` is the model's output). */
+type Admitted<D extends AnyBlockDefinition> = Result<ResolvedBlockOf<D>, GenerativeRejection>;
+
+/**
+ * One model tool call through the registry: the catalog (`toolCallToBlock`), the limits
+ * (`copyModelInput`) and the block's schema (`resolveBlock`). Never throws or rejects.
+ */
+export async function admitToolCall<D extends AnyBlockDefinition>(
+  registry: Registry<D>,
+  call: unknown,
+  limits: GenerativeLimits = GENERATIVE_LIMITS,
+): Promise<Admitted<D>> {
+  if (!isRecord(call)) return { ok: false, error: { kind: 'not-data', detail: 'not a tool call' } };
+  const name = readField(call, 'name');
+  const input = readField(call, 'input');
+  if (!name.ok || !input.ok) {
+    return { ok: false, error: { kind: 'not-data', detail: 'reading the tool call threw' } };
+  }
+  if (typeof name.value !== 'string') {
+    return { ok: false, error: { kind: 'not-data', detail: 'a tool name that is not a string' } };
+  }
+  const block = toolCallToBlock(registry, { name: name.value, input: null });
+  if (block === null)
+    return { ok: false, error: { kind: 'unknown-tool', tool: safeName(name.value) } };
+  const props = copyModelInput(input.value, limits);
+  if (!props.ok) return props;
+  const resolved = await registry.resolveBlock({ ...block, props: props.value });
+  return resolved.ok
+    ? { ok: true, value: resolved.value }
+    : { ok: false, error: { kind: 'rejected', reason: resolved.error.reason } };
+}
+
+export type AdmittedCall<D extends AnyBlockDefinition> = { readonly index: number } & Admitted<D>;
+
+/**
+ * A model turn admitted block by block, in the order the model wrote it. Each block is yielded as
+ * soon as the registry accepts it, so a renderer can stream it while the model is still writing.
+ * At most `maxBlocks` are admitted, and at most `maxCalls` calls are read at all.
+ */
+export async function* admitToolCalls<D extends AnyBlockDefinition>(
+  registry: Registry<D>,
+  calls: Iterable<unknown> | AsyncIterable<unknown>,
+  limits: GenerativeLimits = GENERATIVE_LIMITS,
+): AsyncGenerator<AdmittedCall<D>, void, undefined> {
+  let index = 0;
+  let admitted = 0;
+  for await (const call of calls) {
+    if (index >= limits.maxCalls) return;
+    if (admitted >= limits.maxBlocks) {
+      yield { index, ok: false, error: { kind: 'too-many-blocks', max: limits.maxBlocks } };
+    } else {
+      const result = await admitToolCall(registry, call, limits);
+      if (result.ok) admitted += 1;
+      yield { index, ...result };
+    }
+    index += 1;
+  }
+}
+
+export interface ComposeOptions {
+  readonly limits?: GenerativeLimits;
+  /** Called once per rejection (log, metric, trace). Errors it throws are swallowed. */
+  readonly onRejection?: (rejection: {
+    readonly index: number;
+    readonly error: GenerativeRejection;
+  }) => void;
+}
+
+export interface DraftPage<D extends AnyBlockDefinition> {
+  /** A page the content source can store as a draft: only blocks the registry accepted. */
+  readonly page: { readonly blocks: readonly ResolvedBlockOf<D>[] };
+  /** Every call that did not become a block, by its position in the turn. */
+  readonly rejections: readonly { readonly index: number; readonly error: GenerativeRejection }[];
+}
+
+/** A model turn as a draft page and its audit. Nothing here publishes: an editor does. */
+export async function composePage<D extends AnyBlockDefinition>(
+  registry: Registry<D>,
+  calls: Iterable<unknown> | AsyncIterable<unknown>,
+  options: ComposeOptions = {},
+): Promise<DraftPage<D>> {
+  const blocks: ResolvedBlockOf<D>[] = [];
+  const rejections: { index: number; error: GenerativeRejection }[] = [];
+  for await (const result of admitToolCalls(registry, calls, options.limits)) {
+    if (result.ok) {
+      blocks.push(result.value);
+      continue;
+    }
+    const rejection = { index: result.index, error: result.error };
+    rejections.push(rejection);
+    try {
+      options.onRejection?.(rejection);
+    } catch {
+      // The audit is a side channel: a failing logger never changes the page.
+    }
+  }
+  return { page: { blocks }, rejections };
+}
