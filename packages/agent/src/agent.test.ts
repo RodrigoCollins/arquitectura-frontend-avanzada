@@ -240,6 +240,53 @@ describe('runAgent: the loop around a model, with the tools it is offered and no
     expect(JSON.stringify(run)).not.toContain('sk-live');
   });
 
+  it.each([
+    ['no usage', { text: '', toolCalls: [], finish: 'stop' }],
+    [
+      'tool calls that are not a list',
+      {
+        text: '',
+        toolCalls: 'block_hero',
+        usage: { inputTokens: 1, outputTokens: 1 },
+        finish: 'tool-calls',
+      },
+    ],
+    ['no turn at all', null],
+  ])('reads a turn with %s as a failed model, never a throw', async (_, malformed) => {
+    const clock = manualClock();
+    const model: ModelPort = { id: 'odd', complete: async () => malformed as unknown as ModelTurn };
+    await expect(runAgent(options(model, clock, okTool))).resolves.toMatchObject({
+      status: 'model-failed',
+      error: 'MalformedTurn',
+    });
+  });
+
+  it('gives every call one id, unique in the run, in what it runs and in what the model reads back', async () => {
+    const { model, requests, clock } = scripted([
+      turn([
+        { id: 'same', name: 'block_hero', input: { title: 'A' } },
+        { id: 'same', name: 'block_hero', input: { title: 'B' } },
+        { id: 7 as unknown as string, name: 'block_hero', input: { title: 'C' } },
+        null as unknown as ModelToolCall,
+      ]),
+      turn([]),
+    ]);
+    const handle = vi.fn(
+      async (_: ModelToolCall): Promise<ToolOutcome> => ({ output: 'ok', isError: false }),
+    );
+    await runAgent(options(model, clock, handle));
+    const ids = handle.mock.calls.map(([toolCall]) => toolCall.id);
+    expect(new Set(ids).size).toBe(3);
+    const [assistant, tool] = requests[1]?.messages.slice(-2) ?? [];
+    if (assistant?.role !== 'assistant' || tool?.role !== 'tool')
+      throw new Error('expected a turn');
+    expect(assistant.toolCalls.map((toolCall) => toolCall.id)).toEqual(
+      tool.results.map((result) => result.callId),
+    );
+    expect(new Set(tool.results.map((result) => result.callId)).size).toBe(4);
+    expect(tool.results.at(-1)).toMatchObject({ isError: true });
+  });
+
   it('reads a turn it cannot trust as data: a call whose name is not a string is an error result', async () => {
     const { model, requests, clock } = scripted([
       turn([{ id: 'x', name: 42 as unknown as string, input: {} }]),

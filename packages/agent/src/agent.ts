@@ -11,7 +11,6 @@ import type {
   Message,
   ModelPort,
   ModelToolCall,
-  ModelTurn,
   ToolResult,
   ToolSpec,
 } from './model';
@@ -85,6 +84,51 @@ function classOf(error: unknown): string {
   }
 }
 
+const FINISHES: readonly FinishReason[] = ['stop', 'tool-calls', 'length', 'other'];
+
+/** A turn as the loop trusts it: every field read once, every call with an id unique in the run. */
+interface ReadTurn {
+  readonly text: string;
+  readonly usage: Usage;
+  readonly finish: FinishReason;
+  readonly calls: readonly ModelToolCall[];
+}
+
+/**
+ * Reads what a port answered. A port is the app's code, but it relays a provider's JSON, so the
+ * turn is read like any untrusted input: `null` when its shape is wrong, and each call's id made
+ * unique (a provider that repeats one would otherwise make the next request invalid).
+ */
+function readTurn(raw: unknown, ids: Set<string>, step: number): ReadTurn | null {
+  try {
+    if (typeof raw !== 'object' || raw === null) return null;
+    const { text, usage, finish, toolCalls } = raw as Record<string, unknown>;
+    if (typeof usage !== 'object' || usage === null || !Array.isArray(toolCalls)) return null;
+    const { inputTokens, outputTokens } = usage as Record<string, unknown>;
+    const calls = toolCalls.map((item: unknown, index): ModelToolCall => {
+      const { id, name, input } = (typeof item === 'object' && item !== null ? item : {}) as Record<
+        string,
+        unknown
+      >;
+      let unique = typeof id === 'string' && id.length <= 64 ? id : `call-${step}-${index}`;
+      while (ids.has(unique)) unique = `${unique}-${index}`;
+      ids.add(unique);
+      return { id: unique, name: typeof name === 'string' ? name : '', input };
+    });
+    return {
+      text: typeof text === 'string' ? text : '',
+      usage: {
+        inputTokens: typeof inputTokens === 'number' ? inputTokens : Number.NaN,
+        outputTokens: typeof outputTokens === 'number' ? outputTokens : Number.NaN,
+      },
+      finish: FINISHES.includes(finish as FinishReason) ? (finish as FinishReason) : 'other',
+      calls,
+    };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The agent loop: call the model, run the tool calls it asks for, send the results back, and stop
  * when the model stops or a limit is reached. Its guarantees are structural, not instructions to
@@ -99,6 +143,7 @@ export async function runAgent(options: AgentOptions): Promise<AgentRun> {
   const meter = createMeter(options.budget, options.price);
   const start = now();
   const messages: Message[] = [{ role: 'user', text: options.request }];
+  const ids = new Set<string>();
   const steps: StepTrace[] = [];
   let text = '';
   const finish = (status: AgentStatus, extra: { limit?: BudgetLimit; error?: string } = {}) => ({
@@ -115,9 +160,9 @@ export async function runAgent(options: AgentOptions): Promise<AgentRun> {
     const next = meter.nextStep(now() - start);
     if (!next.ok) return finish('budget-exceeded', { limit: next.error.limit });
     const stepStart = now();
-    let turn: ModelTurn;
+    let answer: unknown;
     try {
-      turn = await model.complete({
+      answer = await model.complete({
         system: prompt.text,
         messages: [...messages],
         tools,
@@ -128,7 +173,13 @@ export async function runAgent(options: AgentOptions): Promise<AgentRun> {
       return finish('model-failed', { error: classOf(error) });
     }
     const latencyMs = now() - stepStart;
-    text = typeof turn.text === 'string' ? turn.text : '';
+    const turn = readTurn(answer, ids, steps.length + 1);
+    if (turn === null) {
+      // Paid all the same: the meter counts the step at the output it was offered.
+      meter.charge({ inputTokens: Number.NaN, outputTokens: Number.NaN }, now() - start);
+      return finish('model-failed', { error: 'MalformedTurn' });
+    }
+    text = turn.text;
     const charged = meter.charge(turn.usage, now() - start);
     const trace = { step: steps.length + 1, latencyMs, usage: turn.usage, finish: turn.finish };
     if (!charged.ok) {
@@ -139,14 +190,13 @@ export async function runAgent(options: AgentOptions): Promise<AgentRun> {
       steps.push({ ...trace, toolCalls: [] });
       return finish('truncated');
     }
-    if (turn.toolCalls.length === 0) {
+    if (turn.calls.length === 0) {
       steps.push({ ...trace, toolCalls: [] });
       return finish('done');
     }
     const results: ToolResult[] = [];
-    for (const [index, call] of turn.toolCalls.entries()) {
-      const name = typeof call.name === 'string' ? call.name : '';
-      const callId = typeof call.id === 'string' ? call.id : `call-${index}`;
+    for (const [index, call] of turn.calls.entries()) {
+      const { id: callId, name } = call;
       let outcome: ToolOutcome;
       if (index >= maxCalls) outcome = { output: TOO_MANY_CALLS, isError: true };
       else if (!offered.has(name)) outcome = { output: UNKNOWN_TOOL, isError: true };
@@ -165,9 +215,6 @@ export async function runAgent(options: AgentOptions): Promise<AgentRun> {
       });
     }
     steps.push({ ...trace, toolCalls: results.map(({ name, isError }) => ({ name, isError })) });
-    messages.push(
-      { role: 'assistant', text, toolCalls: turn.toolCalls },
-      { role: 'tool', results },
-    );
+    messages.push({ role: 'assistant', text, toolCalls: turn.calls }, { role: 'tool', results });
   }
 }
