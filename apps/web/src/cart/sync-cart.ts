@@ -7,12 +7,9 @@ import {
   type Result,
 } from '@afa/cart';
 import { anyone, defineServerFunction, fail, ok } from '@afa/server-functions';
-import { LIMITS, type Receiver } from '@afa/sync';
+import { isClientId, LIMITS, type Receiver } from '@afa/sync';
 import { z } from 'zod';
 import type { EditorPrincipal } from '../server-functions/policies';
-
-/** A client id as the engine makes it: a UUID, or any short token of the same alphabet. */
-const CLIENT_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /**
  * A push from a browser's sync engine. The schema bounds the envelope (the engine's own batch
@@ -25,7 +22,7 @@ export const syncCartInput = z.object({
   mutations: z
     .array(
       z.object({
-        clientId: z.string().regex(CLIENT_ID),
+        clientId: z.string().max(64).refine(isClientId),
         seq: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
         payload: z.object({
           kind: z.string().max(16),

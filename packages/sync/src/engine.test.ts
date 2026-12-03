@@ -300,6 +300,13 @@ describe('createSyncEngine: an unreliable network', () => {
 });
 
 describe('createSyncEngine: bounds', () => {
+  it('refuses a client id the receiver would refuse: one bad key would cost the whole batch', () => {
+    const { connect, engine } = world();
+    for (const clientId of ['', 'tab 1', 'x'.repeat(65)]) {
+      expect(() => engine(clientId, connect().transport)).toThrow(RangeError);
+    }
+  });
+
   it('holds at most maxPending mutations: the next one is QUEUE_FULL', () => {
     const { connect, engine } = world();
     const { network, transport } = connect();
