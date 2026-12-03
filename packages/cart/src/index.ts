@@ -15,4 +15,7 @@ export {
   removeItem,
   setQuantity,
 } from './cart';
+export { memoryCartRepository } from './memory-cart-repository';
+export type { CartRepository, PriceList, SaveResult } from './ports';
 export { type Price, type Quote, type QuotedLine, type QuoteError, quote } from './pricing';
+export { staticPriceList } from './static-price-list';
