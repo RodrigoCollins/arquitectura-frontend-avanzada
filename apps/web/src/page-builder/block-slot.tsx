@@ -5,6 +5,7 @@ import { unstable_rethrow } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { type SlotItem, slotItems } from '../plugin-host/slot-items';
 import { RemoteBlockView } from '../remotes/remote-block';
+import { BlockSelect } from '../workspace-view/block-select';
 import { FallbackView } from './fallback-view';
 import { loadBlockData } from './load-block';
 import { type AppBlock, appViews, hasLoader } from './registry';
@@ -18,7 +19,10 @@ function messageOf(error: unknown): string {
   }
 }
 
-/** The labelled section of one block: its type and id as a tag, then its toolbar, if any. */
+/**
+ * The labelled section of one block: its type and id as a tag, then its toolbar, if any, and the
+ * button that selects it in the workspace URL.
+ */
 function BlockFrame({
   id,
   tag,
@@ -40,6 +44,7 @@ function BlockFrame({
           {toolbar.map(({ node }) => node)}
         </div>
       )}
+      <BlockSelect id={id} />
       {children}
     </section>
   );

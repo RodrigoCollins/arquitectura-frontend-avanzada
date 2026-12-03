@@ -1,6 +1,7 @@
 'use client';
 
-import { Activity, type KeyboardEvent, type ReactNode, useId, useState } from 'react';
+import { Activity, type KeyboardEvent, type ReactNode, use, useId, useState } from 'react';
+import { WorkspaceViewContext } from '../workspace-view/workspace-view';
 
 export interface Panel {
   readonly key: string;
@@ -17,8 +18,12 @@ export interface Panel {
  */
 export function PanelTabs({ label, panels }: { label: string; panels: readonly Panel[] }) {
   const base = useId();
-  const [chosen, setChosen] = useState(panels[0]?.key);
-  const active = panels.some(({ key }) => key === chosen) ? chosen : panels[0]?.key;
+  // In a workspace the URL says which panel is open; a panel the URL cannot name is kept here.
+  const workspace = use(WorkspaceViewContext);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const wanted = chosen ?? workspace?.panel ?? panels[0]?.key;
+  const active = panels.some(({ key }) => key === wanted) ? wanted : panels[0]?.key;
+  const choose = (key: string) => setChosen(workspace?.showPanel(key) ? null : key);
   const tabId = (key: string) => `${base}-tab-${key}`;
   const panelId = (key: string) => `${base}-panel-${key}`;
 
@@ -29,7 +34,7 @@ export function PanelTabs({ label, panels }: { label: string; panels: readonly P
     event.preventDefault();
     const next = panels[(index + step + panels.length) % panels.length];
     if (next === undefined) return;
-    setChosen(next.key);
+    choose(next.key);
     document.getElementById(tabId(next.key))?.focus();
   };
 
@@ -45,7 +50,7 @@ export function PanelTabs({ label, panels }: { label: string; panels: readonly P
             aria-selected={key === active}
             aria-controls={panelId(key)}
             tabIndex={key === active ? 0 : -1}
-            onClick={() => setChosen(key)}
+            onClick={() => choose(key)}
             onKeyDown={(event) => onKeyDown(event, index)}
           >
             {tab}

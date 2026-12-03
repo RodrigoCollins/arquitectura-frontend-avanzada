@@ -28,6 +28,8 @@ const CLIENT_ISLANDS = [
   'apps/web/src/plugins/notes/notes-panel.tsx',
   'apps/web/src/plugins/share/share-actions.tsx',
   'apps/web/src/preview/publish-button.tsx',
+  'apps/web/src/workspace-view/block-select.tsx',
+  'apps/web/src/workspace-view/workspace-view.tsx',
   'packages/blocks-react/src/add-to-cart.tsx',
 ];
 

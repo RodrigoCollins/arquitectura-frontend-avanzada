@@ -127,6 +127,30 @@ a {
   border-bottom: 0;
 }
 
+/* A block selected in the workspace URL keeps the outline that pointing at it gives. */
+.block:has(> .block__select[aria-pressed="true"]) {
+  outline: var(--size-focus) solid var(--color-select);
+  outline-offset: calc(-1 * var(--size-focus));
+}
+
+/* The select handle: a tag on the bottom rule, filled while the block is selected. */
+.block__select {
+  position: absolute;
+  right: var(--space-4);
+  bottom: 0;
+  padding: 0 var(--space-2);
+  border: var(--size-rule) solid var(--color-select);
+  background: var(--color-canvas);
+  color: var(--color-select);
+  font: var(--text-tag) / var(--leading-tag) var(--face-mono);
+  cursor: pointer;
+}
+
+.block__select[aria-pressed="true"] {
+  background: var(--color-select);
+  color: var(--color-on-select);
+}
+
 .block__tag {
   position: absolute;
   top: 0;

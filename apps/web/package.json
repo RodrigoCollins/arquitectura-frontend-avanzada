@@ -20,6 +20,7 @@
     "@afa/server-functions": "0.1.0",
     "@afa/tokens": "0.1.0",
     "@afa/ui": "0.1.0",
+    "@afa/url-state": "0.1.0",
     "@module-federation/runtime": "2.9.4",
     "next": "16.4.6",
     "react": "19.3.1",

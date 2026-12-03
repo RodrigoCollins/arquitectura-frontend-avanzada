@@ -4,6 +4,7 @@ import { Suspense } from 'react';
 import { PanelTabs } from '../plugin-host/panel-tabs';
 import { slotItems } from '../plugin-host/slot-items';
 import { isPreview } from '../preview/is-preview';
+import { WorkspaceViewProvider } from '../workspace-view/workspace-view';
 import { BlockSlot } from './block-slot';
 import { getPage } from './get-page';
 import { planPage } from './plan-page';
@@ -50,47 +51,50 @@ export async function PageRenderer({
     ),
   ]);
   return (
-    <div className="workspace">
-      <article className="page">
-        <header className="page__header">
-          <h1 className="page__title">{page.title}</h1>
-          {actions.length === 0 ? null : (
-            <div className="page__actions">{actions.map(({ node }) => node)}</div>
-          )}
-        </header>
-        {blocks.map(({ id, block, raw }) => (
-          <Suspense
-            key={id}
-            fallback={
-              <div className="block-skeleton" aria-busy="true">
-                Loading block:{id}
-              </div>
-            }
-          >
-            <BlockSlot
-              id={id}
-              block={block}
-              raw={raw}
-              slug={slug}
-              preview={preview}
-              plugins={plugins}
-              showFallbacks={SHOW_FALLBACKS}
+    // The view a link opens (panel, selected blocks) is read in the browser: the page stays static.
+    <WorkspaceViewProvider>
+      <div className="workspace">
+        <article className="page">
+          <header className="page__header">
+            <h1 className="page__title">{page.title}</h1>
+            {actions.length === 0 ? null : (
+              <div className="page__actions">{actions.map(({ node }) => node)}</div>
+            )}
+          </header>
+          {blocks.map(({ id, block, raw }) => (
+            <Suspense
+              key={id}
+              fallback={
+                <div className="block-skeleton" aria-busy="true">
+                  Loading block:{id}
+                </div>
+              }
+            >
+              <BlockSlot
+                id={id}
+                block={block}
+                raw={raw}
+                slug={slug}
+                preview={preview}
+                plugins={plugins}
+                showFallbacks={SHOW_FALLBACKS}
+              />
+            </Suspense>
+          ))}
+        </article>
+        {panels.length === 0 ? null : (
+          <aside className="sidebar" aria-label="Page tools">
+            <PanelTabs
+              label="Page tools"
+              panels={panels.map(({ plugin, contribution, node }) => ({
+                key: plugin,
+                label: contribution.label,
+                content: node,
+              }))}
             />
-          </Suspense>
-        ))}
-      </article>
-      {panels.length === 0 ? null : (
-        <aside className="sidebar" aria-label="Page tools">
-          <PanelTabs
-            label="Page tools"
-            panels={panels.map(({ plugin, contribution, node }) => ({
-              key: plugin,
-              label: contribution.label,
-              content: node,
-            }))}
-          />
-        </aside>
-      )}
-    </div>
+          </aside>
+        )}
+      </div>
+    </WorkspaceViewProvider>
   );
 }
