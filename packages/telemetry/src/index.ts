@@ -5,6 +5,7 @@ export {
   isAttributeValue,
   redactAttributes,
 } from './attributes';
+export { toOtlp } from './otlp';
 export {
   formatTraceparent,
   isSpanId,
