@@ -731,10 +731,12 @@ Known gaps, left for later on purpose; do not work around them in a block:
 - The React taint APIs (`experimental_taintObjectReference`, `experimental_taintUniqueValue`):
   experimental, absent from stable React 19.3.1, and `experimental.taint` switches the app to the
   experimental React channel. Revisit when they are stable.
-- The static checks of `tooling/` read source text with regular expressions, not a parser: a
-  computed import, an export built by a function call or a `process.env` read through an alias
-  is not followed. Each check fails closed where it can (a computed `process.env[name]` counts as
-  a read of the whole object; a delegation the formatter wraps over several lines is not "only
+- `importsOf` parses each module with Oxc (`rolldown/parseAst`), so a comment or a string that
+  spells an import is not one, and a module it cannot parse fails the check. A computed import
+  (`import(name)`) is still not followed. The other static checks of `tooling/` read source text
+  with regular expressions: an export built by a function call or a `process.env` read through an
+  alias is not seen. Each fails closed where it can (a computed `process.env[name]` counts as a
+  read of the whole object; a delegation the formatter wraps over several lines is not "only
   delegates").
 - A structured logger and an error tracker for incidents. `reportIncident` writes the redacted
   incident to `console.error`; the classes of an error's `cause` chain are not logged yet, and a

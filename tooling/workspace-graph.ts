@@ -54,7 +54,7 @@ const isBuiltin = (specifier: string) => specifier.startsWith('node:');
 
 const importsIn = (pkg: WorkspacePackage) =>
   pkg.files.flatMap((file) =>
-    importsOf(file.source).map(({ specifier }) => ({ file: file.path, specifier })),
+    importsOf(file.source, file.path).map(({ specifier }) => ({ file: file.path, specifier })),
   );
 
 /**

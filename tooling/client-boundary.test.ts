@@ -46,6 +46,43 @@ describe('importsOf', () => {
     ].join('\n');
     expect(importsOf(source)).toEqual([{ specifier: './a', typeOnly: false }]);
   });
+
+  it('reads an import after a string that holds a comment opener: strings are not comments', () => {
+    const source = [
+      "const glob = 'src/*';",
+      "const path = 'a//b'; const late = await import('./late');",
+      '/** The end. */',
+    ].join('\n');
+    expect(importsOf(source)).toEqual([{ specifier: './late', typeOnly: false }]);
+  });
+
+  it('reads no import written in a string, and a type import in a type position as type-only', () => {
+    const source = [
+      'const example = `await import("./example")`;',
+      "let cart: import('./cart').Cart;",
+      'const tpl = await import(`./template`);',
+      "import x = require('./legacy');",
+    ].join('\n');
+    expect(importsOf(source)).toEqual([
+      { specifier: './cart', typeOnly: true },
+      { specifier: './template', typeOnly: false },
+      { specifier: './legacy', typeOnly: false },
+    ]);
+  });
+
+  it('reads JSX, and a data file or a stylesheet as importing nothing', () => {
+    expect(importsOf("import { a } from './a';\nexport const v = <div>{a}</div>;")).toEqual([
+      { specifier: './a', typeOnly: false },
+    ]);
+    expect(importsOf('{ "pages": { "home": [] } }', 'content/pages.json')).toEqual([]);
+    expect(importsOf('@import "./tokens.css";', 'styles/globals.css')).toEqual([]);
+  });
+
+  it('refuses a module it cannot parse, rather than reading no import in it', () => {
+    expect(() => importsOf("import { a } from './a'\nexport const = ;", 'broken.ts')).toThrow(
+      'importsOf: cannot parse broken.ts',
+    );
+  });
 });
 
 describe('clientBoundaryViolations', () => {

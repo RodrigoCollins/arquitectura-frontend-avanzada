@@ -24,7 +24,7 @@ export function routeGraph(entries: readonly string[]): RouteGraph {
   const server = new Set<string>();
   const client = new Set<string>();
   const valueImports = (file: string, source: string) =>
-    importsOf(source)
+    importsOf(source, file)
       .filter(({ typeOnly }) => !typeOnly)
       .map(({ specifier }) => resolveImport(file, specifier))
       .filter((target) => target !== null);

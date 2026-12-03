@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { parseAst } from 'rolldown/parseAst';
 
 /**
  * A static check of the server/client boundary: from every `'use client'` module, follow the
@@ -53,35 +54,93 @@ export interface ImportOf {
   readonly typeOnly: boolean;
 }
 
-/** Block and line comments; a `//` right after `:` is a URL in a string, not a comment. */
-const COMMENTS = /\/\*[\s\S]*?\*\/|(^|[^:])\/\/[^\n]*/g;
-const STATIC_IMPORT = /^\s*(?:import|export)\s+(type\s+)?(?:[^'"]*?\sfrom\s+)?['"]([^'"]+)['"]/gm;
-/** `import('x')` and `require('x')` with a literal specifier; a computed one cannot be followed. */
-const CALL_IMPORT = /\b(?:import|require)\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
+type Node = { readonly type?: unknown; readonly start?: unknown; readonly [key: string]: unknown };
+
+/** The text of a string literal, or of a template literal with no `${}`; null for anything else. */
+function literalText(node: unknown): string | null {
+  if (typeof node !== 'object' || node === null) return null;
+  const { type, value, expressions, quasis } = node as Node;
+  if (type === 'Literal') return typeof value === 'string' ? value : null;
+  if (type !== 'TemplateLiteral' || !Array.isArray(expressions) || expressions.length > 0) {
+    return null;
+  }
+  const [quasi] = Array.isArray(quasis) ? quasis : [];
+  const cooked = (quasi as { value?: { cooked?: unknown } } | undefined)?.value?.cooked;
+  return typeof cooked === 'string' ? cooked : null;
+}
+
+/**
+ * The module, parsed by its extension (`.tsx` and `.jsx` as TSX), or with no file as TypeScript
+ * and then as TSX. JSON and any other asset (a stylesheet) import nothing: `null`.
+ */
+function programOf(source: string, file?: string): unknown {
+  if (file !== undefined && !/\.[cm]?[jt]sx?$/.test(file)) return null;
+  const langs: readonly ('ts' | 'tsx')[] =
+    file === undefined ? ['ts', 'tsx'] : [/x$/.test(file) ? 'tsx' : 'ts'];
+  let failure: unknown;
+  for (const lang of langs) {
+    try {
+      return parseAst(source, { lang, sourceType: 'module' });
+    } catch (error) {
+      failure = error;
+    }
+  }
+  throw new Error(`importsOf: cannot parse ${file ?? 'the module'}`, { cause: failure });
+}
 
 /**
  * Every module a source names, in source order: static imports and re-exports, side-effect
- * imports, dynamic `import()` and `require()`. Shared with the registry's boundaries test.
+ * imports, dynamic `import()`, `require()` and `import x = require()`, each with a literal
+ * specifier (a computed one cannot be followed). It parses the source with the parser Rolldown
+ * uses (Oxc), so a comment or a string that spells an import is not one. `typeOnly` marks what
+ * compiles away: `import type`, `export type` and `import('x')` in a type. With `file`, its
+ * extension picks the parser, and a non-script file (JSON, CSS) imports nothing. Shared with every
+ * boundaries test.
  */
-export function importsOf(source: string): ImportOf[] {
-  // A comment that mentions `import('x')` imports nothing; its line breaks stay, for `^`.
-  const code = source.replace(COMMENTS, (comment, before: string | undefined) =>
-    before === undefined ? comment.replace(/[^\n]/g, '') : before,
-  );
-  const found = [
-    ...[...code.matchAll(STATIC_IMPORT)].map((match) => ({
-      index: match.index,
-      specifier: match[2] ?? '',
-      typeOnly: match[1] !== undefined,
-    })),
-    ...[...code.matchAll(CALL_IMPORT)].map((match) => ({
-      index: match.index,
-      specifier: match[1] ?? '',
-      typeOnly: false,
-    })),
-  ];
+export function importsOf(source: string, file?: string): ImportOf[] {
+  const found: { start: number; specifier: string; typeOnly: boolean }[] = [];
+  const add = (at: Node, from: unknown, typeOnly: boolean) => {
+    const specifier = literalText(from);
+    if (specifier !== null) {
+      found.push({ start: typeof at.start === 'number' ? at.start : 0, specifier, typeOnly });
+    }
+  };
+  const visit = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item);
+      return;
+    }
+    if (typeof value !== 'object' || value === null) return;
+    const node = value as Node;
+    switch (node.type) {
+      case 'ImportDeclaration':
+        add(node, node['source'], node['importKind'] === 'type');
+        break;
+      case 'ExportNamedDeclaration':
+      case 'ExportAllDeclaration':
+        add(node, node['source'], node['exportKind'] === 'type');
+        break;
+      case 'ImportExpression':
+        add(node, node['source'], false);
+        break;
+      case 'TSImportType':
+        add(node, node['argument'] ?? node['source'], true);
+        break;
+      case 'TSExternalModuleReference':
+        add(node, node['expression'], false);
+        break;
+      case 'CallExpression': {
+        const callee = node['callee'] as Node | undefined;
+        const [first] = Array.isArray(node['arguments']) ? node['arguments'] : [];
+        if (callee?.type === 'Identifier' && callee['name'] === 'require') add(node, first, false);
+        break;
+      }
+    }
+    for (const key of Object.keys(node)) visit(node[key]);
+  };
+  visit(programOf(source, file));
   return found
-    .sort((a, b) => a.index - b.index)
+    .sort((a, b) => a.start - b.start)
     .map(({ specifier, typeOnly }) => ({ specifier, typeOnly }));
 }
 
@@ -151,7 +210,7 @@ function walkClientGraph(roots: readonly string[], visitor: GraphVisitor): void 
     if (from.length > 0 && hasDirective(source, 'use server')) return;
     const chain = [...from, file];
     visitor.module?.(source, chain);
-    for (const { specifier, typeOnly } of importsOf(source)) {
+    for (const { specifier, typeOnly } of importsOf(source, file)) {
       if (typeOnly) continue;
       if (SERVER_ONLY.some((pattern) => pattern.test(specifier))) {
         visitor.serverOnly?.(specifier, chain);
@@ -180,6 +239,7 @@ export interface EnvRead {
 }
 
 const ENV_READ = /process\.env(?:\.(\w+)|\[\s*(['"])(\w+)\2\s*\])?/g;
+const COMMENTS = /\/\*[\s\S]*?\*\/|(^|[^:])\/\/[^\n]*/g;
 const PUBLIC_ENV = /^NEXT_PUBLIC_/;
 
 /**
