@@ -968,7 +968,11 @@ minified, `NODE_ENV` set to `production`, `react`, `react-dom` and `next` extern
 
 - the minified bytes are at most the route's budget in `ROUTE_BUDGETS` (20480 B each since chapter 10, whose
   workspace URL ships on every route; 28672 B for `/` and `/care` since chapter 11, whose cart
-  sync ships in the root layout; the framework is outside every budget), and the failure names the five heaviest modules;
+  sync ships in the root layout; 17408 B for `/cart` since chapter 13; the framework is outside
+  every budget), and the failure names the five heaviest modules;
+- the budget is at most `MAX_ROOM` (6144 B) above what the route ships: a ratchet
+  (`slackFindings` of `tooling/budget-ratchet.ts`). When the code shrinks, the test names the
+  lower budget to write (what it ships plus half the room, in whole KiB), in its own commit;
 - the client graph reaches no `.json` data file: data stays on the server, and an island gets
   the plain values it shows as props;
 - the bundle names no absolute URL outside `CLIENT_ORIGINS` (none): links are rendered on the

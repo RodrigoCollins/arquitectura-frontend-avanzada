@@ -1,5 +1,6 @@
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { slackFindings } from '../../../tooling/budget-ratchet';
 import { bundleClient, islandsOf, urlsIn } from '../../../tooling/route-bundle';
 import { appRoutes, routeGraph } from '../../../tooling/route-graph';
 
@@ -19,6 +20,12 @@ const ROUTE_BUDGETS: Readonly<Record<string, number>> = {
   // chapter 11; 17 KiB from chapter 13, when the ratchet found 7,012 B of room: it ships 13,468 B.
   '/cart': 17_408,
 };
+
+/**
+ * The most room a budget may leave above what its route ships. A budget is a ceiling chosen
+ * for the code as it is; one that the code left far below lets the next 7 KB in unreviewed.
+ */
+const MAX_ROOM = 6_144;
 
 /** The origins a client bundle may name. None: links come from the server, as props. */
 const CLIENT_ORIGINS: readonly string[] = [];
@@ -50,6 +57,17 @@ describe('route budgets', () => {
       bundle.bytes,
       `${route} ships ${bundle.bytes} B of client code, over its budget of ${budget} B. Heaviest, before minifying: ${heaviest}`,
     ).toBeLessThanOrEqual(budget);
+  });
+
+  it('keeps every budget near what its route ships: a budget follows the code down', () => {
+    expect(
+      slackFindings(
+        Object.fromEntries(routes.map(({ route, bundle }) => [route, bundle.bytes])),
+        ROUTE_BUDGETS,
+        MAX_ROOM,
+      ),
+      'Forgotten: lower the budget in ROUTE_BUDGETS, in its own commit (AGENTS.md, "Client budgets")',
+    ).toEqual([]);
   });
 
   it.each(cases)('%s imports no data file into a client module', (_, { graph }) => {
