@@ -29,3 +29,4 @@ export {
   type TracerConfig,
   type TracerLimits,
 } from './tracer';
+export { MAX_SPAN_MS, MAX_WIRE_SPANS, spansFrom } from './wire';

@@ -106,8 +106,8 @@ export interface Tracer {
 }
 
 /** `kind name`: a lowercase operation, then at most one identifier. Never free text. */
-const SPAN_NAME = /^[a-z][a-z0-9_.]{0,63}(?: [A-Za-z0-9._/[\]-]{1,64})?$/;
-const EVENT_NAME = /^[a-z][a-z0-9_.]{0,63}$/;
+export const SPAN_NAME = /^[a-z][a-z0-9_.]{0,63}(?: [A-Za-z0-9._/[\]-]{1,64})?$/;
+export const EVENT_NAME = /^[a-z][a-z0-9_.]{0,63}$/;
 const INVALID_NAME = 'invalid_name';
 
 /** A guarded call of a port: what it throws is `fallback`. */
