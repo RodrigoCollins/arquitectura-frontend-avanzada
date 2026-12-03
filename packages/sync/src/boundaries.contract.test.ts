@@ -19,9 +19,7 @@ const COMMENTS = /\/\*[\s\S]*?\*\/|(^|[^:])\/\/[^\n]*/g;
 
 describe('sync core boundaries', () => {
   it('finds the core modules', () => {
-    expect(coreFiles).toEqual(
-      expect.arrayContaining(['machine.ts']),
-    );
+    expect(coreFiles).toEqual(expect.arrayContaining(['machine.ts']));
   });
 
   it.each(coreFiles)('%s imports only relative modules', (file) => {
