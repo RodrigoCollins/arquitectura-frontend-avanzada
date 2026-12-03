@@ -860,6 +860,12 @@ Known gaps, left for later on purpose; do not work around them in a block:
   share one outbox record in `localStorage`, last writer wins: a tab that closes before its push
   can leave its pending mutations out of the record. One engine per browser (a leader elected with
   the Web Locks API, the others talking to it through `BroadcastChannel`) closes it.
+- Sync: client marks. The receiver keeps the last `MAX_CLIENTS` (32) clients per cart, and each
+  page load that changes the cart is a new client. A mutation applied, whose answer was lost and
+  whose replay comes only after 32 other clients changed the cart, is applied again
+  (`receiver.test.ts` pins it). The next page load replays the outbox first, so the window is a
+  device left closed while others change the cart. Marks with a time to live in a durable store,
+  or a client id per device, close it.
 - Sync: islands. `AddToCart` shows the optimistic count when it is clicked and does not subscribe
   to the engine, so a rollback shows in the checkout, not on the button.
 - Sync: the server copy lives in one process's memory (`memoryDocStore`, at most 1000 carts, the
