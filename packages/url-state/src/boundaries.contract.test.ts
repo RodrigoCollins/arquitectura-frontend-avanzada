@@ -20,7 +20,7 @@ const COMMENTS = /\/\*[\s\S]*?\*\/|(^|[^:])\/\/[^\n]*/g;
 
 describe('url-state core boundaries', () => {
   it('finds the core modules', () => {
-    expect(coreFiles).toEqual(expect.arrayContaining(['errors.ts', 'kinds.ts']));
+    expect(coreFiles).toEqual(expect.arrayContaining(['errors.ts', 'kinds.ts', 'version.ts']));
   });
 
   it.each(coreFiles)('%s imports only relative modules', (file) => {
