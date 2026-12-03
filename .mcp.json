@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "afa-registry": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["apps/registry-mcp/src/bin.ts"]
+    }
+  }
+}
