@@ -54,11 +54,17 @@ book excerpts this code, so a change here is a change to the book: keep it small
   their own. A Vite 8 build with `@module-federation/vite` that exposes `./blocks-v1` (block
   definitions in the `reviews-*` namespace and their Server Component views) and shares React
   as a singleton. Nothing imports it; the page builder loads it at run time.
-- `apps/web` (`@afa/web`, chapters 3 to 9): Next.js 16.4.6 App Router with Cache Components
+- `apps/web` (`@afa/web`, chapters 3 to 10): Next.js 16.4.6 App Router with Cache Components
   (`cacheComponents: true`, `partialPrefetching: true`), React 19.3.1. The composition root of
   the page builder: content source, catalog, renderer, preview, the slots it declares
   (`src/plugin-host/`), its plugins (`src/plugins/<id>/`) and its remotes (`src/remotes/`). Two
-  routes: `/` and `/care`.
+  routes: `/` and `/care`. The workspace view a link opens lives in the query
+  (`src/workspace-view/`, chapter 10).
+- `packages/url-state` (`@afa/url-state`, chapter 10): the URL as a public contract. Value kinds
+  (`choice`, `token`, `tokenSet`) of unreserved characters only, versions with typed migrations
+  (`defineUrlVersion`), and `createUrlCodec`: `decode` reads any query and never throws, `encode`
+  writes the one canonical query. Under `@afa/url-state/testing`, `urlContract`: the released
+  snapshot, the pinned links and the properties. Framework-free and runtime-free.
 - `tooling/` (chapter 8 adds the workspace and the budgets): repository checks shared by the
   tests (`client-boundary.ts`, `server-boundary.ts`, `route-graph.ts`), the workspace graph
   (`workspace-graph.ts`, checked against the layers of `architecture.ts` by
@@ -625,7 +631,9 @@ forgot.
   pass it rendered markup as a prop (`PanelTabs` receives each panel as `content`).
 - The browser runtime's composition root is a client module too: `BrowserCart`
   (`apps/web/src/cart/browser-cart.tsx`) builds the cart once and provides it through
-  `CartContext`; it takes only `children`, so the page under it stays server-rendered.
+  `CartContext`; it takes only `children`, so the page under it stays server-rendered. So is
+  `WorkspaceViewProvider` (`apps/web/src/workspace-view/workspace-view.tsx`), the root of the
+  address bar: `PageRenderer` wraps the workspace in it.
 - A server module that must never reach a client bundle starts with `import 'server-only'`
   (`content.ts`, `catalog.ts`, `registry.ts`, `load-block.ts`, `get-page.ts`, `is-preview.ts`).
 - `apps/web/src/client-boundary.contract.test.ts` follows the value imports, dynamic `import()`
@@ -726,7 +734,10 @@ may import only relative modules and `../generated/`. `packages/ui/src/*` may im
 and relative modules. `packages/cart/src/*.ts` (outside tests) may import only relative modules,
 and names no runtime global; `src/testing/` adds `vitest`. `apps/cart-api/src/*.ts` (outside tests)
 may import only `@afa/cart` and relative modules. `packages/federation/src/*.ts` (outside tests)
-may import only relative modules. Dynamic `import()` and `require()` count as imports (`importsOf` of
+may import only relative modules. `packages/url-state/src/*.ts` (outside tests) may import only
+relative modules and names no runtime global (`location`, `history`, `navigation`,
+`URLSearchParams`...); `src/testing/` adds `vitest` and `fast-check`. Dynamic `import()` and
+`require()` count as imports (`importsOf` of
 `tooling/client-boundary.ts`).
 Forgotten: each package's `boundaries.contract.test.ts` fails, naming the file and the import.
 
@@ -790,7 +801,8 @@ forgot.
 minified, `NODE_ENV` set to `production`, `react`, `react-dom` and `next` external, and each
 `'use server'` module replaced by a stub of its exported names. Then:
 
-- the minified bytes are at most the route's budget in `ROUTE_BUDGETS` (16384 B each today; the
+- the minified bytes are at most the route's budget in `ROUTE_BUDGETS` (20480 B each since chapter 10, whose
+  workspace URL ships on every route; the
   framework is outside every budget), and the failure names the five heaviest modules;
 - the client graph reaches no `.json` data file: data stays on the server, and an island gets
   the plain values it shows as props;
@@ -809,6 +821,64 @@ production minifier, comparable between commits, not the bytes a visitor downloa
    `npm run measure:routes` and what the route will add.
    Forgotten: `Forgotten: step 3 of "Adding a route"`.
 4. Run `npm run verify`.
+
+## The URL as a contract
+
+A link people share (in a ticket, a chat, a bookmark, a CMS deep link) is a public API we cannot
+see the callers of. The workspace view a link opens, which sidebar panel and which selected
+blocks, is a typed, versioned query: `workspaceUrl` in `apps/web/src/workspace-view/workspace-url.ts`,
+built with `@afa/url-state`.
+
+- One state, one query. `encode` writes the version (`v=<n>`, none for version 1, which had no
+  version key) and then each field that is not its default, in declared order; a set is sorted
+  and without repeats; the defaults are the empty query, the plain path. A kind holds RFC 3986
+  unreserved characters only (`A-Z a-z 0-9 - . _ ~`), so nothing is ever escaped and the longest
+  query is known at definition (`codec.maxLength`, 601 for the workspace URL).
+- Any query decodes, nothing throws. Over `MAX_INPUT_LENGTH` (2048) characters or `MAX_PARAMS`
+  (32) pieces, a malformed escape, a version that is unknown, repeated or from the future (a link
+  of a newer deployment, after a rollback): the defaults. An invalid or repeated field: its
+  default, the rest of the link is kept. An unknown parameter is dropped. Each is an issue; an
+  issue names a parameter only when it is a key of the version, never visitor text.
+- A link of an older version goes through the migrations to the latest. `decode` gives the
+  canonical query, and `WorkspaceViewProvider` writes it back with `replace` when the address bar
+  holds another form of the same view.
+- Defaults never change: the empty query is every version's defaults, so `defineUrlVersion`
+  throws `DEFAULTS_DRIFT` at module load when a migration of the old defaults is not the new ones.
+- The address bar is a port (`UrlHistory`, `url-history.ts`), with two adapters chosen by feature
+  detection (`urlHistoryOf`): the Navigation API, which hears every change of the current entry
+  (`currententrychange`, also for a `pushState` of the Next.js router), and the History API, which
+  hears only Back and Forward (`popstate`) and its own writes. Both write with
+  `history.pushState`/`replaceState`, which the App Router integrates; never
+  `navigation.navigate()` to a new query: unintercepted, it is a cross-document navigation, and
+  Next.js 16.4.6 does not intercept it. Selecting a block pushes an entry (Back undoes it);
+  opening a panel replaces it.
+- The pages stay static: the view is read in the browser (`useSyncExternalStore`, with the empty
+  query as the server snapshot), never from `searchParams` or `useSearchParams`. The static HTML
+  is the default view; a link's view appears on hydration.
+- The components read a `WorkspaceView` (`panel`, `selected`), never the query or its version:
+  a new version changes `workspace-url.ts` and nothing else.
+
+## Changing a URL
+
+A shipped version is frozen. Strict TDD: write each test first and watch it fail.
+`workspace-url.contract.test.ts` runs `urlContract` and names what you forgot.
+
+1. Keep every released version as it is, exported as `<name>V<n>`.
+   Forgotten (an edit): `Forgotten: version <n> is released and frozen`.
+2. Define version `n + 1` with `defineUrlVersion({ version, fields, migrate: { from, up } })`.
+   `up` receives a state of version `n` and returns one of `n + 1`; the old defaults must become
+   the new defaults. A key never comes back after a version drops it: a new meaning takes a new
+   key.
+   Forgotten: a type error on `up`; `INVALID_MIGRATION` or `DEFAULTS_DRIFT` at module load; a
+   reused key fails the contract with `a key keeps its meaning`.
+3. Point the codec at it (`createUrlCodec(<name>V<n+1>)`) and append its entry, as
+   `codec.describe()` prints it, to `RELEASED` in `__testing__/released.ts`.
+   Forgotten: `Forgotten: step 3 of "Changing a URL"`.
+4. Map the new state to the same `WorkspaceView` (`viewOf`, `withPanel`, `withBlockToggled`) and
+   append links of the new version to `LINKS`, with the view each opens. Never edit a pinned
+   link: its view is what people who clicked it saw.
+   Forgotten: a changed meaning fails `reads the pinned link "<search>"`.
+5. Run `npm run measure:routes` (the codec ships on every route) and `npm run verify`.
 
 ## Planned
 
@@ -927,6 +997,21 @@ Known gaps, left for later on purpose; do not work around them in a block:
 - Remotes: `RemoteBlockView` guards the body of a remote's view, not the components it returns:
   those render later, outside the `try`. A view that throws in production leaves its frame (the
   tag and the toolbar) with nothing in it.
+- URL: issues are not reported. `decode` returns them and `WorkspaceViewProvider` drops them; a
+  count of `UNKNOWN_VERSION` and `MIGRATION_FAILED` per release (chapter 15) would show links
+  from a rolled-back deployment and a migration that refuses real links.
+- URL: the view of a link appears after hydration. The static HTML is the default view (no
+  panel, no selection), and the browser shows the link's view on its first render. A route
+  that must render a link's view in its HTML reads `searchParams` on the server, inside a
+  Suspense boundary, with the same codec, and stops being fully static.
+- URL: the codec's definition checks, with their messages, run in every visitor's browser (the
+  codec is built when the module loads). A build step that emits checked codecs would remove them
+  from the client.
+- URL: a browser test of the address bar (a link opens its view, Back undoes a selection, the
+  canonical query replaces a reordered one, both adapters). The unit suite has no DOM: the
+  adapters run their contract against an in-memory tab that follows the HTML standard.
+- URL: a panel the URL cannot name (not a plugin id) stays open in `PanelTabs`' own state, and
+  Back to a link with another panel does not close it until the next choice.
 
 ## Skills
 
@@ -943,6 +1028,7 @@ Known gaps, left for later on purpose; do not work around them in a block:
   skill.
 - `.claude/skills/add-remote/SKILL.md`: "Adding a remote block" and "Adding a remote", with
   "Remotes (Module Federation 2)", as a skill.
+- `.claude/skills/change-url/SKILL.md`: "Changing a URL", with "The URL as a contract", as a skill.
 - Planned with its chapter: migrate a block version (its own skill once migrations carry data
   from the CMS).
 

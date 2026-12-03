@@ -20,6 +20,7 @@ añade una pieza a este repositorio y no reemplaza lo anterior.
 | 7. Hexagonal en el frontend: un dominio, tres runtimes | `packages/cart`, `apps/cart-api`, `apps/web/src/cart` y `packages/cart-effect` | Disponible |
 | 8. Monorepos con límites reales | `tooling/architecture.ts`, el contrato del workspace y los presupuestos por ruta | Disponible |
 | 9. Microfrontends con contratos ejecutables | `packages/federation`, `apps/reviews-remote` y `apps/web/src/remotes` | Disponible |
+| 10. La URL como contrato público | `packages/url-state` y la vista del workspace en `apps/web/src/workspace-view` | Disponible |
 | 12. UI generativa | servidor MCP que expone el registry | Pendiente |
 
 El resto de los capítulos se suma en el mismo orden que el libro.
@@ -253,6 +254,23 @@ el page builder carga en tiempo de ejecución, en el servidor.
 
 Para añadir un bloque a un remote, o un remote nuevo, sigue "Adding a remote block" y "Adding a
 remote" en `AGENTS.md` o la skill `.claude/skills/add-remote/`.
+## Capítulo 10: la URL como contrato público
+
+La vista del editor (qué panel está abierto, qué bloques están seleccionados) vive en la URL, y un
+enlace compartido se trata como una API pública:
+
+- `@afa/url-state` (`packages/url-state`) define consultas tipadas y versionadas: tipos de valor
+  sin caracteres que escapar, versiones con migraciones tipadas (`{ from, up }`, como las de los
+  bloques) y un codec cuyo `decode` lee cualquier consulta sin lanzar y cuyo `encode` escribe la
+  única forma canónica.
+- `@afa/url-state/testing` publica `urlContract`: las versiones publicadas no cambian (una
+  instantánea de solo agregado), cada enlace fijado sigue abriendo la misma vista, y tres
+  propiedades con fast-check (ida y vuelta, enlaces de versiones anteriores, cualquier consulta).
+- En el navegador, la barra de direcciones es un puerto con dos adaptadores: la Navigation API
+  donde existe y la History API donde no. Las páginas siguen siendo estáticas.
+
+Para cambiar la URL sin romper enlaces, sigue "Changing a URL" en `AGENTS.md` o la skill
+`.claude/skills/change-url/`.
 
 ## Cómo ejecutarlo
 
