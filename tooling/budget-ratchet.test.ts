@@ -12,7 +12,9 @@ describe('slackFindings', () => {
     ]);
   });
 
-  it('leaves alone a route it did not measure, and one at exactly maxRoom', () => {
-    expect(slackFindings({ '/a': 1_000 }, { '/a': 7_144, '/b': 99_999 }, 6_144)).toEqual([]);
+  it('leaves alone a route it did not measure, one with no budget, and one at exactly maxRoom', () => {
+    expect(slackFindings({ '/a': 1_000, '/c': 500 }, { '/a': 7_144, '/b': 99_999 }, 6_144)).toEqual(
+      [],
+    );
   });
 });

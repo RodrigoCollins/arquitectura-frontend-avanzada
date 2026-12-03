@@ -84,4 +84,52 @@ describe('pactFindings', () => {
       'care/rating-2: ratings-stars has no view',
     ]);
   });
+
+  it('says where the props fail: nested paths, several paths, and the props as a whole', async () => {
+    const nested = defineBlock({
+      type: 'ratings-stars',
+      version: 1,
+      description: 'A rating with who gave it.',
+      schema: z.object({ stars: z.number().int().max(3), by: z.object({ name: z.string() }) }),
+    });
+    const stored: ConsumerPact = {
+      ...pact,
+      blocks: [
+        { at: 'home/a', block: { type: 'ratings-stars', version: 1, props: { stars: 4 } } },
+        { at: 'home/b', block: { type: 'ratings-stars', version: 1, props: 'four stars' } },
+      ],
+    };
+    expect(
+      await pactFindings(stored, { blocks: [nested], views: { 'ratings-stars': view } }),
+    ).toEqual([
+      'home/a: ratings-stars v1 falls back as invalid-props at stars, by',
+      'home/b: ratings-stars v1 falls back as invalid-props at (root)',
+    ]);
+    const deep: ConsumerPact = {
+      ...pact,
+      blocks: [
+        {
+          at: 'home/c',
+          block: { type: 'ratings-stars', version: 1, props: { stars: 1, by: { name: 7 } } },
+        },
+      ],
+    };
+    expect(
+      await pactFindings(deep, { blocks: [nested], views: { 'ratings-stars': view } }),
+    ).toEqual(['home/c: ratings-stars v1 falls back as invalid-props at by.name']);
+  });
+
+  it('names a migration that no longer gives valid props, with where', async () => {
+    const v2 = defineBlock({
+      type: 'ratings-stars',
+      version: 2,
+      description: 'A rating out of ten.',
+      schema: z.object({ score: z.number().int().min(1).max(10) }),
+      migrate: { from: v1, up: ({ stars }) => ({ score: stars * 3 }) },
+    });
+    expect(await pactFindings(pact, { blocks: [v2], views: { 'ratings-stars': view } })).toEqual([
+      'home/rating-1: ratings-stars v1 falls back as migration-failed at score',
+      'care/rating-2: ratings-stars v1 falls back as migration-failed at score',
+    ]);
+  });
 });

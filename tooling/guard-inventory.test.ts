@@ -1,20 +1,22 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { forgottenInDocs, headingsOf, isGuardFile } from './guard-inventory';
+import {
+  forgottenInDocs,
+  forgottenInTests,
+  guardFilesUnder,
+  headingsOf,
+  isGuardFile,
+  skippedTests,
+  sourcesUnder,
+} from './guard-inventory';
 
-const AGENTS = `# AGENTS.md
+/** A small repository with guards planted in it, some where the walk must not look. */
+const planted = join(import.meta.dirname, '__fixtures__', 'guards');
 
-## Adding a block
-
-1. Create the folder.
-   Forgotten: \`Forgotten: step 1 of "Adding a block"\`.
-2. Write the test.
-   Forgotten: the contract fails with
-   \`Forgotten: step 3 of "Adding a block"\`.
-
-## Rules
-
-- No \`any\`.
-`;
+/** Markdown lives in files: a "Forgotten: step" string in this test would be read as a message. */
+const AGENTS = readFileSync(join(planted, 'AGENTS.md'), 'utf8');
+const STEPS = readFileSync(join(planted, 'steps.md'), 'utf8');
 
 describe('isGuardFile', () => {
   it('knows a guard by its name', () => {
@@ -43,9 +45,61 @@ describe('headingsOf', () => {
   it('reads the sections', () => {
     expect(headingsOf(AGENTS)).toEqual(['Adding a block', 'Rules']);
   });
+
+  it('reads a heading only at the start of a line, without its trailing spaces', () => {
+    expect(headingsOf('## Rules  \nSee ## Not a heading\n### Deeper')).toEqual(['Rules']);
+  });
+});
+
+describe('the walk over a planted repository', () => {
+  it('reads packages, apps and tooling, sorted, and never generated code or fixtures', () => {
+    expect(sourcesUnder(planted)).toEqual([
+      'apps/web/src/routes.characterization.test.ts',
+      'packages/cart/src/cart.contract.test.ts',
+      'packages/cart/src/cart.ts',
+      'packages/cart/src/testing/repository.contract.ts',
+      'tooling/layers-contract.ts',
+    ]);
+  });
+
+  it('finds the guards among them', () => {
+    expect(guardFilesUnder(planted)).toEqual([
+      'apps/web/src/routes.characterization.test.ts',
+      'packages/cart/src/cart.contract.test.ts',
+      'packages/cart/src/testing/repository.contract.ts',
+      'tooling/layers-contract.ts',
+    ]);
+  });
+
+  it('names each skipped test of a guard, with its line', () => {
+    expect(skippedTests(planted, guardFilesUnder(planted))).toEqual([
+      'apps/web/src/routes.characterization.test.ts:3 describe.skipIf',
+      'packages/cart/src/cart.contract.test.ts:5 it.skip',
+      'packages/cart/src/cart.contract.test.ts:6 it.todo',
+    ]);
+  });
+
+  it('reads every "Forgotten: step" message, a step of two digits too', () => {
+    expect(forgottenInTests(planted)).toEqual([
+      {
+        file: 'packages/cart/src/testing/repository.contract.ts',
+        section: 'Adding a thing',
+        step: 12,
+      },
+      { file: 'tooling/layers-contract.ts', section: 'Adding a layer', step: 2 },
+    ]);
+  });
 });
 
 describe('forgottenInDocs', () => {
+  it('reads a step of two digits, and no step in the middle of a line', () => {
+    expect(forgottenInDocs(STEPS)).toEqual([
+      { section: 'Before', step: 1, inSection: '', inStep: 0 },
+      { section: 'Adding a thing', step: 12, inSection: 'Adding a thing', inStep: 0 },
+      { section: 'Adding a thing', step: 12, inSection: 'Adding a thing', inStep: 12 },
+    ]);
+  });
+
   it('reads each quoted message with the step that quotes it, also wrapped onto the next line', () => {
     expect(forgottenInDocs(AGENTS)).toEqual([
       { section: 'Adding a block', step: 1, inSection: 'Adding a block', inStep: 1 },
