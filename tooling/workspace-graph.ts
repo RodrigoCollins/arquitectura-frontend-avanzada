@@ -228,7 +228,7 @@ export function layerViolations<Layer extends string>(
     if (allowed.includes(toLayer)) continue;
     const may = allowed.length === 0 ? 'nothing in the workspace' : allowed.join(', ');
     findings.push(
-      `${file}: ${from} (${fromLayer}) imports ${to} (${toLayer}); a ${fromLayer} package may depend on ${may}`,
+      `${file}: ${from} (${fromLayer}) imports ${to} (${toLayer}); the ${fromLayer} layer may depend on ${may}`,
     );
   }
   return findings;

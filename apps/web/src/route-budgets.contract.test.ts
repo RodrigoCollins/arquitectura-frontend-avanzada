@@ -41,7 +41,7 @@ describe('route budgets', () => {
       .join(', ');
     expect(
       bundle.bytes,
-      `${route} ships ${bundle.bytes} B of client code, over its budget of ${budget} B. Heaviest: ${heaviest}`,
+      `${route} ships ${bundle.bytes} B of client code, over its budget of ${budget} B. Heaviest, before minifying: ${heaviest}`,
     ).toBeLessThanOrEqual(budget);
   });
 

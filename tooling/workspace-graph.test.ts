@@ -266,8 +266,8 @@ describe('layerViolations', () => {
       { from: '@afa/views', to: '@afa/web', file: 'packages/views/src/card.ts' },
     ];
     expect(layerViolations(edges, layers, mayDependOn)).toEqual([
-      'packages/cart/src/cart.ts: @afa/cart (core) imports @afa/views (view); a core package may depend on nothing in the workspace',
-      'packages/views/src/card.ts: @afa/views (view) imports @afa/web (app); a view package may depend on core',
+      'packages/cart/src/cart.ts: @afa/cart (core) imports @afa/views (view); the core layer may depend on nothing in the workspace',
+      'packages/views/src/card.ts: @afa/views (view) imports @afa/web (app); the view layer may depend on core',
     ]);
   });
 
