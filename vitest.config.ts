@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 export default defineConfig({
   resolve: {
@@ -12,6 +12,9 @@ export default defineConfig({
   },
   test: {
     include: ['{packages,apps}/*/src/**/*.test.{ts,tsx}', 'tooling/*.test.ts'],
+    // A planted test runs a contract suite against a bug planted on purpose: some of its tests
+    // are meant to fail. `tooling/planted.test.ts` runs them in a child Vitest.
+    exclude: [...configDefaults.exclude, '**/*.planted.test.{ts,tsx}'],
     typecheck: {
       enabled: true,
       include: ['packages/*/src/**/*.test-d.ts'],
