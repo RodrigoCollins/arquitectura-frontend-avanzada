@@ -7,8 +7,12 @@ export interface FakeClock extends Clock {
   pending(): number;
 }
 
-/** Lets every promise chain started so far run to its end: one turn of the real event loop. */
-export const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+/**
+ * Lets every promise chain started so far run to its end: one turn of Node's event loop, which
+ * comes after every pending microtask. `setTimeout(0)` would do the same a millisecond later, for
+ * each timer the fake clock runs. Test support runs in Node only.
+ */
+export const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 /**
  * A clock the test drives: nothing happens until `advance`, so a retry, a timeout and a slow

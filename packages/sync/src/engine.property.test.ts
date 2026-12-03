@@ -115,7 +115,7 @@ describe('two engines and one server, over any schedule of network faults', () =
           }
         },
       ),
-      { numRuns: 100 },
+      { numRuns: 300 },
     );
   }, 30_000);
 });
