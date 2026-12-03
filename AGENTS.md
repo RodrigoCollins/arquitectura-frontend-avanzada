@@ -459,7 +459,8 @@ the step you forgot.
    that bounds every string and array (lengths, patterns); identity never comes from the input,
    only from `principal`.
    Forgotten: a missing policy is a type error, and `MISSING_POLICY` at module load; a value that
-   is not plain data is a type error.
+   is not plain data is a type error; an entry of `serverFunctions` that `defineServerFunction`
+   did not make fails the contract with `Forgotten: step 2 of "Adding a server function"`.
 3. Pick or write the policy in `apps/web/src/server-functions/policies.ts`. A check that needs
    the input (ownership) goes in `decide`, never in the handler.
 4. Add it to `serverFunctions` in `apps/web/src/server-functions/index.ts`. Only if the browser

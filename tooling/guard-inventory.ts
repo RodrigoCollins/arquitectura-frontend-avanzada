@@ -34,19 +34,6 @@ export function headingsOf(markdown: string): string[] {
   return [...markdown.matchAll(/^## (.+)$/gm)].map(([, heading]) => heading?.trim() ?? '');
 }
 
-/** The number of numbered steps (`1. `, at the start of a line) in each section. */
-export function stepsOf(markdown: string): Record<string, number> {
-  const steps: Record<string, number> = {};
-  let section = '';
-  for (const line of markdown.split('\n')) {
-    const heading = /^## (.+)$/.exec(line);
-    if (heading?.[1] !== undefined) section = heading[1].trim();
-    const step = /^(\d+)\. /.exec(line);
-    if (step?.[1] !== undefined) steps[section] = Math.max(steps[section] ?? 0, Number(step[1]));
-  }
-  return steps;
-}
-
 const FORGOTTEN = /Forgotten: step (\d+) of \\?"([^"\\]+)\\?"/g;
 
 export interface ForgottenMessage {

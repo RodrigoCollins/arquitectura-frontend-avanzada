@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { forgottenInDocs, headingsOf, isGuardFile, stepsOf } from './guard-inventory';
+import { forgottenInDocs, headingsOf, isGuardFile } from './guard-inventory';
 
 const AGENTS = `# AGENTS.md
 
@@ -39,10 +39,9 @@ describe('isGuardFile', () => {
   });
 });
 
-describe('headingsOf and stepsOf', () => {
-  it('reads the sections and how many steps each has', () => {
+describe('headingsOf', () => {
+  it('reads the sections', () => {
     expect(headingsOf(AGENTS)).toEqual(['Adding a block', 'Rules']);
-    expect(stepsOf(AGENTS)).toEqual({ 'Adding a block': 2 });
   });
 });
 

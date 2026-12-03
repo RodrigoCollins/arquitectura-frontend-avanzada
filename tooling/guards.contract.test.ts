@@ -7,7 +7,6 @@ import {
   guardFilesUnder,
   headingsOf,
   skippedTests,
-  stepsOf,
 } from './guard-inventory';
 import { GUARDS } from './guards';
 
@@ -47,13 +46,15 @@ describe('the guards of the repository', () => {
     ).toEqual([]);
   });
 
-  it('names in each "Forgotten: step" message a step that AGENTS.md has', () => {
-    const steps = stepsOf(agents);
+  it('quotes, at its step of AGENTS.md, each "Forgotten: step" message a test writes', () => {
+    const quoted = new Set(
+      forgottenInDocs(agents).map(({ inSection, inStep }) => `step ${inStep} of "${inSection}"`),
+    );
     expect(
       forgottenInTests(repo)
-        .filter(({ section, step }) => (steps[section] ?? 0) < step)
+        .filter(({ section, step }) => !quoted.has(`step ${step} of "${section}"`))
         .map(({ file, section, step }) => `${file}: step ${step} of "${section}"`),
-      'Forgotten: a message names a step of AGENTS.md; rename or renumber both together',
+      'Forgotten: a message names a step of AGENTS.md, and that step quotes it; rename, renumber or reword both together',
     ).toEqual([]);
   });
 
