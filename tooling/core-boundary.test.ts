@@ -127,6 +127,88 @@ describe('runtimeGlobalsIn', () => {
     expect(names(source)).toEqual([]);
   });
 
+  it.each([
+    'process',
+    'window',
+    'self',
+    'document',
+    'location',
+    'history',
+    'navigation',
+    'navigator',
+    'localStorage',
+    'sessionStorage',
+    'indexedDB',
+    'globalThis',
+    'global',
+    'require',
+    'Buffer',
+    'fetch',
+    'crypto',
+    'performance',
+    'setTimeout',
+    'setInterval',
+    'setImmediate',
+    'queueMicrotask',
+    'requestAnimationFrame',
+    'structuredClone',
+    'eval',
+  ])('names %s', (name) => {
+    expect(names(`export const read = () => ${name};`)).toEqual([name]);
+  });
+
+  it('names a global read as a computed key or a computed member, and one re-exported', () => {
+    expect(names('const a = cache[fetch]; const b = { [crypto]: 1 }; export { process };')).toEqual(
+      ['fetch', 'crypto', 'process'],
+    );
+  });
+
+  it('names a global read through a TypeScript expression', () => {
+    expect(
+      names(
+        '(fetch as F)(url); crypto!.randomUUID(); const t = setTimeout<number>; x = process satisfies P;',
+      ),
+    ).toEqual(['fetch', 'crypto', 'setTimeout', 'process']);
+  });
+
+  it("stays quiet on a re-export from another module: it names that module's export", () => {
+    expect(names("export { fetch, window as view } from './net';")).toEqual([]);
+  });
+
+  it('stays quiet on a class field, a label and an exported alias', () => {
+    const source = [
+      'class K { fetch = 1; static window = 2 }',
+      'process: for (;;) { if (ready) continue process; break process; }',
+      'const store = 1;',
+      'export { store as localStorage };',
+    ].join('\n');
+    expect(names(source)).toEqual([]);
+  });
+
+  it.each([
+    ['a default', 'function f(fetch = load) {}'],
+    ['a rest parameter', 'function f(...fetch: F[]) {}'],
+    ['an array pattern', 'const [fetch] = ports;'],
+    ['a renamed property', 'const { load: fetch } = ports;'],
+    ['an object rest', 'const { ...fetch } = ports;'],
+    ['a catch', 'try { run(); } catch (fetch) {}'],
+    ['a default import', "import fetch from './fetch';"],
+    ['a named import', "import { load as fetch } from './fetch';"],
+    ['a namespace import', "import * as fetch from './fetch';"],
+    ['a class', 'class fetch {}'],
+    ['a function', 'function fetch() {}'],
+    ['a function expression', 'const load = function fetch() {};'],
+    ['an arrow parameter', 'const load = (fetch: F) => fetch;'],
+  ])('stays quiet on a name the module declares in %s', (_, declaration) => {
+    expect(names(`${declaration}\nexport const go = () => fetch(url);`)).toEqual([]);
+  });
+
+  it('reads a .ts file as TypeScript, never as TSX: a type assertion is not a tag', () => {
+    expect(
+      runtimeGlobalsIn('const v = <T,>(x: unknown) => <T>x;\nfetch(url);', 'index.ts'),
+    ).toEqual([{ name: 'fetch', line: 2 }]);
+  });
+
   it('stays quiet on a name the module declares itself: a parameter is a port', () => {
     expect(names('export function load(fetch: Fetch) { return fetch(url); }')).toEqual([]);
   });

@@ -111,21 +111,21 @@ const TS_VALUES = new Set([
 
 type Node = { readonly type?: unknown; readonly start?: unknown; readonly [key: string]: unknown };
 
+/** A node of the AST, or null (`typeof null` is 'object': the cast keeps it null). */
 const nodeAt = (value: unknown): Node | null =>
-  typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Node) : null;
+  typeof value === 'object' && !Array.isArray(value) ? (value as Node | null) : null;
 
+/** The name of an identifier: Oxc gives every `Identifier` a string `name`. */
 const nameOf = (value: unknown): string | null => {
   const node = nodeAt(value);
-  return node?.type === 'Identifier' && typeof node['name'] === 'string' ? node['name'] : null;
+  return node?.type === 'Identifier' ? (node['name'] as string) : null;
 };
 
 /** The name of a member: `a.b` and `a['b']` both give `b`. */
 const memberName = (node: Node): string | null => {
   if (node['computed'] !== true) return nameOf(node['property']);
-  const property = nodeAt(node['property']);
-  return property?.type === 'Literal' && typeof property['value'] === 'string'
-    ? property['value']
-    : null;
+  const value = nodeAt(node['property'])?.['value'];
+  return typeof value === 'string' ? value : null;
 };
 
 /** Every name the module binds itself: a declaration, a parameter, an import, a catch. */
@@ -133,7 +133,8 @@ function declaredNames(program: unknown): Set<string> {
   const names = new Set<string>();
   const bind = (pattern: unknown): void => {
     const node = nodeAt(pattern);
-    if (node?.type === 'Identifier' && typeof node['name'] === 'string') names.add(node['name']);
+    const name = nameOf(node);
+    if (name !== null) names.add(name);
     if (node?.type === 'AssignmentPattern') bind(node['left']);
     if (node?.type === 'RestElement') bind(node['argument']);
     if (node?.type === 'ArrayPattern') (node['elements'] as unknown[]).forEach(bind);
@@ -212,7 +213,7 @@ export function runtimeGlobalsIn(
     }
     const node = nodeAt(value);
     if (node === null) return;
-    const type = typeof node.type === 'string' ? node.type : '';
+    const type = String(node.type);
     if (type.startsWith('TS') && !TS_VALUES.has(type)) return;
     /** The keys of this node that hold names, not reads. */
     let names: readonly string[] = [];
@@ -222,7 +223,14 @@ export function runtimeGlobalsIn(
         if (isGlobal(name) && banned.has(name)) at(node, name);
         return;
       }
+      case 'ExportNamedDeclaration':
+        // `export { a } from './b'` names another module's export, not a binding of this one.
+        if (node['source'] !== null) names = ['specifiers'];
+        break;
       case 'ExportSpecifier':
+        // `export { fetch }` reads `fetch`; `export { a as window }` only names the export.
+        names = ['exported'];
+        break;
       case 'ImportSpecifier':
       case 'ImportDefaultSpecifier':
       case 'ImportNamespaceSpecifier':
@@ -277,10 +285,9 @@ export function runtimeGlobalsIn(
     for (const key of Object.keys(node)) if (!names.includes(key)) visit(node[key]);
   };
   visit(program);
+  // The walk visits the keys of each node in source order, so `found` already is.
   const lineOf = (offset: number) => source.slice(0, offset).split('\n').length;
-  return found
-    .sort((a, b) => a.start - b.start)
-    .map(({ start, name }) => ({ name, line: lineOf(start) }));
+  return found.map(({ start, name }) => ({ name, line: lineOf(start) }));
 }
 
 /** `<path>:<line> names <global>`, for a core that runs in every runtime. */
