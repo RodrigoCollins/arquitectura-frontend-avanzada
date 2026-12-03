@@ -5,6 +5,13 @@ export {
   isAttributeValue,
   redactAttributes,
 } from './attributes';
+export {
+  type ModelAnswer,
+  type ModelPrice,
+  type ModelRequest,
+  type ModelUsage,
+  traceModelCall,
+} from './model-call';
 export { toOtlp } from './otlp';
 export {
   formatTraceparent,

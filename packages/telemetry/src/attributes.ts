@@ -8,7 +8,7 @@
 const PATTERNS = {
   /** A camelCase identifier: a server function. */
   name: /^[a-z][A-Za-z0-9]{0,63}$/,
-  /** A kebab-, dot- or snake-case identifier: a policy, a block type, a remote, a model. */
+  /** A kebab-, dot- or snake-case identifier: a policy, a block type, a remote, a provider. */
   slug: /^[a-z0-9][a-z0-9._-]{0,63}$/,
   /** `ok`, or a CONSTANT_CASE code of a contract. */
   code: /^(?:ok|[A-Z][A-Z0-9_]{0,63})$/,
@@ -16,6 +16,8 @@ const PATTERNS = {
   type: /^[A-Za-z_$][\w$.]{0,63}$/,
   /** An opaque id the server made (an error id): letters, digits and dashes. */
   id: /^[A-Za-z0-9-]{1,64}$/,
+  /** A model id as a provider writes it: `vendor.model-v1:0`, `org/model`. */
+  model: /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/,
   /** A route pattern of the app, never a URL with its query. */
   route: /^\/[a-z0-9/[\]._-]{0,63}$/,
 } as const;
@@ -41,8 +43,8 @@ export const ATTRIBUTES = {
   'error.type': 'type',
   'gen_ai.operation.name': 'slug',
   'gen_ai.provider.name': 'slug',
-  'gen_ai.request.model': 'slug',
-  'gen_ai.response.model': 'slug',
+  'gen_ai.request.model': 'model',
+  'gen_ai.response.model': 'model',
   'gen_ai.usage.input_tokens': 'count',
   'gen_ai.usage.output_tokens': 'count',
   // No convention names a cost: the app's own key, in millionths of the currency unit.
