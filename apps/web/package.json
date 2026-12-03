@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@afa/blocks-react": "0.1.0",
+    "@afa/cart": "0.1.0",
     "@afa/plugins": "0.1.0",
     "@afa/registry": "0.1.0",
     "@afa/server-functions": "0.1.0",
