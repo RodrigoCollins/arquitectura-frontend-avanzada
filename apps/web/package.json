@@ -17,6 +17,7 @@
     "@afa/plugins": "0.1.0",
     "@afa/registry": "0.1.0",
     "@afa/server-functions": "0.1.0",
+    "@afa/sync": "0.1.0",
     "@afa/tokens": "0.1.0",
     "@afa/ui": "0.1.0",
     "next": "16.4.6",
