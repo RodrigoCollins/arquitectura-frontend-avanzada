@@ -860,8 +860,8 @@ minified, `NODE_ENV` set to `production`, `react`, `react-dom` and `next` extern
 `'use server'` module replaced by a stub of its exported names. Then:
 
 - the minified bytes are at most the route's budget in `ROUTE_BUDGETS` (20480 B each since chapter 10, whose
-  workspace URL ships on every route; the
-  framework is outside every budget), and the failure names the five heaviest modules;
+  workspace URL ships on every route; 28672 B for `/` and `/care` since chapter 11, whose cart
+  sync ships in the root layout; the framework is outside every budget), and the failure names the five heaviest modules;
 - the client graph reaches no `.json` data file: data stays on the server, and an island gets
   the plain values it shows as props;
 - the bundle names no absolute URL outside `CLIENT_ORIGINS` (none): links are rendered on the
