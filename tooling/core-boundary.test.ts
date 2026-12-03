@@ -26,6 +26,7 @@ const names = (source: string) => runtimeGlobalsIn(source).map(({ name }) => nam
 describe('coreFilesOf', () => {
   it('walks every folder of the core, and leaves out tests and the test support at its root', () => {
     expect(coreFilesOf(rule()).map(({ path }) => path)).toEqual([
+      'adapters/clock.ts',
       'adapters/deep.ts',
       'adapters/testing/fake.ts',
       'flat.ts',
@@ -35,6 +36,7 @@ describe('coreFilesOf', () => {
 
   it('keeps the tests in, for a rule over test support whose tests import what it does', () => {
     expect(coreFilesOf(rule({ withTests: true })).map(({ path }) => path)).toEqual([
+      'adapters/clock.ts',
       'adapters/deep.ts',
       'adapters/testing/fake.ts',
       'flat.test.ts',
@@ -63,7 +65,9 @@ describe('importFindings', () => {
   });
 
   it('lets a module import the index of its own folder or of the folder above, inside the core', () => {
-    const files = [{ path: 'nested/b.ts', source: "import { a } from '..';\nimport { c } from '.';" }];
+    const files = [
+      { path: 'nested/b.ts', source: "import { a } from '..';\nimport { c } from '.';" },
+    ];
     expect(importFindings(files, rule())).toEqual([]);
   });
 

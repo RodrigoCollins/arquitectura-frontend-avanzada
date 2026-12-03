@@ -21,10 +21,10 @@ export default {
   // no longer ships (no JavaScript compiler API). Naming a file that does not exist skips it; the
   // tests run as JavaScript under Vitest and do not need it.
   tsconfigFile: 'no-tsconfig-for-stryker.json',
-  // Stryker adds `// @ts-nocheck` to the files this pattern names. Only to the mutated ones: the
-  // default (any file under a src/ folder) shifts the lines of the planted fixtures.
+  // Stryker adds `// @ts-nocheck` to the files this pattern names: the folders it mutates, not the
+  // default (any file under a src/ folder), which shifts the lines of the planted fixtures.
   disableTypeChecks: '{tooling,packages/registry/src/testing}/*.ts',
   reporters: ['clear-text', 'progress'],
-  thresholds: { high: 90, low: 80, break: null },
+  thresholds: { high: 90, low: 80, break: 80 },
   concurrency: 4,
 };

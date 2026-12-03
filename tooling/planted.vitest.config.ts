@@ -6,6 +6,6 @@ import { defineConfig } from 'vitest/config';
  */
 export default defineConfig({
   test: {
-    include: ['{packages,apps}/*/src/**/*.planted.test.{ts,tsx}'],
+    include: ['{packages,apps}/*/src/**/*.planted.test.{ts,tsx}', 'tooling/*.planted.test.ts'],
   },
 });

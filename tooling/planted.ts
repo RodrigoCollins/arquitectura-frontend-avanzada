@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { promisify } from 'node:util';
@@ -19,6 +19,8 @@ export interface PlantedRun {
    * the suite does not catch.
    */
   readonly failing: (label: string) => Readonly<Record<string, readonly string[]>>;
+  /** The titles of the tests that failed under the top-level describe of this exact name. */
+  readonly failedIn: (describe: string) => readonly string[];
 }
 
 interface Assertion {
@@ -41,7 +43,8 @@ export async function runPlanted(): Promise<PlantedRun> {
   const output = join(dir, 'report.json');
   try {
     // The child fails by design (its tests are meant to fail): its exit code says nothing here.
-    await promisify(execFile)(
+    // What does is a report it did not write: then its stderr is the failure.
+    const stderr = await promisify(execFile)(
       process.execPath,
       [
         join(repo, 'node_modules', 'vitest', 'vitest.mjs'),
@@ -50,9 +53,14 @@ export async function runPlanted(): Promise<PlantedRun> {
         join(repo, 'tooling', 'planted.vitest.config.ts'),
         '--reporter=json',
         `--outputFile=${output}`,
+        '--maxWorkers=2',
       ],
-      { cwd: repo },
-    ).catch(() => undefined);
+      { cwd: repo, timeout: 60_000 },
+    ).then(
+      ({ stderr }) => stderr,
+      (error: { stderr?: string; message: string }) => error.stderr || error.message,
+    );
+    if (!existsSync(output)) throw new Error(`the planted run wrote no report:\n${stderr}`);
     const report: Report = JSON.parse(readFileSync(output, 'utf8'));
     const assertions = report.testResults.flatMap(({ assertionResults }) => assertionResults);
     return {
@@ -69,6 +77,12 @@ export async function runPlanted(): Promise<PlantedRun> {
         }
         return bySubject;
       },
+      failedIn: (describe) =>
+        assertions
+          .filter(
+            ({ ancestorTitles, status }) => ancestorTitles[0] === describe && status === 'failed',
+          )
+          .map(({ title }) => title),
     };
   } finally {
     rmSync(dir, { recursive: true, force: true });

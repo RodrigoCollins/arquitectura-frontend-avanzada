@@ -14,7 +14,17 @@ describe('the contract suites, against planted bugs', () => {
     expect(run.files).toEqual([
       'packages/cart/src/testing/cart-repository.planted.test.ts',
       'packages/registry/src/testing/block-contract.planted.test.ts',
+      'tooling/core-boundary-contract.planted.test.ts',
     ]);
+  });
+
+  it('coreBoundaryContract: a core with a package import, a global and a missing module fails all three', () => {
+    expect(run.failedIn('the planted core boundaries')).toEqual([
+      'finds the modules it guards',
+      'imports only what it may',
+      'names no global of one runtime',
+    ]);
+    expect(run.failedIn('the planted clean core boundaries')).toEqual([]);
   });
 
   it('CartRepository: each planted bug fails the test written for it', () => {

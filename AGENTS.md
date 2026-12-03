@@ -124,8 +124,8 @@ Run from the repository root:
 - `npm start -w @afa/registry-mcp`: the registry's MCP server on stdio (what `.mcp.json` runs).
 - `npm run mutation`: Stryker 10 over the guards' own code (`stryker.config.mjs`: the core
   boundary, the workspace graph, the guard inventory, the budget ratchet, the pact verifier),
-  about a minute and a half. Prints each surviving mutant and the score per file. Not part of
-  `verify`.
+  about a minute and a half. Prints each surviving mutant and the score per file, and fails under
+  a total score of 80. Not part of `verify`.
 - `npm run build`: `vite build` of `apps/reviews-remote` (into its `dist/`), then `next build` of
   `apps/web`, which loads that folder while it prerenders. It fails on a Cache Components error
   (uncached data outside Suspense) and on a type error; a remote that does not load does not fail
@@ -1094,6 +1094,8 @@ Rules:
   `*.planted.test.ts` files: implementations with one bug each, run by `tooling/planted.test.ts`
   in a child Vitest (`tooling/planted.vitest.config.ts`; the root config leaves them out), which
   pins which tests each bug fails. A bug the suite does not catch is pinned too, with the reason.
+  `coreBoundaryContract` itself is proven the same way, on a planted core
+  (`tooling/core-boundary-contract.planted.test.ts`).
 - A guard's own code is mutation tested (`npm run mutation`): a surviving mutant is a way to
   break the guard that no test notices. Kill it with a planted case, or delete the code it
   mutated if no input can tell the difference (an equivalent mutant), or leave it named in the

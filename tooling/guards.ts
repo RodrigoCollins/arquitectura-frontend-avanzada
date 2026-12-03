@@ -89,7 +89,7 @@ export const GUARDS: Readonly<Record<string, Guard>> = {
     kind: 'suite',
     protects: 'one walk, one parser and one message for every core boundary',
     section: 'Core boundaries',
-    proof: CORE,
+    proof: 'tooling/planted.test.ts',
   },
   'apps/web/src/client-boundary.contract.test.ts': {
     kind: 'boundary',
