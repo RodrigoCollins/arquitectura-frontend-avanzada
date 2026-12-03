@@ -26,13 +26,12 @@ export const TAG_FAMILIES = {
   product: {
     covers: 'one product of the catalog, as a block loader read it',
     owner: 'the catalog',
-    unexpiredBecause: 'the catalog has no webhook yet: a price changes when its entry expires',
   },
   remote: {
     covers: 'what one remote resolved or rendered',
     owner: "the remote's team",
     unexpiredBecause:
-      'a release reaches a running server only on a restart, and a restart empties the in-memory cache (AGENTS.md, "Planned", Remotes)',
+      'a release reaches a running server only on a restart (Node keeps the modules it imported), so expiring remote:<name> alone would re-render with the old release; the deploy hook that restarts and expires is in AGENTS.md, "Planned", Remotes',
   },
 } as const satisfies Record<string, TagFamilyRule>;
 

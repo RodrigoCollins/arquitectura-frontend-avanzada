@@ -19,6 +19,11 @@ export const INVALIDATIONS = {
     expires: ['block', 'page'],
     how: 'now',
   },
+  catalogChanged: {
+    file: 'apps/web/src/app/api/catalog-changed/route.ts',
+    expires: ['product'],
+    how: 'in-background',
+  },
 } as const satisfies Record<string, Invalidation>;
 
 export type MutationName = keyof typeof INVALIDATIONS;

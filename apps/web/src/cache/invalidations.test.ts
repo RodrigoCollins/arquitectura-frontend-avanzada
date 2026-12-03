@@ -15,6 +15,7 @@ describe('the invalidation graph', () => {
 
   it('answers which cache scopes a mutation reaches', () => {
     expect(scopesExpiredBy(contract, 'publishBlock')).toEqual(['getPage', 'loadBlockData']);
+    expect(scopesExpiredBy(contract, 'catalogChanged')).toEqual(['loadBlockData']);
   });
 });
 

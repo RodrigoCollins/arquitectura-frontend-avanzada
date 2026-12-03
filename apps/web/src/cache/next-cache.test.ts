@@ -20,4 +20,10 @@ describe('expire', () => {
     expect(updateTag).toHaveBeenCalledExactlyOnceWith('block:hero-1');
     expect(revalidateTag).not.toHaveBeenCalled();
   });
+
+  it('expires a tag in the background when stale data may be served meanwhile: revalidateTag max', () => {
+    expire('catalogChanged', tags.product('KETTLE-1'));
+    expect(revalidateTag).toHaveBeenCalledExactlyOnceWith('product:KETTLE-1', 'max');
+    expect(updateTag).not.toHaveBeenCalled();
+  });
 });
