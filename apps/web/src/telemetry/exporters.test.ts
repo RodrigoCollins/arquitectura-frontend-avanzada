@@ -21,9 +21,9 @@ const span: SpanRecord = {
 describe('consoleExporter', () => {
   it('writes one line per span: trace, span, name, status, duration, attributes', () => {
     const lines: string[] = [];
-    consoleExporter((line) => lines.push(line))([span]);
+    consoleExporter((line) => lines.push(line), 'afa-web')([span]);
     expect(lines).toEqual([
-      '[trace] 4bf92f3577b34da6a3ce929d0e0e4736 00f067aa0ba902b7 server_function syncCart ok 12ms {"afa.fn":"syncCart","afa.outcome":"ok"}',
+      '[trace afa-web] 4bf92f3577b34da6a3ce929d0e0e4736 00f067aa0ba902b7 server_function syncCart ok 12ms {"afa.fn":"syncCart","afa.outcome":"ok"}',
     ]);
   });
 });
@@ -31,37 +31,43 @@ describe('consoleExporter', () => {
 describe('otlpHttpExporter', () => {
   it('posts the OTLP/JSON request to the collector', async () => {
     const fetch = vi.fn(async () => new Response(null, { status: 200 }));
-    await otlpHttpExporter('https://collector.example/v1/traces', fetch)([span]);
+    await otlpHttpExporter('https://collector.example/v1/traces', fetch, 'afa-browser')([span]);
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('https://collector.example/v1/traces');
     expect(init).toMatchObject({ method: 'POST', headers: { 'content-type': 'application/json' } });
-    expect(JSON.parse(String(init.body)).resourceSpans[0].scopeSpans[0].spans[0].name).toBe(
-      'server_function syncCart',
-    );
+    const body = JSON.parse(String(init.body));
+    expect(body.resourceSpans[0].resource.attributes).toEqual([
+      { key: 'service.name', value: { stringValue: 'afa-browser' } },
+    ]);
+    expect(body.resourceSpans[0].scopeSpans[0].spans[0].name).toBe('server_function syncCart');
   });
 
   it('rejects when the collector refuses, so the tracer counts the lost batch', async () => {
     const fetch = vi.fn(async () => new Response(null, { status: 503 }));
     await expect(
-      otlpHttpExporter('https://collector.example/v1/traces', fetch)([span]),
+      otlpHttpExporter('https://collector.example/v1/traces', fetch, 'afa-web')([span]),
     ).rejects.toThrow('503');
   });
 });
 
 describe('serverExporter', () => {
-  it('posts to AFA_OTLP_TRACES_URL when it is an http(s) URL, and logs otherwise', async () => {
+  it('posts to AFA_OTLP_TRACES_URL when it is an http(s) URL without credentials, and logs otherwise', async () => {
     const fetch = vi.fn(async () => new Response(null, { status: 200 }));
     const log = vi.fn();
+    const env = (url?: string) => (url === undefined ? {} : { AFA_OTLP_TRACES_URL: url });
+    await serverExporter(env('https://collector.example/v1/traces'), fetch, log, 'afa-web')([span]);
+    expect(fetch).toHaveBeenCalledOnce();
+    await serverExporter(env('file:///etc/passwd'), fetch, log, 'afa-web')([span]);
+    // Node's fetch refuses a URL with credentials: every export would fail, counted and unseen.
     await serverExporter(
-      { AFA_OTLP_TRACES_URL: 'https://collector.example/v1/traces' },
+      env('https://user:pass@collector.example/v1/traces'),
       fetch,
       log,
+      'afa-web',
     )([span]);
+    await serverExporter(env(), fetch, log, 'afa-web')([span]);
     expect(fetch).toHaveBeenCalledOnce();
-    await serverExporter({ AFA_OTLP_TRACES_URL: 'file:///etc/passwd' }, fetch, log)([span]);
-    await serverExporter({}, fetch, log)([span]);
-    expect(fetch).toHaveBeenCalledOnce();
-    expect(log).toHaveBeenCalledTimes(2);
+    expect(log).toHaveBeenCalledTimes(3);
   });
 });
 

@@ -28,15 +28,19 @@ async function boundedText(request: Request, max: number): Promise<string | null
 
 /**
  * The browser's spans, received. Anyone can post here, so the request is read as untrusted
- * input: at most `MAX_BEACON_BYTES` (a declared length over it is refused before reading, and a
+ * input: from this origin's pages when the browser says where it came from, at most `MAX_BEACON_BYTES` (a declared length over it is refused before reading, and a
  * stream is cut there), JSON, and each span through `spansFrom` (every field checked, the
  * attributes through the allow-list again). The sink gets what was kept; its failure is not the
  * browser's problem, which has nothing to retry.
  */
 export async function ingestTelemetry(
   request: Request,
-  sink: (spans: readonly SpanRecord[]) => Promise<void>,
+  sink: (spans: readonly SpanRecord[]) => void | Promise<void>,
 ): Promise<Response> {
+  // A beacon a page of another site made the browser send: not this origin's telemetry. A client
+  // without fetch metadata (curl) sends no such header; the reading below holds for it too.
+  const site = request.headers.get('sec-fetch-site');
+  if (site !== null && site !== 'same-origin') return new Response(null, { status: 403 });
   const declared = Number(request.headers.get('content-length') ?? 0);
   if (declared > MAX_BEACON_BYTES) return new Response(null, { status: 413 });
   const text = await boundedText(request, MAX_BEACON_BYTES);

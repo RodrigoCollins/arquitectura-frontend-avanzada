@@ -77,4 +77,22 @@ describe('ingestTelemetry', () => {
     const sink = vi.fn(async () => Promise.reject(new Error('collector down')));
     expect((await ingestTelemetry(post(JSON.stringify([span])), sink)).status).toBe(204);
   });
+
+  it('refuses a beacon another site made a browser send', async () => {
+    const sink = vi.fn();
+    const response = await ingestTelemetry(
+      post(JSON.stringify([span]), { 'sec-fetch-site': 'cross-site' }),
+      sink,
+    );
+    expect(response.status).toBe(403);
+    expect(sink).not.toHaveBeenCalled();
+    expect(
+      (
+        await ingestTelemetry(
+          post(JSON.stringify([span]), { 'sec-fetch-site': 'same-origin' }),
+          sink,
+        )
+      ).status,
+    ).toBe(204);
+  });
 });

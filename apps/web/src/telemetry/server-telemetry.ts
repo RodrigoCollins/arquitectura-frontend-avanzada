@@ -9,32 +9,43 @@ import { randomIds } from './random-ids';
  * trace that started in a browser keeps the browser's decision. Errors and fallbacks are kept
  * whatever the rate (`record`).
  */
-const exporter = serverExporter(process.env, fetch, (line) => console.info(line));
+const log = (line: string) => console.info(line);
 
 const serverClock: Clock = {
   now: () => Date.now(),
   after: (ms, run) => {
-    // `unref`: a flush that waits never keeps a process (a build, a test) alive.
-    const timer = setTimeout(run, ms).unref();
+    const timer = setTimeout(run, ms);
+    // A flush that waits never keeps a process (a build, a test) alive. Optional: a runtime
+    // whose timers are numbers (the edge) has no `unref`, and a throw here would stop the flushes.
+    (timer as { unref?: () => void }).unref?.();
     return () => clearTimeout(timer);
   },
 };
+const ids = randomIds((bytes) => crypto.getRandomValues(bytes));
 
 export const serverTracer = createTracer({
-  exporter,
+  exporter: serverExporter(process.env, fetch, log, 'afa-web'),
   clock: serverClock,
-  ids: randomIds((bytes) => crypto.getRandomValues(bytes)),
+  ids,
   sampleRate: sampleRateOf(
     process.env['AFA_TRACE_SAMPLE_RATE'],
     process.env.NODE_ENV === 'production' ? SERVER_SAMPLE_RATE : 1,
   ),
 });
 
-/** Spans a browser sent, already read through `spansFrom`: to the same exporter. Never rejects. */
-export async function exportBrowserSpans(spans: readonly SpanRecord[]): Promise<void> {
-  try {
-    if (spans.length > 0) await exporter(spans);
-  } catch {
-    // The collector is down: the browser's spans are lost, the browser's page is not.
-  }
+/**
+ * The relay of the browsers' spans: their own queue and exporter, under `service.name`
+ * `afa-browser`, so a backend never takes a visitor's claim for the server's. It records nothing
+ * itself (rate 0); `forward` bounds what a flood of beacons can push to the collector.
+ */
+const browserRelay = createTracer({
+  exporter: serverExporter(process.env, fetch, log, 'afa-browser'),
+  clock: serverClock,
+  ids,
+  sampleRate: 0,
+});
+
+/** Spans a browser sent, already read through `spansFrom`: queued for the collector. */
+export function exportBrowserSpans(spans: readonly SpanRecord[]): void {
+  browserRelay.forward(spans);
 }
