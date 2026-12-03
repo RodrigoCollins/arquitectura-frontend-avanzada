@@ -12,6 +12,7 @@ export const LAYERS: Readonly<Record<string, Layer>> = {
   '@afa/server-functions': 'core',
   '@afa/tokens': 'core',
   '@afa/cart': 'core',
+  '@afa/sync': 'core',
   // React views over the cores: markup, islands, headless components.
   '@afa/blocks-react': 'view',
   '@afa/ui': 'view',
