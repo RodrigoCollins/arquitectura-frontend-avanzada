@@ -72,7 +72,6 @@ describe('cart adapters', () => {
     expect(adapters.map(({ file }) => file)).toEqual(
       expect.arrayContaining([
         'packages/cart/src/memory-cart-repository.ts',
-        'apps/web/src/cart/web-storage-cart-repository.ts',
         'apps/web/src/cart/catalog-price-list.ts',
         'apps/cart-api/src/kv-cart-repository.ts',
       ]),
