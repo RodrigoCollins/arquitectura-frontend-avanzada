@@ -25,7 +25,9 @@ describe('the contract suites, against planted bugs', () => {
       'planted: hands out the object it stores': [
         'keeps its own copy: changing a saved or a loaded object changes nothing stored',
       ],
-      'planted: keeps carts in a plain object': [],
+      'planted: keeps carts in a plain object': [
+        'answers null for a cart it never stored, also under an id an object would inherit',
+      ],
       'planted: awaits between the version check and the write': [],
     });
   });

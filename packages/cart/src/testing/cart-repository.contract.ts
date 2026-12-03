@@ -24,8 +24,11 @@ export function cartRepositoryContract(
   make: () => CartRepository | Promise<CartRepository>,
 ): void {
   describe(`${name} meets the CartRepository contract`, () => {
-    it('answers null for a cart it never stored', async () => {
-      expect(await (await make()).load('c-1')).toBeNull();
+    it('answers null for a cart it never stored, also under an id an object would inherit', async () => {
+      const repository = await make();
+      for (const id of ['c-1', 'constructor', '__proto__', 'toString']) {
+        expect(await repository.load(id), id).toBeNull();
+      }
     });
 
     it('stores a new cart at version 1 and loads it back, its lines in order', async () => {
