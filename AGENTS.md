@@ -57,6 +57,14 @@ book excerpts this code, so a change here is a change to the book: keep it small
   with `unreachableStates`), the receiver (`receive`, `createReceiver` over a `DocStore`,
   `memoryDocStore`) and the local-first engine (`createSyncEngine`, `pushMachine`). Under
   `@afa/sync/testing`, `fakeClock` and `simulatedNetwork`. Framework-free and runtime-free.
+- `packages/telemetry` (`@afa/telemetry`, chapter 15): one trace per interaction. `createTracer`
+  (spans as plain records, bounded queue, events and links, sampling by trace id, `record` for
+  errors and fallbacks whatever the sampling), the W3C `traceparent` read as untrusted input
+  (`parseTraceparent`, `formatTraceparent`), the attribute allow-list (`ATTRIBUTES`,
+  `redactAttributes`), `spansFrom` (a browser's spans, read as untrusted input), `toOtlp` (the
+  OpenTelemetry adapter, OTLP/JSON) and `traceModelCall` (a span per model call, with tokens and
+  cost). Under `@afa/telemetry/testing`, `memoryExporter`, `manualClock`, `sequentialIds` and
+  `silentTracer`. Framework-free and runtime-free.
 - `apps/cart-api` (`@afa/cart-api`, chapter 7): the cart as an HTTP API for other clients, a
   web-standard fetch handler (`export default { fetch }`) over a key-value store. Its
   `tsconfig.json` has only the `webworker` and `es2024` libs and no Node types.
@@ -964,14 +972,16 @@ only: a `testing/` folder deeper down is code like any other; `blocks/` of the r
 in (`withTests`). A relative import may move between folders but never leave the folder the rule
 covers.
 
-- Imports: relative only in `plugins`, `cart`, `federation`, `url-state`, `sync` and `agent`;
+- Imports: relative only in `plugins`, `cart`, `federation`, `url-state`, `sync`, `agent` and
+  `telemetry`;
   relative and `import type` from `@standard-schema/spec` in `registry` and `server-functions`;
   relative and `../generated/` in `tokens`; `react` and relative in `ui`; `@afa/cart` and
   relative in `apps/cart-api`. A `testing/` folder adds `vitest` (and `fast-check` in
   `url-state`) and the core. Dynamic `import()` and `require()` count as imports (`importsOf` of
   `tooling/client-boundary.ts`).
-- Runtime-free: `registry`, `plugins`, `cart`, `federation`, `url-state`, `sync` and `agent` (the
-  model, the clock and the tools are arguments) name no global of one runtime (`process`,
+- Runtime-free: `registry`, `plugins`, `cart`, `federation`, `url-state`, `sync`, `agent` (the
+  model, the clock and the tools are arguments) and `telemetry` (the clock, the ids and the
+  exporter) name no global of one runtime (`process`,
   `window`, `localStorage`, `fetch`, `crypto`, `setTimeout`, `globalThis`, `Date.now`,
   `new Date()`, `Math.random`, `import()`...; `url-state` adds `URL` and `URLSearchParams`).
   `runtimeGlobalsIn` (`tooling/core-boundary.ts`) reads the Oxc AST, so a string, a comment, a
@@ -1223,6 +1233,76 @@ Strict TDD: the planted violation is the first test.
    Forgotten: `Forgotten: step 3 of "Adding a guard"`, naming the file.
 4. Run `npm run verify`.
 
+## Observability (chapter 15)
+
+One trace per user interaction, across the browser, the server function and what it calls. The
+tracer is the app's own port (`@afa/telemetry`); OpenTelemetry is the wire format at the server's
+edge (`toOtlp`), not a dependency of the browser: its browser SDK bundles to about 48 KB, more
+than a route's budget.
+
+- A trace starts in the browser: `interaction cart.add` (`cartPortOf`, through `Interactions` of
+  `browser-sync.ts`). A push carries mutations of several interactions, so it starts its own
+  trace (`sync.push`) with a link to each interaction it carries, and sends its `traceparent` to
+  the `syncCart` action as a second argument. `serve` runs every server function through
+  `tracedCall` (`server_function <name>`), which continues that trace when the value reads as one.
+- The context is an argument, never ambient state: a browser has no async context
+  (`AsyncContext` is a TC39 proposal), and a Server Action's request is the framework's. A
+  `'use server'` export may pass a second parameter on as it came:
+  `return serve(serverFunctions.<name>, <param>, <trace>);` (`server-boundary.ts`).
+- The traceparent is untrusted input: anything that is not exactly the W3C format (version 00
+  of 55 characters, lowercase hex, ids not all zero, at most 512 characters read) starts a new
+  trace. A header is written only from a checked context.
+- Redaction is a contract, not a filter: `ATTRIBUTES` lists every key a span, an event or a
+  link may carry, with the shape of its value; a string value has no space and no `@`. A key off
+  the list is a type error and is dropped at run time. No user id, no cart id (a bearer
+  capability), no client id, no input, no message: an error is its class (`error.type`). Span
+  names are `<operation>[ <identifier>]`, event names an identifier.
+- Errors and fallbacks are not sampled; traces are. `record` keeps an incident (`tracedCall`), a
+  block, remote or plugin fallback (`fallback-events.ts`) and a sync reset whatever the sampling,
+  in the trace they belong to. An incident's log line names its trace.
+- The browser samples `BROWSER_SAMPLE_RATE` (0.1) of new traces; a child keeps its parent's
+  decision, and every service decides the same for one trace id. The server samples every new
+  trace in development and `AFA_TRACE_SAMPLE_RATE` (default 0.1) in production.
+- Telemetry never changes an answer: an exporter that throws or rejects loses its batch
+  (counted in `stats()`), a port that throws gives a span that records nothing, and `tracedCall`
+  answers what the server function answers if the tracer itself throws.
+- Everything is bounded: the queue (`maxQueue`), a batch (`maxBatch`), events and links per span,
+  the interaction contexts the browser keeps (one outbox), a beacon (`MAX_BEACON_BYTES`, 32 KiB;
+  the largest span the tracer can make, 30,799 B, fits one), the ingest body (the same 32 KiB)
+  and the spans of one request (`MAX_WIRE_SPANS`).
+- The browser's spans leave in beacons (`navigator.sendBeacon`) to `/api/telemetry`, a Route
+  Handler that reads them as untrusted input (`ingestTelemetry`, `spansFrom`: every field checked,
+  the allow-list applied again) and sends them to the server's exporter.
+- The server exports OTLP/JSON to `AFA_OTLP_TRACES_URL` (an http or https URL) or, without it,
+  one `[trace]` line per span.
+- No telemetry in `instrumentation-client.ts`: Next.js runs it on every route, outside the route
+  graph the budgets measure. The browser's tracer is reached from the root layout's cart, inside
+  the budget.
+- A model call goes through `traceModelCall` (`chat <model>`, the `gen_ai.*` attributes, tokens,
+  `afa.gen_ai.cost_micros` from a price the caller passes). The prompt and the answer have no
+  attribute to go to.
+- `telemetry.contract.test.ts` runs every server function, the traced push and every fallback
+  reporter against an in-memory exporter; `telemetry-budget.contract.test.ts` pins the sample rate
+  and the largest span.
+
+## Adding a span
+
+Strict TDD: write each test first and watch it fail, with `memoryExporter` and `manualClock`
+from `@afa/telemetry/testing`.
+
+1. Name it `<operation>[ <identifier>]` (`interaction checkout.set`, `chat <model>`), and pass the
+   parent's context when there is one: a request to another service carries
+   `formatTraceparent(span.context)`.
+   Forgotten (a name with free text): the span is exported as `invalid_name`.
+2. Set only attributes of `ATTRIBUTES`. A value the list cannot hold (a message, an id of a
+   person) stays out of telemetry; a new key is a row there with the narrowest kind, decided in
+   review.
+   Forgotten: a type error on the key; at run time the key is dropped and counted in `dropped`.
+3. End it once, with `error` only when the operation failed (`INTERNAL`, a network error), not
+   for a domain answer. Use `tracer.record` for what must be kept whatever the sampling.
+4. If the browser makes it, run `npm run measure:routes` (the tracer ships in every route) and
+   `npm run verify`: `telemetry.contract.test.ts` holds every exported field to the list.
+
 ## Planned
 
 Known gaps, left for later on purpose; do not work around them in a block:
@@ -1262,6 +1342,18 @@ Known gaps, left for later on purpose; do not work around them in a block:
   alias is not seen. Each fails closed where it can (a computed `process.env[name]` counts as a
   read of the whole object; a delegation the formatter wraps over several lines is not "only
   delegates").
+- Telemetry: no rate limit on `/api/telemetry` (see "A rate limiter"), and the browser's clock
+  is taken as it comes: a span's times are the visitor's, checked only for order and length.
+- Telemetry: head sampling only. A trace is kept or not when it starts; keeping every slow or
+  failed trace (tail sampling) needs a collector that holds whole traces before deciding.
+- Telemetry: spans only. Metrics (a count of resets, of fallbacks per reason) and logs as an
+  OpenTelemetry signal would come from the same allow-list; today the backend counts spans.
+- Telemetry: a flush waits on an `unref` timer, so a process that ends (`next build`) drops what
+  is queued; build-time fallbacks keep their log lines.
+- Telemetry: the dev-time check of `slotItems` (a render that returned an async component) logs
+  its fallback only; it is not recorded.
+- Telemetry: `quoteCart` and `publishBlock` start their traces on the server; the checkout and the
+  publish button do not send a `traceparent` yet.
 - A structured logger and an error tracker for incidents. `reportIncident` writes the redacted
   incident to `console.error`; the classes of an error's `cause` chain are not logged yet, and a
   thrown value that is not an Error (or an Error from another realm) is logged by its type only.
@@ -1402,8 +1494,9 @@ Known gaps, left for later on purpose; do not work around them in a block:
   those render later, outside the `try`. A view that throws in production leaves its frame (the
   tag and the toolbar) with nothing in it.
 - URL: issues are not reported. `decode` returns them and `WorkspaceViewProvider` drops them; a
-  count of `UNKNOWN_VERSION` and `MIGRATION_FAILED` per release (chapter 15) would show links
-  from a rolled-back deployment and a migration that refuses real links.
+  `record` of `UNKNOWN_VERSION` and `MIGRATION_FAILED` per release (the tracer of chapter 15 is in
+  every route) would show links from a rolled-back deployment and a migration that refuses real
+  links. It needs a release attribute in `ATTRIBUTES`.
 - URL: the view of a link appears after hydration. The static HTML is the default view (no
   panel, no selection), and the browser shows the link's view on its first render. A route
   that must render a link's view in its HTML reads `searchParams` on the server, inside a

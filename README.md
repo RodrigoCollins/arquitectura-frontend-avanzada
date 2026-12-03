@@ -25,6 +25,7 @@ añade una pieza a este repositorio y no reemplaza lo anterior.
 | 12. UI generativa: el registry como catálogo seguro para agentes | `packages/agent`, `packages/registry/src/generative.ts`, `apps/web/src/ai` y `apps/registry-mcp` | Disponible |
 | 13. Tests de arquitectura y de contrato | `tooling/guards.ts`, el contrato de núcleo compartido, las pruebas plantadas, los pacts del remote y Stryker | Disponible |
 | 14. Rendimiento y caché como arquitectura | `apps/web/src/cache` y `apps/web/src/performance` | Disponible |
+| 15. Observabilidad del frontend | `packages/telemetry` y la traza del carrito en `apps/web/src/telemetry` | Disponible |
 
 El resto de los capítulos se suma en el mismo orden que el libro.
 
@@ -348,6 +349,24 @@ La caché deja de ser una llamada suelta a `cacheTag` y pasa a ser un contrato:
   Suspense que el HTML deja esperando y las etiquetas de cada ruta.
 
 Para añadir un ámbito de caché, sigue "Adding a cache scope" en `AGENTS.md`.
+
+## Capítulo 15: observabilidad del frontend
+
+Una traza por interacción, del clic al receptor del carrito:
+
+- `@afa/telemetry` (`packages/telemetry`) es un núcleo sin framework: un tracer con buffers
+  acotados y muestreo por id de traza, el `traceparent` del W3C leído como entrada no confiable,
+  una lista de atributos permitidos que es el contrato de redacción, un adaptador a OTLP/JSON y un
+  span por llamada a un modelo, con tokens y coste.
+- Añadir al carrito es la interacción `cart.add`; el push de la cola la enlaza y envía su
+  `traceparent` a `syncCart`, cuyo span de servidor continúa la traza. Cada server function
+  responde dentro de su span; cada fallback y cada incidente se registran aunque la traza no esté
+  muestreada.
+- El navegador envía sus spans con `sendBeacon` a `/api/telemetry`, que los vuelve a leer como
+  entrada no confiable. El servidor los exporta por OTLP/HTTP a `AFA_OTLP_TRACES_URL` o, sin ella,
+  como una línea por span.
+
+Para añadir un span, sigue "Adding a span" en `AGENTS.md`.
 
 ## Cómo ejecutarlo
 
