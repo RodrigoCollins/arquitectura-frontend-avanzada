@@ -6,9 +6,9 @@ import { kindOf } from './kind-of';
 import { pageFederation, remoteTag } from './remotes';
 
 /**
- * One remote block's markup, from the remote's own view. Cached: loading a remote runs its code
- * (Module Federation's runtime reads the clock), which a prerender allows only in a cache scope,
- * and the entry is tagged `remote:<name>` so a release of the remote can expire it.
+ * One remote block's markup, from the remote's own view. Cached and tagged `remote:<name>`, so a
+ * release of the remote expires what it rendered by one tag. It also keeps the remote's loading,
+ * which calls `Date.now()` in Module Federation's runtime, inside a cache scope in a prerender.
  *
  * The host calls the view itself, inside a `try`: a view that throws is a reported fallback. It
  * guards the view's own body; a component the view returns renders later, outside this guard.
