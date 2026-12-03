@@ -121,6 +121,11 @@ export function Checkout() {
               ? 'Saving…'
               : 'Saved')}
       </p>
+      {view.resets > 0 ? (
+        <p className="checkout__note" role="alert">
+          The server lost this cart and started it again: check what it holds.
+        </p>
+      ) : null}
       {view.rejections.length > 0 ? (
         <ul className="checkout__rollbacks" aria-label="Changes undone">
           {view.rejections.map(({ mutation, error }) => (

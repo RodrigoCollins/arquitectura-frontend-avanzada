@@ -108,6 +108,11 @@ export type SyncView<S, P, E> = {
   readonly status: SyncStatus;
   /** Pushes that failed in a row: 0 once one gets through. */
   readonly failures: number;
+  /**
+   * Answers whose version was older than the confirmed one: the server lost the state (a store
+   * that forgot it, a restore from a backup). The engine takes the server's word; the UI says so.
+   */
+  readonly resets: number;
   readonly rejections: readonly Rejection<P, E>[];
 };
 
@@ -220,6 +225,7 @@ export function createSyncEngine<S, P, E>(config: SyncEngineConfig<S, P, E>): Sy
   let rejections: readonly Rejection<P, E>[] = [];
   let status: SyncStatus = pushMachine.initial;
   let failures = 0;
+  let resets = 0;
   let nextSeq = 1;
   /** The push whose answer counts; a late answer of an abandoned one is ignored. */
   let inFlight: object | null = null;
@@ -245,6 +251,7 @@ export function createSyncEngine<S, P, E>(config: SyncEngineConfig<S, P, E>): Sy
     state: rebase(),
     status,
     failures,
+    resets,
     rejections,
   });
   let current = viewOf();
@@ -280,7 +287,9 @@ export function createSyncEngine<S, P, E>(config: SyncEngineConfig<S, P, E>): Sy
       return false;
     });
     reject(rejected);
-    // One push at a time: this answer is the newest the server gave this engine.
+    // One push at a time: this answer is the newest the server gave this engine. An older version
+    // than the confirmed one is no reordering, then: the server lost what it had.
+    if (answer.snapshot.version < confirmed.version) resets += 1;
     confirmed = answer.snapshot;
   };
 
