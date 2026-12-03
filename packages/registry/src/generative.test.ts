@@ -345,6 +345,26 @@ describe('createDraft: a page a model fills one call at a time, across turns', (
     });
   });
 
+  it("admits calls made at once one at a time: an invalid call never takes a valid one's slot", async () => {
+    const draft = createDraft(exampleRegistry, { limits: { ...GENERATIVE_LIMITS, maxBlocks: 1 } });
+    const [invalid, valid] = await Promise.all([
+      draft.admit({ name: 'block_hero', input: { title: '' } }),
+      draft.admit(hero('Valid')),
+    ]);
+    expect(invalid.ok).toBe(false);
+    expect(valid).toMatchObject({ ok: true, value: { props: { title: 'Valid' } } });
+    expect(draft.result().page.blocks).toHaveLength(1);
+  });
+
+  it('keeps the order of the calls, not of their answers, and never passes maxBlocks at once', async () => {
+    const draft = createDraft(exampleRegistry, { limits: { ...GENERATIVE_LIMITS, maxBlocks: 2 } });
+    await Promise.all(['One', 'Two', 'Three'].map((title) => draft.admit(hero(title))));
+    expect(draft.result().page.blocks.map((block) => block.props)).toEqual([
+      { title: 'One' },
+      { title: 'Two' },
+    ]);
+  });
+
   it(`reads at most maxCalls calls, then refuses every other one`, async () => {
     const draft = createDraft(exampleRegistry, { limits: { ...GENERATIVE_LIMITS, maxCalls: 1 } });
     await draft.admit(hero('One'));

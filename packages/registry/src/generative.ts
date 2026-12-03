@@ -211,8 +211,8 @@ export interface Draft<D extends AnyBlockDefinition> {
 /**
  * A page a model fills one tool call at a time, across the turns of an agent loop. The limits
  * hold for the whole draft, not for one turn: a model that splits its calls over many turns gets
- * no more blocks. A slot is taken before the registry is awaited, so calls admitted at once cannot
- * pass `maxBlocks` together, and the page keeps the order of the calls, not of their answers.
+ * no more blocks. Calls made at once are admitted one at a time, in the order they were made, so
+ * they cannot pass `maxBlocks` together and the page keeps the order of the calls.
  */
 export function createDraft<D extends AnyBlockDefinition>(
   registry: Registry<D>,
@@ -222,7 +222,9 @@ export function createDraft<D extends AnyBlockDefinition>(
   const blocks: { readonly index: number; readonly block: ResolvedBlockOf<D> }[] = [];
   const rejections: { readonly index: number; readonly error: GenerativeRejection }[] = [];
   let calls = 0;
-  let taken = 0;
+  // Admissions run one after another, in the order of the calls: whether a call fits is decided
+  // when the ones before it have been decided, so a call the registry refuses never holds a slot.
+  let queue: Promise<unknown> = Promise.resolve();
   const reject = (index: number, error: GenerativeRejection): Admitted<D> => {
     const rejection = { index, error };
     rejections.push(rejection);
@@ -233,24 +235,25 @@ export function createDraft<D extends AnyBlockDefinition>(
     }
     return { ok: false, error };
   };
+  const decide = async (index: number, call: unknown): Promise<Admitted<D>> => {
+    if (index >= limits.maxCalls) {
+      return reject(index, { kind: 'too-many-calls', max: limits.maxCalls });
+    }
+    if (blocks.length >= limits.maxBlocks) {
+      return reject(index, { kind: 'too-many-blocks', max: limits.maxBlocks });
+    }
+    const result = await admitToolCall(registry, call, limits);
+    if (!result.ok) return reject(index, result.error);
+    blocks.push({ index, block: result.value });
+    return result;
+  };
   return {
-    async admit(call) {
+    admit(call) {
       const index = calls;
       calls += 1;
-      if (index >= limits.maxCalls) {
-        return reject(index, { kind: 'too-many-calls', max: limits.maxCalls });
-      }
-      if (taken >= limits.maxBlocks) {
-        return reject(index, { kind: 'too-many-blocks', max: limits.maxBlocks });
-      }
-      taken += 1;
-      const result = await admitToolCall(registry, call, limits);
-      if (!result.ok) {
-        taken -= 1;
-        return reject(index, result.error);
-      }
-      blocks.push({ index, block: result.value });
-      return result;
+      const decided = queue.then(() => decide(index, call));
+      queue = decided;
+      return decided;
     },
     result() {
       const ordered = [...blocks].sort((a, b) => a.index - b.index);
