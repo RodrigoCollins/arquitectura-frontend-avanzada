@@ -193,7 +193,10 @@ Strict TDD: write each test first and watch it fail. The contract tests in
    registered block as a tool with no edit; it fails if the schema cannot be expressed in JSON
    Schema (for example a `z.date()`): use a string format instead.
 
-## Adding a block version (migration)
+## Adding a block version
+
+A migration: a published version never changes.
+
 
 1. Keep the published definition and rename its export to `<type>V<n>` (for example
    `testimonialV1`). Never change its schema.
@@ -858,23 +861,27 @@ A new team's app. Follow "Adding a package" for the package itself (an app, laye
 
 ## Core boundaries
 
-`packages/registry/src/*.ts` (outside `blocks/` and tests) may import only relative modules and
-`import type` from `@standard-schema/spec`. `packages/plugins/src/*.ts` (outside tests) may
-import only relative modules. `packages/server-functions/src/*.ts` (outside tests) may import only
-relative modules and `import type` from `@standard-schema/spec`. `packages/tokens/src/*.ts` (outside tests, `build.ts` and `cli.ts`)
-may import only relative modules and `../generated/`. `packages/ui/src/*` may import only `react`
-and relative modules. `packages/cart/src/*.ts` (outside tests) may import only relative modules,
-and names no runtime global; `src/testing/` adds `vitest`. `apps/cart-api/src/*.ts` (outside tests)
-may import only `@afa/cart` and relative modules. `packages/federation/src/*.ts` (outside tests)
-may import only relative modules. `packages/url-state/src/*.ts` (outside tests) may import only
-relative modules and names no runtime global (`location`, `history`, `navigation`,
-`URLSearchParams`...); `src/testing/` adds `vitest` and `fast-check`. `packages/sync/src/*.ts` (outside tests) imports
-only relative modules and names no runtime global; its `src/testing/` runs in Node only. `packages/agent/src/*.ts` (outside
-tests) imports only relative modules and names no runtime global: the model, the clock and the
-tools are arguments. Dynamic `import()` and
-`require()` count as imports (`importsOf` of
-`tooling/client-boundary.ts`).
-Forgotten: each package's `boundaries.contract.test.ts` fails, naming the file and the import.
+Each core states its rule as data in its `boundaries.contract.test.ts`, and
+`coreBoundaryContract` (`tooling/core-boundary-contract.ts`) runs it over every module of every
+subfolder of its `src/` (tests, `testing/` and `__testing__/` apart; `blocks/` of the registry
+and `build.ts`/`cli.ts` of tokens outside by the rule). A relative import may move between
+folders but never leave the folder the rule covers.
+
+- Imports: relative only in `plugins`, `cart`, `federation`, `url-state`, `sync` and `agent`; relative and
+  `import type` from `@standard-schema/spec` in `registry` and `server-functions`; relative and
+  `../generated/` in `tokens`; `react` and relative in `ui`; `@afa/cart` and relative in
+  `apps/cart-api`. A `testing/` folder adds `vitest` (and `fast-check` in `url-state`) and the core.
+  Dynamic `import()` and `require()` count as imports (`importsOf` of `tooling/client-boundary.ts`).
+- Runtime-free: `registry`, `plugins`, `cart`, `federation`, `url-state`, `sync` and `agent` (the
+  model, the clock and the tools are arguments) name no global of one runtime (`process`, `window`, `localStorage`, `fetch`, `crypto`, `setTimeout`,
+  `globalThis`, `Date.now`, `new Date()`, `Math.random`, `import()`...; `url-state` adds `URL` and
+  `URLSearchParams`). `runtimeGlobalsIn` (`tooling/core-boundary.ts`) reads the Oxc AST, so a
+  string, a comment, a property (`port.fetch`), a key and a type are not reads. A name the module
+  declares (a parameter `fetch`: a port) is not a global anywhere in that module, and the
+  `Function` constructor reaches the global object unseen: both are pinned as blind spots in
+  `core-boundary.test.ts`. The guard is there for mistakes; review is there for the rest.
+Forgotten: the package's `boundaries.contract.test.ts` fails, naming the file, the line and the
+import or the global.
 
 ## Workspace boundaries
 
@@ -1024,6 +1031,52 @@ A shipped version is frozen. Strict TDD: write each test first and watch it fail
    link: its view is what people who clicked it saw.
    Forgotten: a changed meaning fails `reads the pinned link "<search>"`.
 5. Run `npm run measure:routes` (the codec ships on every route) and `npm run verify`.
+
+## Architecture tests
+
+A guard is a test whose subject is the code base: it holds a rule no type expresses. Every guard
+is listed in `GUARDS` of `tooling/guards.ts`, with its kind (`boundary`, `graph`,
+`registration`, `budget`, `snapshot`, `suite`, `consumer`, `characterization`, `meta`), the rule
+it protects, the section of this file that states the rule, and its proof: the test that plants
+a violation and shows the guard fails on it (`null` where none does yet).
+`tooling/guards.contract.test.ts` checks the guards as a system:
+
+- every file named as a guard (`*.contract.test.ts`, `*.characterization.test.ts`, a
+  `*contract.ts` suite under `testing/` or `tooling/`) is listed, and every listed one exists;
+- each section is a heading of this file, and each proof exists;
+- every `Forgotten: step N of "<section>"` that a test writes names a step this file has, every
+  one this file quotes is written by some test, and each step quotes only its own message;
+- no guard skips a test (`.skip`, `.todo`, `.skipIf`, `.runIf`, `.only`).
+
+Rules:
+
+- A failure says what to do, not only what is wrong: `Forgotten:`, the step or the rule, and the
+  file, line and name it found. A list of findings beats a boolean; `toEqual([])` prints them.
+- A guard that reads a folder also checks that it found something (`finds` in
+  `coreBoundaryContract`, "holds blocks of a remote"): a guard that checks no file passes forever.
+- A guard is code: its logic is a pure function in `tooling/` or `testing/`, tested with planted
+  violations (`__fixtures__/`, or source strings). A contract suite is proven by
+  `*.planted.test.ts` files: implementations with one bug each, run by `tooling/planted.test.ts`
+  in a child Vitest (`tooling/planted.vitest.config.ts`; the root config leaves them out), which
+  pins which tests each bug fails. A bug the suite does not catch is pinned too, with the reason.
+- A guard that is wrong is fixed, never skipped: a false positive becomes a planted case that
+  must stay quiet; a rule that changed is an edit of the rule's data (`LAYERS`, a `CoreRule`,
+  `ROUTE_BUDGETS`) in its own commit with the reason.
+
+## Adding a guard
+
+Strict TDD: the planted violation is the first test.
+
+1. Write the check as a pure function (in `tooling/`, or a package's `testing/` for a suite) and
+   test it first with a planted violation and a planted look-alike that must stay quiet.
+   Forgotten: nothing proves the guard can fail; its `proof` in `GUARDS` stays `null`.
+2. Write the guard file (`<name>.contract.test.ts`, beside what it guards) with a message that
+   says what to do, and quote that message in the step of this file it enforces.
+   Forgotten (a quoted message no test writes, or the reverse): `guards.contract.test.ts` names
+   the step.
+3. List it in `GUARDS` of `tooling/guards.ts`: kind, what it protects, the section here, the proof.
+   Forgotten: `Forgotten: step 3 of "Adding a guard"`, naming the file.
+4. Run `npm run verify`.
 
 ## Planned
 
