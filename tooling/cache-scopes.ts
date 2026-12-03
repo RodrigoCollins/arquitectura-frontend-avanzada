@@ -121,3 +121,42 @@ export function namedImportsOf(source: string, specifier: string, file: string):
   }
   return names;
 }
+
+/** A string literal, or a template literal with no `${}`; null for any other expression. */
+function literalOf(node: Node | undefined): string | null {
+  if (node?.type === 'Literal') return typeof node['value'] === 'string' ? node['value'] : null;
+  const quasis = node?.['quasis'];
+  if (node?.type !== 'TemplateLiteral' || !Array.isArray(quasis) || quasis.length !== 1)
+    return null;
+  const cooked = (quasis[0] as { value?: { cooked?: unknown } }).value?.cooked;
+  return typeof cooked === 'string' ? cooked : null;
+}
+
+/**
+ * The first argument of every call to a plain function name (`tagScope(...)`, not
+ * `x.tagScope(...)`), in source order: its text when it is a string literal, null when it is not
+ * (a variable, an expression), so a caller can refuse what it cannot read.
+ */
+export function firstArgumentsOf(source: string, callee: string, file: string): (string | null)[] {
+  const found: { start: number; value: string | null }[] = [];
+  const visit = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item);
+      return;
+    }
+    if (typeof value !== 'object' || value === null) return;
+    const node = value as Node;
+    const target = node['callee'] as Node | undefined;
+    if (
+      node.type === 'CallExpression' &&
+      target?.type === 'Identifier' &&
+      target['name'] === callee
+    ) {
+      const [first] = (node['arguments'] as Node[] | undefined) ?? [];
+      found.push({ start: Number(node['start']), value: literalOf(first) });
+    }
+    for (const key of Object.keys(node)) visit(node[key]);
+  };
+  visit(programOf(source, file));
+  return found.sort((a, b) => a.start - b.start).map(({ value }) => value);
+}

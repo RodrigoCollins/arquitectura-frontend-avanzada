@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cacheScopesIn, namedImportsOf } from './cache-scopes';
+import { cacheScopesIn, firstArgumentsOf, namedImportsOf } from './cache-scopes';
 
 describe('cacheScopesIn', () => {
   it('finds each function whose body starts with a cache directive, with its parameters', () => {
@@ -66,5 +66,23 @@ describe('a file that is not a script', () => {
     const json = '{ "pages": { "home": {} } }';
     expect(cacheScopesIn(json, 'pages.json')).toEqual([]);
     expect(namedImportsOf(json, 'next/headers', 'pages.json')).toEqual([]);
+  });
+});
+
+describe('firstArgumentsOf', () => {
+  it('lists the first argument of each call to a function, a string literal or null', () => {
+    const source = [
+      "tagScope('getPage', tags.page(slug));",
+      'tagScope(name, tag);',
+      "other.tagScope('nope');",
+      "expire('publishBlock', tag);",
+      'const f = () => tagScope(`loadBlockData`);',
+    ].join('\n');
+    expect(firstArgumentsOf(source, 'tagScope', 'a.ts')).toEqual([
+      'getPage',
+      null,
+      'loadBlockData',
+    ]);
+    expect(firstArgumentsOf(source, 'expire', 'a.ts')).toEqual(['publishBlock']);
   });
 });
