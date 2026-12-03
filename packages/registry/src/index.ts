@@ -16,6 +16,18 @@ export {
   type RawProps,
   type VersionEntry,
 } from './define-block';
+export {
+  admitRemoteBlocks,
+  type FederatedPage,
+  type FederatedRegistry,
+  type FederatedResult,
+  federateRegistry,
+  isRemoteBlock,
+  MAX_REMOTE_BLOCKS,
+  type RemoteBlock,
+  type RemoteRegistration,
+  type RemoteState,
+} from './federation';
 export { BLOCK_TAG_PREFIX, blockTag, type LoadPlan, loadPlanOf } from './load';
 export {
   type BlockIssue,

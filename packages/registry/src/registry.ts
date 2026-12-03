@@ -34,6 +34,13 @@ export type FallbackReason =
       readonly issues: readonly BlockIssue[];
     }
   | {
+      /** The type is in the namespace of a remote the host could not load (or refused). */
+      readonly kind: 'remote-unavailable';
+      readonly type: string;
+      readonly remote: string;
+      readonly detail: string;
+    }
+  | {
       readonly kind: 'threw';
       readonly type: string;
       /** The version the stage ran for: the one validated, or the one migrated FROM. */
@@ -99,7 +106,7 @@ export interface Registry<D extends AnyBlockDefinition> {
 export class RegistryDefinitionError extends Error {
   override readonly name = 'RegistryDefinitionError';
   constructor(
-    readonly code: 'DUPLICATE_TYPE',
+    readonly code: 'DUPLICATE_TYPE' | 'INVALID_REMOTE' | 'DUPLICATE_REMOTE' | 'NAMESPACE_TAKEN',
     message: string,
   ) {
     super(`${code}: ${message}`);
