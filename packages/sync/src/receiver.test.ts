@@ -69,6 +69,16 @@ describe('receive: apply each mutation once, in the order it was sent', () => {
     expect(doc.clients.at(-1)).toEqual({ id: `client-${MAX_CLIENTS}`, lastSeq: 1 });
   });
 
+  it('treats a client it forgot as a new one: a replay that late applies again (the price of the bound)', () => {
+    let doc = receive(emptyDoc(0), [m('victim', 1)], add).doc;
+    for (let index = 0; index < MAX_CLIENTS; index += 1) {
+      doc = receive(doc, [m(`client-${index}`, 1, 0)], add).doc;
+    }
+    expect(receive(doc, [m('victim', 1)], add).outcomes).toEqual([
+      { clientId: 'victim', seq: 1, status: 'applied' },
+    ]);
+  });
+
   it('refuses a mutation it cannot key: the caller validates input first', () => {
     for (const bad of [
       m('', 1),
