@@ -11,8 +11,10 @@ import { appRoutes, routeGraph } from '../../../tooling/route-graph';
 const ROUTE_BUDGETS: Readonly<Record<string, number>> = {
   // 16 KiB until chapter 10. The workspace URL (the codec, its versions and the address-bar
   // adapters) adds about 9 KB on each route: 20 KiB, with room for one more version.
-  '/': 20_480,
-  '/care': 20_480,
+  // 28 KiB from chapter 11: the cart sync (the engine and its browser root, in the root layout)
+  // adds about 5.4 KB on each route, / from 19,156 B to 24,529 B; about 4 KB of room is left.
+  '/': 28_672,
+  '/care': 28_672,
 };
 
 /** The origins a client bundle may name. None: links come from the server, as props. */
