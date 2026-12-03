@@ -20,6 +20,15 @@ book excerpts this code, so a change here is a change to the book: keep it small
   `resolveBlock`/`resolvePage`, `toToolDefinitions`, and the block loaders (`load`, `cache`,
   `loadPlanOf`, `blockTag`, `LoadContext`). Its core depends only on the `@standard-schema/spec`
   types; zod (and valibot in one test) appear only in blocks and tests. No React, no Next.js.
+- `packages/registry/src/generative.ts` (chapter 12): model output as blocks. `copyModelInput`
+  (plain data only, copied once, within `GENERATIVE_LIMITS`), `admitToolCall` (catalog, limits,
+  schema), `createDraft` (a page a model fills across turns, with one set of limits),
+  `admitToolCalls` (a turn, block by block) and `composePage`.
+- `packages/agent` (`@afa/agent`, chapter 12): a model behind a port. `ModelPort`, `runAgent` (the
+  loop: only offered tools run, every step is paid, nothing a tool returns reaches `system`),
+  `createMeter` (token, cost, step and time budgets), `definePrompt` (versioned, fingerprinted
+  prompts), `replayModel`/`recordingModel` and `scoreEval`. No provider SDK, no workspace package,
+  no runtime global.
 - `packages/blocks-react` (`@afa/blocks-react`, chapter 3): one React Server Component per block
   (`exampleViews`), plus one client island, `add-to-cart.tsx`.
 - `packages/plugins` (`@afa/plugins`, chapter 4): `definePlugin`, `createPluginHost` (order,
@@ -59,12 +68,20 @@ book excerpts this code, so a change here is a change to the book: keep it small
   their own. A Vite 8 build with `@module-federation/vite` that exposes `./blocks-v1` (block
   definitions in the `reviews-*` namespace and their Server Component views) and shares React
   as a singleton. Nothing imports it; the page builder loads it at run time.
+- `apps/registry-mcp` (`@afa/registry-mcp`, chapter 12): the registry as an MCP server (MCP
+  TypeScript SDK v2, spec 2026-07-28, stdio). The catalog as a resource (`registry://catalog`),
+  each block as a tool with its own schema (`toToolDefinitions`), each call admitted by
+  `admitToolCall`, and a preview MCP App (`ui://afa/block-preview.html`, ext-apps 2026-01-26)
+  that writes with `textContent` only. `npm start -w @afa/registry-mcp`; `.mcp.json` starts it.
 - `apps/web` (`@afa/web`, chapters 3 to 10): Next.js 16.4.6 App Router with Cache Components
   (`cacheComponents: true`, `partialPrefetching: true`), React 19.3.1. The composition root of
   the page builder: content source, catalog, renderer, preview, the slots it declares
   (`src/plugin-host/`), its plugins (`src/plugins/<id>/`) and its remotes (`src/remotes/`). Two
   routes: `/` and `/care`, and the checkout at `/cart` (chapter 11), which is not a page of the
   builder. The workspace view a link opens lives in the query (`src/workspace-view/`, chapter 10).
+  Its `src/ai/` (chapter 12) composes the agent with the registry: `provider.ts` (the one module
+  that names a provider: model ids, prices, timeouts, budgets, over the AI SDK), `prompts/`
+  (released prompt files), `compose-page.ts` and the evals in `src/ai/evals/`.
 - `packages/url-state` (`@afa/url-state`, chapter 10): the URL as a public contract. Value kinds
   (`choice`, `token`, `tokenSet`) of unreserved characters only, versions with typed migrations
   (`defineUrlVersion`), and `createUrlCodec`: `decode` reads any query and never throws, `encode`
@@ -99,6 +116,12 @@ Run from the repository root:
   host that shares zod and one that does not, and prints the files and bytes each one loads
   (raw and gzip) and the shared copies left unloaded. Not part of `verify`; the remote's budget
   is, through `npm test`.
+- `npm run eval`: the generative UI evals (`apps/web/src/ai/evals`), replayed from their
+  recordings, with the report printed. They also run in `npm test`. `npm run eval:live` runs the
+  same cases against the live model; it needs `ANTHROPIC_API_KEY` in the environment and costs
+  money (at most `BUDGETS.composePage` per case). `EVAL_RECORD=1 npm run eval:live` writes each
+  live run back as the case's recording; run `npm run lint:fix` after it.
+- `npm start -w @afa/registry-mcp`: the registry's MCP server on stdio (what `.mcp.json` runs).
 - `npm run build`: `vite build` of `apps/reviews-remote` (into its `dist/`), then `next build` of
   `apps/web`, which loads that folder while it prerenders. It fails on a Cache Components error
   (uncached data outside Suspense) and on a type error; a remote that does not load does not fail
@@ -412,8 +435,8 @@ never writes logic in a `'use server'` module. It defines a server function and 
   the export, so nothing runs before the server function's checks. `serve` (`serve.ts`) supplies
   the session and the reporter; `fieldsOf` turns a form into a plain object for the schema.
 - `proposeBlock` is server-only (no action exports it): it takes an LLM tool call
-  `{ name, input }`, maps it with `toolCallToBlock` and resolves it with `resolveBlock`. Model
-  output meets the same contract as a form post (see "Security rules").
+  `{ name, input }` and admits it with `admitToolCall` (the catalog, `GENERATIVE_LIMITS`, then
+  `resolveBlock`). Model output meets the same contract as a form post (see "Security rules").
 - `server-functions.contract.test.ts` pins the `'use server'` modules (`SERVER_ACTION_MODULES`)
   and every server function with its policy name (`SERVER_FUNCTIONS`), fails on any
   function-level `'use server'`, and checks that each export delegates to the server function of
@@ -467,11 +490,17 @@ the step you forgot.
   (`clientEnvReads` in `tooling/client-boundary.ts`, checked by
   `client-boundary.contract.test.ts`). A secret is read on the server and the island receives the
   plain value it needs.
-- Model output is untrusted input. A tool call goes through a server function and
-  `resolveBlock`: an unknown tool is `UNKNOWN_TOOL`, invalid or oversized props are
-  `REJECTED_BLOCK` with issue paths (never the input), props the schema does not declare are
-  dropped, and text that carries instructions is a string, rendered escaped by React. One call is
-  at most one block, and nothing publishes without the editor (`ai/propose-block.test.tsx`).
+- Model output is untrusted input. A tool call becomes a block only through the registry
+  (`admitToolCall`): an unknown tool is refused, the input is copied once as plain data within
+  `GENERATIVE_LIMITS` (characters, depth, values) before any schema reads it, invalid props are
+  rejected with issue paths (never the input), props the schema does not declare are dropped, and
+  text that carries instructions is a string, rendered escaped. One call is at most one block, a
+  draft holds at most `maxBlocks`, and nothing publishes without the editor
+  (`ai/propose-block.test.tsx`, `ai/compose-page.test.ts`).
+- Tool results are untrusted input too (a product name, a review). The agent loop never puts
+  them in `system`, runs only the tools it offered, cuts each output at
+  `MAX_TOOL_OUTPUT_CHARS` and runs no tool of a turn cut at its output cap. The guarantees are
+  in the code around the model, never in the prompt.
 - The framework's protections are a second layer, not the first (`docs/security-sources.md`):
   encrypted action IDs and closures, the Origin check, the 1 MB body limit. The React taint APIs
   are experimental (not in stable React 19.3.1); the repository does not use them.
@@ -563,6 +592,50 @@ Strict TDD: write each test first and watch it fail.
 3. Give it a tool in `TOOL_OF` and `CART_TOOLS` (`apps/web/src/cart/cart-tools.ts`).
    Forgotten: `TOOL_OF` is a `Record` keyed by kind, so a missing tool is a type error.
 4. Run `npm run verify`.
+
+## Generative UI (chapter 12)
+
+A model proposes; the registry decides. The pieces, from the inside out:
+
+- The catalog a model is offered is `toToolDefinitions` of the registry (one `block_<type>` tool
+  per block, its schema the block's own) plus read-only tools that change nothing
+  (`catalog_search`). The same export feeds the AI SDK, the evals and the MCP server, so no
+  consumer can drift from what the renderer accepts.
+- A block call becomes a block only through `createDraft(...).admit` (or `admitToolCall` for one
+  call): catalog, `GENERATIVE_LIMITS`, schema. The model reads back what was admitted, or the
+  reason and the field paths of a rejection, so it can repair once; never its own input.
+- `runAgent` (`@afa/agent`) owns the loop and its guarantees: offered tools only, a budget per
+  run (`createMeter`: steps, input and output tokens, micro-dollars, wall time by an injected
+  clock), each step's output capped by what is left, a truncated turn runs no tool, a failing
+  model or tool is a status or an error result, never a throw, and its class, never its message.
+- The provider is one module, `apps/web/src/ai/provider.ts`: `MODELS` (ids, list prices,
+  timeouts) and `BUDGETS`. The AI SDK sits behind `ModelPort` (`ai-sdk-model.ts`); its tools have
+  no `execute` and `maxRetries` is 0, so the SDK runs nothing and every paid call is metered.
+- Prompts are released files, `apps/web/src/ai/prompts/<id>/v<n>.md`, pinned by fingerprint in
+  `prompts.contract.test.ts`. Every run records the prompt key and the model id.
+- The output is a draft for the editor (`DraftPage`: blocks and rejections). Nothing an agent
+  writes is published without `publishBlock`.
+
+## Changing a prompt
+
+1. Add `prompts/<id>/v<n+1>.md`; never edit a released file.
+   Forgotten: `prompts.contract.test.ts` names the edited key and its new fingerprint.
+2. Pin it in `RELEASED` of `prompts.contract.test.ts` and point `PROMPTS` at it.
+   Forgotten: "runs the latest version of each prompt" fails.
+3. Every eval case names the prompt it was recorded with, so the replayed evals fail until each
+   case is recorded again (`EVAL_RECORD=1 npm run eval:live`) or, for a hand-written case, its
+   turns are checked and its fingerprints updated.
+4. Compare `npm run eval:live` before and after: a prompt change is a model change.
+
+## Adding an eval case
+
+1. Add `apps/web/src/ai/evals/cases/<case>.json`: the request, the model, the prompt and catalog
+   fingerprints, and the turns. A hand-written case says `"source": "hand-written"` and lists the
+   blocks and rejections the draft must end with in `expected`; a recorded one is written by
+   `EVAL_RECORD=1 npm run eval:live` and has no `expected`.
+2. Run `npm run eval`. A case whose fingerprints are not the current ones fails, naming them.
+3. Change `EVAL_THRESHOLDS` (`eval-case.ts`) only on purpose, in its own commit, with the
+   report before and after.
 
 ## Adding a cart adapter
 
@@ -794,7 +867,9 @@ may import only `@afa/cart` and relative modules. `packages/federation/src/*.ts`
 may import only relative modules. `packages/url-state/src/*.ts` (outside tests) may import only
 relative modules and names no runtime global (`location`, `history`, `navigation`,
 `URLSearchParams`...); `src/testing/` adds `vitest` and `fast-check`. `packages/sync/src/*.ts` (outside tests) imports
-only relative modules and names no runtime global; its `src/testing/` runs in Node only. Dynamic `import()` and
+only relative modules and names no runtime global; its `src/testing/` runs in Node only. `packages/agent/src/*.ts` (outside
+tests) imports only relative modules and names no runtime global: the model, the clock and the
+tools are arguments. Dynamic `import()` and
 `require()` count as imports (`importsOf` of
 `tooling/client-boundary.ts`).
 Forgotten: each package's `boundaries.contract.test.ts` fails, naming the file and the import.
@@ -822,9 +897,9 @@ graph the modules write to the graph the repository declares (`loadWorkspace` an
   package: the manifests are the graph npm, the CI and a reader see.
 - No cycles between packages.
 - Layers. `tooling/architecture.ts` places each package in a layer (`LAYERS`) and says what each
-  layer may import (`MAY_DEPEND_ON`): `core` (registry, plugins, server-functions, tokens, cart, federation, sync)
+  layer may import (`MAY_DEPEND_ON`): `core` (registry, plugins, server-functions, tokens, cart, federation, sync, agent)
   imports no workspace package, `view` (blocks-react, ui) imports `core`, `comparison`
-  (cart-effect) imports `core`, and `app` (web, cart-api, reviews-remote) imports `core` and `view`. Nothing
+  (cart-effect) imports `core`, and `app` (web, cart-api, reviews-remote, registry-mcp) imports `core` and `view`. Nothing
   imports an app or `@afa/cart-effect`. Type-only imports count: they couple the packages.
   Changing a row of `architecture.ts` is an architecture decision; it goes in its own commit with
   the reason.
@@ -957,9 +1032,21 @@ Known gaps, left for later on purpose; do not work around them in a block:
   `draftModeSession`, and the policies read its roles.
 - A rate limiter. `RATE_LIMITED` is a code of the contract and a policy may answer it, but no
   policy counts calls yet (a store shared by the instances: Redis, a KV, the edge).
-- `proposeBlock` has no transport: the agent loop that calls a model and runs it with the
-  request's session is chapter 12. The evals (valid-block rate, rejected invented blocks) come
-  with it.
+- Generative UI: no route or server function runs `composePageWithAgent` yet, and no editor
+  screen shows its draft; the evals and the MCP server are its only callers. A server function
+  with the draft-editor policy, a per-editor rate limit and a spend limit per day would expose it.
+- Generative UI: the eval cases are hand-written in the format the recorder writes, not recorded
+  from a live model (no key in this environment). `npm run eval:live` and `EVAL_RECORD=1` are
+  untested against the live provider; the first live run should record every case.
+- Generative UI: `.env.example` does not list `ANTHROPIC_API_KEY` yet; the live evals read it
+  from the environment.
+- Generative UI: no prompt caching, no streaming (`generateText` per step) and no traces of the
+  model calls yet; the step traces of `AgentRun` are what chapter 15 sends.
+- MCP: the registry server speaks stdio only. Served over HTTP it needs authorization (the MCP
+  spec's OAuth profile) and the same rate limit as the server functions.
+- MCP: the preview app shows each admitted block as its tag and its text summary (`component`
+  of the definition), not the React view: rendering the views there would need the loaders'
+  ports (the catalog) and the design tokens in the app's HTML.
 - `serverActions.allowedOrigins` and `bodySizeLimit` keep their defaults (same origin, 1 MB).
   Next.js lets a request without an `Origin` header through with a warning (seen with `curl`
   against `next dev`); a deployment behind a proxy sets `allowedOrigins`.
@@ -988,7 +1075,8 @@ Known gaps, left for later on purpose; do not work around them in a block:
   requests in Draft Mode (the cache keys are deterministic; Draft Mode stores nothing, so the
   final phase misses). The draft renders correctly. Revisit on the next Next.js release.
 - The TanStack Start version of the renderer (composite components) that the chapter compares.
-- AI blocks that stream through the same Suspense boundaries (chapter 12 thread).
+- AI blocks that stream through the same Suspense boundaries. `admitToolCalls` already yields
+  each block as soon as it is admitted; the renderer does not consume it yet.
 - Plugins enabled per page from the CMS. Enabling is static (a route's `plugins.ts`), because only
   a static import decides a bundle; a CMS flag could only switch off plugins its route already
   ships. A runtime toggle would filter the host's ids before `render`.
@@ -1055,7 +1143,8 @@ Known gaps, left for later on purpose; do not work around them in a block:
   bearer capability, as at the edge.
 - Sync: a browser test of the checkout (`useOptimistic` showing the estimate, the rollback). The
   unit suite has no DOM; the logic is in `checkout-state.ts` and the engine, tested without one.
-- Sync: `CART_TOOLS` has no transport for a model yet; the agent loop is chapter 12.
+- Sync: `CART_TOOLS` is not offered to `runAgent` yet: it needs the browser's engine, so the
+  loop would run in the browser or send its mutations to the visitor's outbox.
 - Cart: authorization at the edge. A cart id is a bearer capability (anyone who has it may change
   the cart); a real API checks a token through a port, as the `Session` of chapter 6.
 - Cart: a browser test of the island (a click, the count read back after a reload, the reason
@@ -1120,11 +1209,15 @@ Known gaps, left for later on purpose; do not work around them in a block:
 - `.claude/skills/add-remote/SKILL.md`: "Adding a remote block" and "Adding a remote", with
   "Remotes (Module Federation 2)", as a skill.
 - `.claude/skills/change-url/SKILL.md`: "Changing a URL", with "The URL as a contract", as a skill.
+- `.claude/skills/change-prompt/SKILL.md`: "Changing a prompt" and "Adding an eval case", with
+  "Generative UI", as a skill.
 - Planned with its chapter: migrate a block version (its own skill once migrations carry data
   from the CMS).
 
 ## MCP
 
-No `.mcp.json` yet: there is no dev-time server worth configuring for this slice. Chapter 12 adds
-the repository's own MCP server, exposing the registry catalog, and the `.mcp.json` that starts
-it.
+`.mcp.json` starts one server, `afa-registry` (`node apps/registry-mcp/src/bin.ts`, stdio): an
+agent working in this repository reads the block catalog (`registry://catalog`) and tries a block
+(`block_<type>`) against the real registry before writing a page or a fixture. It needs no key.
+`apps/registry-mcp/src/mcp-json.contract.test.ts` holds the entry to a file that exists, and
+`stdio.test.ts` starts it as a host does.

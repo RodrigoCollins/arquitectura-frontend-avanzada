@@ -22,7 +22,7 @@ añade una pieza a este repositorio y no reemplaza lo anterior.
 | 9. Microfrontends con contratos ejecutables | `packages/federation`, `apps/reviews-remote` y `apps/web/src/remotes` | Disponible |
 | 10. La URL como contrato público | `packages/url-state` y la vista del workspace en `apps/web/src/workspace-view` | Disponible |
 | 11. Estado de servidor, UI optimista y sync engines | `packages/sync`, las mutaciones de `packages/cart` y el checkout de `apps/web` | Disponible |
-| 12. UI generativa | servidor MCP que expone el registry | Pendiente |
+| 12. UI generativa: el registry como catálogo seguro para agentes | `packages/agent`, `packages/registry/src/generative.ts`, `apps/web/src/ai` y `apps/registry-mcp` | Disponible |
 
 El resto de los capítulos se suma en el mismo orden que el libro.
 
@@ -292,6 +292,27 @@ servidor:
 
 Para añadir un tipo de mutación, sigue "Adding a cart mutation kind" en `AGENTS.md`.
 
+## Capítulo 12: UI generativa, el registry como catálogo seguro para agentes
+
+Un modelo propone bloques y el registry decide cuáles llegan a una página:
+
+- `packages/registry/src/generative.ts` admite la salida de un modelo como bloques: la copia una
+  vez como datos planos, con límites de tamaño, profundidad y número de valores, antes de que el
+  schema la lea (`copyModelInput`, `admitToolCall`), y llena un borrador de página con un límite
+  de bloques (`createDraft`).
+- `@afa/agent` (`packages/agent`) pone el modelo detrás de un puerto: el bucle del agente
+  (`runAgent`), presupuestos de pasos, tokens, coste y tiempo (`createMeter`), prompts versionados
+  con huella (`definePrompt`) y las métricas de las evals (`scoreEval`).
+- `apps/web/src/ai` lo compone: el módulo del proveedor (`provider.ts`, con el AI SDK), el prompt
+  `compose-page` como archivo publicado y las evals de UI generativa, que en CI reproducen
+  ejecuciones grabadas sin red ni clave (`npm run eval`) y, a demanda, llaman al modelo
+  (`npm run eval:live`, con `ANTHROPIC_API_KEY` en el entorno).
+- `apps/registry-mcp` sirve el registry por MCP: el catálogo como recurso, cada bloque como
+  herramienta con su propio schema y una vista previa como MCP App. `.mcp.json` lo arranca.
+
+Para cambiar un prompt o añadir un caso de evaluación, sigue "Changing a prompt" y "Adding an eval
+case" en `AGENTS.md`.
+
 ## Cómo ejecutarlo
 
 Necesitas Node 24 (`.nvmrc`).
@@ -317,9 +338,11 @@ falla con un mensaje `Forgotten:` que nombra el paso olvidado. Los pasos están 
 `.github/copilot-instructions.md` y `.cursor/rules/agents.mdc` solo apuntan a ese archivo. Las
 skills `.claude/skills/add-block/`, `.claude/skills/add-plugin/`, `.claude/skills/add-token/`,
 `.claude/skills/add-server-function/`, `.claude/skills/add-cart-adapter/`,
-`.claude/skills/add-package/` y `.claude/skills/add-remote/` describen el camino para añadir un
-bloque, un plugin, un token, una server function, un adaptador del carrito, un paquete y un bloque
-de un remote. El capítulo 16 del
+`.claude/skills/add-package/`, `.claude/skills/add-remote/`, `.claude/skills/change-url/` y
+`.claude/skills/change-prompt/` describen el camino para añadir un bloque, un plugin, un token,
+una server function, un adaptador del carrito, un paquete y un bloque de un remote, y para cambiar
+una URL o un prompt. `.mcp.json` arranca el servidor MCP del registry para los agentes que
+trabajan en el repositorio. El capítulo 16 del
 libro explica por qué está organizado así.
 
 ## Licencia
