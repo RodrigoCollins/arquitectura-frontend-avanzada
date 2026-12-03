@@ -143,9 +143,12 @@ describe('runAgent: the loop around a model, with the tools it is offered and no
       prompt.text,
       prompt.text,
     ]);
-    expect(requests.every((request) => request.tools === TOOLS || request.tools.length === 2)).toBe(
-      true,
-    );
+    // Nor the tools: a result cannot offer the model a tool the loop did not.
+    expect(requests.map((request) => request.tools.map((tool) => tool.name))).toEqual([
+      ['block_hero', 'catalog_search'],
+      ['block_hero', 'catalog_search'],
+      ['block_hero', 'catalog_search'],
+    ]);
   });
 
   it('turns a tool that throws into an error result: a failing tool never ends the run', async () => {
