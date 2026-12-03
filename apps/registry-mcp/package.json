@@ -1,0 +1,15 @@
+{
+  "name": "@afa/registry-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "The block registry as an MCP server: the catalog as a resource, each block as a tool, and a preview as an MCP App (chapter 12).",
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.4.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "2.0.4",
+    "@modelcontextprotocol/server": "2.4.0"
+  }
+}

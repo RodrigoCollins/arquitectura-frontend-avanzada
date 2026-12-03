@@ -24,6 +24,8 @@ export const LAYERS: Readonly<Record<string, Layer>> = {
   // Composition roots: they pick the adapters and wire the rest. Nothing imports an app.
   '@afa/web': 'app',
   '@afa/cart-api': 'app',
+  // The registry served to agents over MCP (chapter 12): a composition root, like the web app.
+  '@afa/registry-mcp': 'app',
   // A remote is an app another team deploys: the host loads it at run time, never imports it.
   '@afa/reviews-remote': 'app',
 };

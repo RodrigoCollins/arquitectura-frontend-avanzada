@@ -22,6 +22,7 @@
     "packages/*/src",
     "packages/*/generated",
     "apps/cart-api/src",
+    "apps/registry-mcp/src",
     "apps/reviews-remote/src",
     "apps/reviews-remote/vite.config.ts",
     "tooling",
