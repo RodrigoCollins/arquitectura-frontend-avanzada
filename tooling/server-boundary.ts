@@ -49,7 +49,8 @@ export interface ServerExport {
 
 const EXPORT =
   /^export\s+(?!type\s|interface\s)(?:async\s+function\s+(\w+)|(?:const|let|var|function|class)\s+(\w+)|default\b)/gm;
-const DELEGATION = /^return serve\(serverFunctions\.(\w+), (?:fieldsOf\((\w+)\)|(\w+))\);$/;
+const DELEGATION =
+  /^return serve\(serverFunctions\.(\w+), (?:fieldsOf\((\w+)\)|(\w+))(?:, (\w+))?\);$/;
 const PARAMETER = /(?:^|,)\s*(\w+)\??\s*(?::|,|$)/g;
 
 /** The names of the parameters between the parentheses of a function header. */
@@ -74,8 +75,12 @@ export function serverExports(source: string): ServerExport[] {
     if (open === -1 || close === -1) return { name: asyncName, delegatesTo: null };
     const delegation = DELEGATION.exec(source.slice(open + 1, close).trim());
     const argument = delegation?.[2] ?? delegation?.[3];
+    const trace = delegation?.[4];
+    const parameters = parametersOf(source.slice(match.index, open));
     const passedOn =
-      argument !== undefined && parametersOf(source.slice(match.index, open)).has(argument);
+      argument !== undefined &&
+      parameters.has(argument) &&
+      (trace === undefined || (trace !== argument && parameters.has(trace)));
     return { name: asyncName, delegatesTo: passedOn ? (delegation?.[1] ?? null) : null };
   });
 }

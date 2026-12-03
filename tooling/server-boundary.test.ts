@@ -93,6 +93,18 @@ describe('serverExports', () => {
       'export async function plainParameter(_previous: unknown, raw?: unknown) {',
       '  return serve(serverFunctions.plainParameter, raw);',
       '}',
+      '',
+      'export async function traced(request: unknown, trace?: unknown) {',
+      '  return serve(serverFunctions.traced, request, trace);',
+      '}',
+      '',
+      'export async function tracedGlobal(request: unknown) {',
+      '  return serve(serverFunctions.tracedGlobal, request, globalTrace);',
+      '}',
+      '',
+      'export async function tracedComputed(request: unknown, trace?: unknown) {',
+      '  return serve(serverFunctions.tracedComputed, request, String(trace));',
+      '}',
     ].join('\n');
     expect(serverExports(source)).toEqual([
       { name: 'sideEffect', delegatesTo: null },
@@ -100,6 +112,9 @@ describe('serverExports', () => {
       { name: 'notAParameter', delegatesTo: null },
       { name: 'twoArguments', delegatesTo: null },
       { name: 'plainParameter', delegatesTo: 'plainParameter' },
+      { name: 'traced', delegatesTo: 'traced' },
+      { name: 'tracedGlobal', delegatesTo: null },
+      { name: 'tracedComputed', delegatesTo: null },
     ]);
   });
 });
