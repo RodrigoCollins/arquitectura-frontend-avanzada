@@ -200,6 +200,18 @@ describe('privateImports', () => {
     ]);
   });
 
+  it('keeps test support out of shipping modules inside a package too', () => {
+    const ws = workspace([
+      pkg('@afa/registry', 'packages/registry', {
+        'src/registry.ts': "import { validProps } from './__testing__/valid-props';",
+        'src/registry.test.ts': "import { validProps } from './__testing__/valid-props';",
+      }),
+    ]);
+    expect(privateImports(ws)).toEqual([
+      'packages/registry/src/registry.ts imports ./__testing__/valid-props, test support, from a module that ships',
+    ]);
+  });
+
   it('keeps the root out of the packages too', () => {
     const ws = workspace(
       [cart],

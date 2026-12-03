@@ -178,6 +178,8 @@ export function privateImports(workspace: Workspace): string[] {
         findings.push(
           `${file} imports ${specifier}, which resolves outside ${pkg.name} (${resolved}): import it through the exports of its package`,
         );
+      } else if (pkg !== workspace.root && !isTestFile(file) && isTestFile(resolved)) {
+        findings.push(`${file} imports ${specifier}, test support, from a module that ships`);
       }
     }
   }
