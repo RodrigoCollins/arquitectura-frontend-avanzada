@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    // The runtime's own globals only: web-standard Request, Response, URL and crypto. No Node
+    // types, so a `process` or a `node:` import in the worker is a type error here.
+    "lib": ["es2024", "webworker"],
+    "types": []
+  },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts", "src/__testing__"]
+}

@@ -12,7 +12,7 @@ const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains' }
 export const metadata: Metadata = {
   title: 'Page builder on Server Components',
   description:
-    'Chapters 3 to 7 of Arquitectura frontend avanzada: per-block data, cache and streaming, typed plugins, a design system built from DTCG tokens, server functions as endpoints with a contract, and a cart domain the server and the browser share.',
+    'Chapters 3 to 7 of Arquitectura frontend avanzada: per-block data, cache and streaming, typed plugins, a design system built from DTCG tokens, server functions as endpoints with a contract, and a cart domain that runs in the server, the browser and an edge worker.',
 };
 
 /** The browser chrome takes the workspace colour of each theme, read from the generated tokens. */

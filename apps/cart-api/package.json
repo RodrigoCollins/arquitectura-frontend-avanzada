@@ -1,0 +1,11 @@
+{
+  "name": "@afa/cart-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "dependencies": {
+    "@afa/cart": "0.1.0"
+  },
+  "description": "The cart domain as an HTTP API for other clients: a web-standard fetch handler over a key-value store, the third runtime of chapter 7."
+}
