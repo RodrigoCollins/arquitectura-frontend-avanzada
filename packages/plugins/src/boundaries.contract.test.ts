@@ -8,6 +8,7 @@ coreBoundaryContract(
   {
     name: 'the plugin core',
     srcDir: import.meta.dirname,
+    runtimeFree: true,
     why: 'the plugin core imports nothing outside itself; the host owns the renderer',
   },
   ['define-plugin.ts', 'host.ts'],

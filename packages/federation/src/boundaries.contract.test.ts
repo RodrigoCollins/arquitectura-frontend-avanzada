@@ -8,6 +8,7 @@ coreBoundaryContract(
   {
     name: 'the federation core',
     srcDir: import.meta.dirname,
+    runtimeFree: true,
     why: "@afa/federation imports only its own modules; loading a remote is the host's job",
   },
   ['manifest.ts', 'negotiate.ts'],

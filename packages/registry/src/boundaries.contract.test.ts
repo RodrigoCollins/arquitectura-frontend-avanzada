@@ -8,6 +8,7 @@ coreBoundaryContract(
   {
     name: 'the registry core',
     srcDir: import.meta.dirname,
+    runtimeFree: true,
     why: 'the core depends only on "import type" from @standard-schema/spec; move schema-library code to src/blocks/ or a test',
     outside: (path) => path.startsWith('blocks/'),
     mayImport: ({ specifier, typeOnly }) => specifier === '@standard-schema/spec' && typeOnly,
