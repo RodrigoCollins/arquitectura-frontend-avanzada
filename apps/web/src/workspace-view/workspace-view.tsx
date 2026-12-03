@@ -14,8 +14,11 @@ import {
 
 /** The view and the two changes the workspace makes to it. */
 export interface WorkspaceControl extends WorkspaceView {
-  /** Opens a panel through the URL. `false` when the URL cannot name it: the caller keeps it. */
-  showPanel(key: string): boolean;
+  /**
+   * Opens a panel through the URL; `first` is the route's first panel, written as none. `false`
+   * when the URL cannot name the panel: the caller keeps it.
+   */
+  showPanel(key: string, first: string | undefined): boolean;
   /** Selects or clears a block, as a new history entry: Back undoes a selection. */
   toggleBlock(id: string): void;
 }
@@ -55,8 +58,8 @@ export function WorkspaceViewProvider({ children }: { children: ReactNode }) {
     urls.write(searchOf(workspaceUrl.encode(next)), mode);
   const control: WorkspaceControl = {
     ...viewOf(state),
-    showPanel(key) {
-      const next = withPanel(state, key);
+    showPanel(key, first) {
+      const next = withPanel(state, key, first);
       if (next === state) return false;
       write(next, 'replace');
       return true;

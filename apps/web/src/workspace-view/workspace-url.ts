@@ -1,4 +1,11 @@
-import { choice, createUrlCodec, defineUrlVersion, type StateOf, token } from '@afa/url-state';
+import {
+  choice,
+  createUrlCodec,
+  defineUrlVersion,
+  type StateOf,
+  token,
+  tokenSet,
+} from '@afa/url-state';
 
 /**
  * The view of the workspace a link opens: which sidebar panel, which blocks are selected. The
@@ -18,9 +25,33 @@ export const workspaceUrlV1 = defineUrlVersion({
   },
 });
 
-export const workspaceUrl = createUrlCodec(workspaceUrlV1);
+/** At most this many selected blocks: a review points at a few blocks, not at a page. */
+export const MAX_SELECTED = 8;
 
-export type WorkspaceState = StateOf<typeof workspaceUrlV1>;
+/**
+ * Version 2: several selected blocks (`select`), and any panel a plugin contributes (`panel`, a
+ * plugin id), not the two tabs version 1 listed: a remote's panel needs no new version.
+ */
+export const workspaceUrlV2 = defineUrlVersion({
+  version: 2,
+  fields: {
+    panel: token({ pattern: ID, maxLength: MAX_ID_LENGTH }),
+    select: tokenSet({ pattern: ID, maxLength: MAX_ID_LENGTH, maxItems: MAX_SELECTED }),
+  },
+  migrate: {
+    from: workspaceUrlV1,
+    // The outline, version 1's default, is the first panel of every route with a sidebar
+    // (`workspace-url.test.ts`), which is what an empty panel means now.
+    up: ({ tab, block }) => ({
+      panel: tab === 'outline' ? '' : tab,
+      select: block === '' ? [] : [block],
+    }),
+  },
+});
+
+export const workspaceUrl = createUrlCodec(workspaceUrlV2);
+
+export type WorkspaceState = StateOf<typeof workspaceUrlV2>;
 
 /** A query as `location.search` holds it: with its `?`, or the empty string for none. */
 export const searchOf = (query: string): string => (query === '' ? '' : `?${query}`);
@@ -32,23 +63,30 @@ export interface WorkspaceView {
   readonly selected: readonly string[];
 }
 
-/** The outline, the default tab, is the first panel of every route with a sidebar. */
 export function viewOf(state: WorkspaceState): WorkspaceView {
-  return {
-    panel: state.tab === 'outline' ? '' : state.tab,
-    selected: state.block === '' ? [] : [state.block],
-  };
+  return { panel: state.panel, selected: state.select };
 }
 
-const isTab = (key: string): key is WorkspaceState['tab'] => key === 'outline' || key === 'notes';
+const isId = (value: string) => ID.test(value) && value.length <= MAX_ID_LENGTH;
 
-/** The state with `key` open; the same state when the URL cannot name that panel. */
-export function withPanel(state: WorkspaceState, key: string): WorkspaceState {
-  return isTab(key) ? { ...state, tab: key } : state;
+/**
+ * The state with panel `key` open; the same state for a key the URL cannot name. The route's
+ * first panel is written as none: one view, one URL.
+ */
+export function withPanel(
+  state: WorkspaceState,
+  key: string,
+  first: string | undefined,
+): WorkspaceState {
+  if (!isId(key)) return state;
+  return { ...state, panel: key === first ? '' : key };
 }
 
-/** One selected block at a time: pressing it again clears it. */
+/** Adds or removes a block; the same state for an id the URL cannot name, or a full selection. */
 export function withBlockToggled(state: WorkspaceState, id: string): WorkspaceState {
-  if (!ID.test(id) || id.length > MAX_ID_LENGTH) return state;
-  return { ...state, block: state.block === id ? '' : id };
+  if (!isId(id)) return state;
+  if (state.select.includes(id))
+    return { ...state, select: state.select.filter((item) => item !== id) };
+  if (state.select.length >= MAX_SELECTED) return state;
+  return { ...state, select: [...state.select, id].sort() };
 }

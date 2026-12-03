@@ -23,7 +23,7 @@ export function PanelTabs({ label, panels }: { label: string; panels: readonly P
   const [chosen, setChosen] = useState<string | null>(null);
   const wanted = chosen ?? workspace?.panel ?? panels[0]?.key;
   const active = panels.some(({ key }) => key === wanted) ? wanted : panels[0]?.key;
-  const choose = (key: string) => setChosen(workspace?.showPanel(key) ? null : key);
+  const choose = (key: string) => setChosen(workspace?.showPanel(key, panels[0]?.key) ? null : key);
   const tabId = (key: string) => `${base}-tab-${key}`;
   const panelId = (key: string) => `${base}-panel-${key}`;
 

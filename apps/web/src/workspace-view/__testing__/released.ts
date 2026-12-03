@@ -13,6 +13,18 @@ export const RELEASED: readonly VersionDescription[] = [
       block: { kind: 'token', pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 64 },
     },
   },
+  {
+    version: 2,
+    fields: {
+      panel: { kind: 'token', pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 64 },
+      select: {
+        kind: 'token-set',
+        pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$',
+        maxLength: 64,
+        maxItems: 8,
+      },
+    },
+  },
 ];
 
 /**
@@ -23,4 +35,9 @@ export const LINKS: readonly PinnedLink[] = [
   { search: '', means: { panel: '', selected: [] } },
   { search: '?tab=notes&block=grid-1', means: { panel: 'notes', selected: ['grid-1'] } },
   { search: '?block=quote-2', means: { panel: '', selected: ['quote-2'] } },
+  {
+    search: '?v=2&panel=notes&select=grid-1,quote-1',
+    means: { panel: 'notes', selected: ['grid-1', 'quote-1'] },
+  },
+  { search: '?v=2&select=hero-1', means: { panel: '', selected: ['hero-1'] } },
 ];
