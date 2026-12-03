@@ -15,6 +15,7 @@ export const LAYERS: Readonly<Record<string, Layer>> = {
   '@afa/federation': 'core',
   '@afa/url-state': 'core',
   '@afa/sync': 'core',
+  '@afa/agent': 'core',
   // React views over the cores: markup, islands, headless components.
   '@afa/blocks-react': 'view',
   '@afa/ui': 'view',

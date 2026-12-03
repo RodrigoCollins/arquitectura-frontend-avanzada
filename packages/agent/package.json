@@ -1,0 +1,14 @@
+{
+  "name": "@afa/agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "devDependencies": {
+    "fast-check": "4.11.0"
+  },
+  "description": "A model behind a port: the agent loop, token and cost budgets, versioned prompts and the scores of the generative UI evals (chapter 12)."
+}
