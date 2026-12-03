@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cacheScopesIn, firstArgumentsOf, namedImportsOf } from './cache-scopes';
+import { cacheScopesIn, firstArgumentsOf, importBindingsOf, namedImportsOf } from './cache-scopes';
 
 describe('cacheScopesIn', () => {
   it('finds each function whose body starts with a cache directive, with its parameters', () => {
@@ -21,15 +21,20 @@ describe('cacheScopesIn', () => {
       'async function plain(x: number) { return x; }',
     ].join('\n');
     expect(cacheScopesIn(source, 'scopes.tsx')).toEqual([
-      { name: 'getPage', directive: 'use cache', params: ['slug'] },
-      { name: 'View', directive: 'use cache: remote', params: ['id', 'props'] },
-      { name: 'quote', directive: 'use cache: private', params: ['lines', 'currency'] },
+      { name: 'getPage', directive: 'use cache', params: ['slug'], nested: false },
+      { name: 'View', directive: 'use cache: remote', params: ['id', 'props'], nested: false },
+      {
+        name: 'quote',
+        directive: 'use cache: private',
+        params: ['lines', 'currency'],
+        nested: false,
+      },
     ]);
   });
 
   it('reports a module-level directive as the whole module, and a directive in a string as none', () => {
     expect(cacheScopesIn("'use cache';\nexport async function a() {}", 'a.ts')).toEqual([
-      { name: '*', directive: 'use cache', params: [] },
+      { name: '*', directive: 'use cache', params: [], nested: false },
     ]);
     expect(cacheScopesIn('export function a() { return "\'use cache\'"; }', 'b.ts')).toEqual([]);
   });
@@ -37,7 +42,7 @@ describe('cacheScopesIn', () => {
   it('names a parameter it cannot read, so a key is never guessed', () => {
     const source = "export async function f(...rest: string[]) { 'use cache'; return rest; }";
     expect(cacheScopesIn(source, 'f.ts')).toEqual([
-      { name: 'f', directive: 'use cache', params: ['?'] },
+      { name: 'f', directive: 'use cache', params: ['?'], nested: false },
     ]);
   });
 });
@@ -84,5 +89,36 @@ describe('firstArgumentsOf', () => {
       'loadBlockData',
     ]);
     expect(firstArgumentsOf(source, 'expire', 'a.ts')).toEqual(['publishBlock']);
+  });
+});
+
+describe('a scope inside another function', () => {
+  it('is marked nested: the variables it captures join its key unseen', () => {
+    const source = [
+      'export async function Page({ cartId }: { cartId: string }) {',
+      "  const getData = async (filter: string) => { 'use cache'; return cartId + filter; };",
+      "  return getData('all');",
+      '}',
+    ].join('\n');
+    expect(cacheScopesIn(source, 'page.tsx')).toEqual([
+      { name: 'getData', directive: 'use cache', params: ['filter'], nested: true },
+    ]);
+  });
+});
+
+describe('importBindingsOf', () => {
+  it('lists each binding a module imports, with its local name, namespaces and dynamic imports', () => {
+    const source = [
+      "import { tagScope as t, expire } from '../cache/next-cache';",
+      "import * as cache from 'next/cache';",
+      "import type { TagOf } from './tags';",
+      "const lazy = await import('next/cache');",
+    ].join('\n');
+    expect(importBindingsOf(source, 'a.ts')).toEqual([
+      { specifier: '../cache/next-cache', imported: 'tagScope', local: 't' },
+      { specifier: '../cache/next-cache', imported: 'expire', local: 'expire' },
+      { specifier: 'next/cache', imported: '*', local: 'cache' },
+      { specifier: 'next/cache', imported: '*', local: '?' },
+    ]);
   });
 });

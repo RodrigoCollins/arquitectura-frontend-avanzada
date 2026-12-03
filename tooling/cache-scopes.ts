@@ -18,6 +18,11 @@ export interface CacheScopeSite {
    * destructured object (a component's props), or `?` for one it cannot name (a rest element).
    */
   readonly params: readonly string[];
+  /**
+   * Inside another function: the variables it captures from there are serialized into its key
+   * too (`use cache` reference, "Cache keys"), and no parameter list shows them.
+   */
+  readonly nested: boolean;
 }
 
 const CACHE_DIRECTIVE = /^use cache(?::.*)?$/;
@@ -68,17 +73,19 @@ export function cacheScopesIn(source: string, file: string): CacheScopeSite[] {
   const program = programOf(source, file);
   const found: CacheScopeSite[] = [];
   const moduleDirective = directiveOf(program['body']);
-  if (moduleDirective !== null) found.push({ name: '*', directive: moduleDirective, params: [] });
-  const visit = (value: unknown, name: string): void => {
+  if (moduleDirective !== null) {
+    found.push({ name: '*', directive: moduleDirective, params: [], nested: false });
+  }
+  const visit = (value: unknown, name: string, inFunction: boolean): void => {
     if (Array.isArray(value)) {
-      for (const item of value) visit(item, name);
+      for (const item of value) visit(item, name, inFunction);
       return;
     }
     if (typeof value !== 'object' || value === null) return;
     const node = value as Node;
     if (node.type === 'VariableDeclarator') {
       const id = node['id'] as Node;
-      visit(node['init'], id.type === 'Identifier' ? String(id['name']) : name);
+      visit(node['init'], id.type === 'Identifier' ? String(id['name']) : name, inFunction);
       return;
     }
     if (isFunction(node)) {
@@ -86,14 +93,20 @@ export function cacheScopesIn(source: string, file: string): CacheScopeSite[] {
       const own = id?.type === 'Identifier' ? String(id['name']) : name;
       const body = node['body'] as Node | undefined;
       const directive = body?.type === 'BlockStatement' ? directiveOf(body['body']) : null;
-      if (directive !== null)
-        found.push({ name: own, directive, params: paramNames(node['params']) });
-      visit(body, own);
+      if (directive !== null) {
+        found.push({
+          name: own,
+          directive,
+          params: paramNames(node['params']),
+          nested: inFunction,
+        });
+      }
+      visit(body, own, true);
       return;
     }
-    for (const key of Object.keys(node)) visit(node[key], name);
+    for (const key of Object.keys(node)) visit(node[key], name, inFunction);
   };
-  visit(program['body'], '?');
+  visit(program['body'], '?', false);
   return found;
 }
 
@@ -159,4 +172,50 @@ export function firstArgumentsOf(source: string, callee: string, file: string): 
   };
   visit(programOf(source, file));
   return found.sort((a, b) => a.start - b.start).map(({ value }) => value);
+}
+
+export interface ImportBinding {
+  readonly specifier: string;
+  /** The name the module exports: `*` for a namespace or a dynamic `import()`. */
+  readonly imported: string;
+  /** The name it gets here; `?` for a dynamic `import()`, whose result has no fixed name. */
+  readonly local: string;
+}
+
+/**
+ * Every value binding a module imports, static or dynamic (`import()` with a literal specifier),
+ * with the name it is given: so a renamed `tagScope as t`, or a namespace, can be refused.
+ */
+export function importBindingsOf(source: string, file: string): ImportBinding[] {
+  const bindings: ImportBinding[] = [];
+  const visit = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item);
+      return;
+    }
+    if (typeof value !== 'object' || value === null) return;
+    const node = value as Node;
+    if (node.type === 'ImportDeclaration' && node['importKind'] !== 'type') {
+      const specifier = String((node['source'] as Node)['value']);
+      for (const part of (node['specifiers'] as Node[] | undefined) ?? []) {
+        if (part['importKind'] === 'type') continue;
+        const local = String((part['local'] as Node)['name']);
+        const imported =
+          part.type === 'ImportNamespaceSpecifier'
+            ? '*'
+            : part.type === 'ImportDefaultSpecifier'
+              ? 'default'
+              : String((part['imported'] as Node)['name'] ?? (part['imported'] as Node)['value']);
+        bindings.push({ specifier, imported, local });
+      }
+      return;
+    }
+    if (node.type === 'ImportExpression') {
+      const specifier = literalOf(node['source'] as Node);
+      if (specifier !== null) bindings.push({ specifier, imported: '*', local: '?' });
+    }
+    for (const key of Object.keys(node)) visit(node[key]);
+  };
+  visit(programOf(source, file)['body']);
+  return bindings;
 }
