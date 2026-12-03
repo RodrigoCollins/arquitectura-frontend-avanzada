@@ -43,19 +43,19 @@ const fail = (code: 'INVALID_VALUE' | 'INVALID_PATTERN' | 'INVALID_LIMIT', messa
 };
 
 /**
- * A pattern must be anchored and stateless: with the `g` or `y` flag, `test` moves `lastIndex`,
- * and the same value passes and fails on alternate calls.
+ * A pattern has no flags: with `g` or `y`, `test` moves `lastIndex` and the same value passes and
+ * fails on alternate calls, and any flag changes what the pattern accepts while the released
+ * description pins only its source. It is anchored with `^` and `$` for the reader; the value is
+ * tested against `^(?:source)$` anyway, so `/^a|b$/` cannot accept `axyz`.
  */
-function checkPattern(pattern: RegExp): void {
-  if (pattern.global || pattern.sticky) {
-    fail(
-      'INVALID_PATTERN',
-      `/${pattern.source}/${pattern.flags} keeps state: drop the g and y flag`,
-    );
+function anchored(pattern: RegExp): RegExp {
+  if (pattern.flags !== '') {
+    fail('INVALID_PATTERN', `/${pattern.source}/${pattern.flags} has flags: drop them`);
   }
   if (!pattern.source.startsWith('^') || !pattern.source.endsWith('$')) {
     fail('INVALID_PATTERN', `/${pattern.source}/ must be anchored with ^ and $`);
   }
+  return new RegExp(`^(?:${pattern.source})$`);
 }
 
 function checkLimit(name: string, value: number, max: number): void {
@@ -95,7 +95,8 @@ export function choice<const V extends string>(values: readonly V[], fallback: V
 }
 
 function tokenTest(pattern: RegExp, maxLength: number): (value: string) => boolean {
-  return (value) => value.length <= maxLength && UNRESERVED.test(value) && pattern.test(value);
+  const whole = anchored(pattern);
+  return (value) => value.length <= maxLength && UNRESERVED.test(value) && whole.test(value);
 }
 
 /** One string of a pattern, at most `maxLength` long; the empty string is none, the default. */
@@ -103,7 +104,6 @@ export function token(spec: {
   readonly pattern: RegExp;
   readonly maxLength: number;
 }): Kind<string> {
-  checkPattern(spec.pattern);
   checkLimit('maxLength', spec.maxLength, MAX_VALUE_LENGTH);
   const valid = tokenTest(spec.pattern, spec.maxLength);
   const accepts = (value: unknown): value is string =>
@@ -132,10 +132,12 @@ export function tokenSet(spec: {
   readonly maxLength: number;
   readonly maxItems: number;
 }): Kind<readonly string[]> {
-  checkPattern(spec.pattern);
   checkLimit('maxLength', spec.maxLength, MAX_VALUE_LENGTH);
   checkLimit('maxItems', spec.maxItems, MAX_ITEMS);
-  const valid = tokenTest(spec.pattern, spec.maxLength);
+  // An item is never empty: `a,,b` and a trailing comma are not lists this kind writes.
+  const tokenOf = tokenTest(spec.pattern, spec.maxLength);
+  const valid = (item: unknown): item is string =>
+    typeof item === 'string' && item !== '' && tokenOf(item);
   const canonical = (items: readonly string[]): readonly string[] =>
     Object.freeze([...new Set(items)].sort());
   const maxLength = spec.maxItems * spec.maxLength + spec.maxItems - 1;
@@ -153,16 +155,19 @@ export function tokenSet(spec: {
       // The length first: a list of any size is never split.
       if (raw.length > maxLength) return undefined;
       const items = raw.split(',');
-      if (!items.every((item) => item !== '' && valid(item))) return undefined;
+      if (!items.every(valid)) return undefined;
       const set = canonical(items);
       return set.length > spec.maxItems ? undefined : set;
     },
     format: (value: readonly string[]) => canonical(value).join(','),
-    accepts: (value: unknown): value is readonly string[] =>
-      Array.isArray(value) &&
-      value.length <= spec.maxItems &&
-      value.every((item) => typeof item === 'string' && valid(item)) &&
-      new Set(value).size === value.length,
+    accepts(value: unknown): value is readonly string[] {
+      if (!Array.isArray(value) || value.length > spec.maxItems) return false;
+      // By index, never `every`: `every` skips the hole of `[, 'a']`, which would write `a,`.
+      for (let index = 0; index < value.length; index += 1) {
+        if (!Object.hasOwn(value, index) || !valid(value[index])) return false;
+      }
+      return new Set(value).size === value.length;
+    },
     canonical,
   });
 }

@@ -61,10 +61,12 @@ function chainOf(latest: UrlVersion): readonly UrlVersion[] {
 export function formatQuery(version: UrlVersion, state: Readonly<Record<string, unknown>>): string {
   const pieces: string[] = [];
   for (const [key, kind] of Object.entries(version.fields)) {
-    if (!kind.accepts(state[key])) {
+    // Read once: a getter cannot answer one value to the check and another to `format`.
+    const value = state[key];
+    if (!kind.accepts(value)) {
       throw new UrlStateError(`INVALID_STATE: ${key} is not a value of version ${version.version}`);
     }
-    const text = kind.format(state[key]);
+    const text = kind.format(value);
     if (text !== kind.format(kind.default)) pieces.push(`${key}=${text}`);
   }
   if (pieces.length === 0) return '';
@@ -84,8 +86,11 @@ function decodePart(part: string): string | null {
   }
 }
 
-/** The parameters of a query, or the one issue that makes it unreadable as a whole. */
-function readQuery(search: unknown): Params | UrlIssue {
+/**
+ * The parameters of a query and the pieces it dropped, or the one issue that makes it unreadable
+ * as a whole. Empty pieces (`a=1&&b=2`) count towards `MAX_PARAMS` and are skipped.
+ */
+function readQuery(search: unknown): { params: Params; issues: UrlIssue[] } | UrlIssue {
   if (typeof search !== 'string') return { code: 'MALFORMED' };
   const text = search.startsWith('?') ? search.slice(1) : search;
   // Both limits before any work that grows with the input.
@@ -93,15 +98,17 @@ function readQuery(search: unknown): Params | UrlIssue {
   const pieces = text === '' ? [] : text.split('&');
   if (pieces.length > MAX_PARAMS) return { code: 'TOO_MANY_PARAMS' };
   const params: Params = new Map();
+  const issues: UrlIssue[] = [];
   for (const piece of pieces) {
     if (piece === '') continue;
     const equals = piece.indexOf('=');
     const key = decodePart(equals === -1 ? piece : piece.slice(0, equals));
     const value = decodePart(equals === -1 ? '' : piece.slice(equals + 1));
-    if (key === null || value === null) return { code: 'MALFORMED' };
-    params.set(key, [...(params.get(key) ?? []), value]);
+    // A broken escape (`100%`, often in a parameter of someone else) drops its piece only.
+    if (key === null || value === null) issues.push({ code: 'MALFORMED' });
+    else params.set(key, [...(params.get(key) ?? []), value]);
   }
-  return params;
+  return { params, issues };
 }
 
 /** Reads the query version a link was written in: no `v` is version 1, which had none. */
@@ -122,8 +129,29 @@ export function createUrlCodec<F extends Fields>(
   options: { readonly maxLength?: number } = {},
 ): UrlCodec<F> {
   const chain = chainOf(latest);
+  chain.forEach(({ version }, index) => {
+    if (version !== index + 1) {
+      throw new UrlDefinitionError(
+        'INVALID_MIGRATION',
+        `the versions must count from 1 through their migrations, and version ${version} is number ${index + 1}`,
+      );
+    }
+  });
   const limit = options.maxLength ?? DEFAULT_MAX_LENGTH;
+  // What it writes, it must read: no limit over the decoder's, no more pieces than it reads.
+  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_INPUT_LENGTH) {
+    throw new UrlDefinitionError(
+      'INVALID_LIMIT',
+      `maxLength ${limit} is not an integer from 1 to ${MAX_INPUT_LENGTH}, the longest query decode reads`,
+    );
+  }
   const fields = Object.entries(latest.fields);
+  if (fields.length + 1 > MAX_PARAMS) {
+    throw new UrlDefinitionError(
+      'TOO_MANY_PARAMS',
+      `version ${latest.version} has ${fields.length} fields; with v, a query holds at most ${MAX_PARAMS} pieces`,
+    );
+  }
   const maxLength =
     (latest.version === 1 ? -1 : `${VERSION_KEY}=${latest.version}`.length) +
     fields.reduce((sum, [key, kind]) => sum + 1 + key.length + 1 + kind.maxLength, 0);
@@ -144,12 +172,12 @@ export function createUrlCodec<F extends Fields>(
     });
 
   const decode = (search: string): Decoded<FieldsState<F>> => {
-    const params = readQuery(search);
-    if (!(params instanceof Map)) return fallback(null, [params]);
+    const query = readQuery(search);
+    if (!('params' in query)) return fallback(null, [query]);
+    const { params, issues } = query;
     const version = versionOf(params, latest.version);
-    if (typeof version !== 'number') return fallback(null, [version]);
+    if (typeof version !== 'number') return fallback(null, [...issues, version]);
     const written = chain[version - 1] as UrlVersion;
-    const issues: UrlIssue[] = [];
     const read: Record<string, unknown> = {};
     for (const [key, kind] of Object.entries(written.fields)) {
       const values = params.get(key);
@@ -162,20 +190,20 @@ export function createUrlCodec<F extends Fields>(
       read[key] = parsed === undefined ? kind.default : parsed;
     }
     for (const _ of params.keys()) issues.push({ code: 'UNKNOWN_PARAM' });
-    let state: Readonly<Record<string, unknown>> = read;
-    for (const next of chain.slice(version)) {
-      let migrated: unknown;
-      try {
+    let state: Readonly<Record<string, unknown>> | null = read;
+    // What a migration answers is untrusted down to its getters: a throw anywhere, in `up` or
+    // in reading its answer, is MIGRATION_FAILED, never an exception out of `decode`.
+    try {
+      for (const next of chain.slice(version)) {
         const up = next.migrate?.up as ((state: unknown) => unknown) | undefined;
-        migrated = up === undefined ? null : up(state);
-      } catch {
-        migrated = null;
+        state = up === undefined ? null : stateFrom(next.fields, up(state));
+        if (state === null) break;
       }
-      const checked = stateFrom(next.fields, migrated);
-      if (checked === null) return fallback(version, [...issues, { code: 'MIGRATION_FAILED' }]);
-      state = checked;
+    } catch {
+      state = null;
     }
-    const final = stateFrom(latest.fields, state) as FieldsState<F>;
+    const final = state === null ? null : stateFrom(latest.fields, state);
+    if (final === null) return fallback(version, [...issues, { code: 'MIGRATION_FAILED' }]);
     return Object.freeze({
       state: final,
       version,

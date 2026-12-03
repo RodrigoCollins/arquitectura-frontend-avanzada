@@ -9,7 +9,8 @@ export type UrlDefinitionCode =
   | 'INVALID_VERSION'
   | 'INVALID_MIGRATION'
   | 'DEFAULTS_DRIFT'
-  | 'TOO_LONG';
+  | 'TOO_LONG'
+  | 'TOO_MANY_PARAMS';
 
 export class UrlDefinitionError extends Error {
   override readonly name = 'UrlDefinitionError';

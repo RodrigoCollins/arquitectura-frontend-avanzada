@@ -56,12 +56,24 @@ describe('token', () => {
     expect(block.accepts(['hero-1'])).toBe(false);
   });
 
-  it('refuses at definition a pattern a URL would have to escape or that keeps state', () => {
+  it('never accepts a value with a character a URL would escape, whatever the pattern allows', () => {
     expect(() => token({ pattern: /^[a-z ]+$/, maxLength: 8 }).parse('a b')).not.toThrow();
     expect(token({ pattern: /^[a-z ]+$/, maxLength: 8 }).parse('a b')).toBeUndefined();
     expect(() => token({ pattern: /^[a-z]+$/g, maxLength: 8 })).toThrow(/INVALID_PATTERN|flag/);
     expect(() => token({ pattern: /[a-z]+/, maxLength: 8 })).toThrow(/anchored/);
     expect(() => token({ pattern: BLOCK_ID, maxLength: 0 })).toThrow(UrlDefinitionError);
+  });
+
+  it('refuses at definition any flag: the released description pins the source only', () => {
+    expect(() => token({ pattern: /^[a-z]+$/i, maxLength: 8 })).toThrow(/INVALID_PATTERN/);
+    expect(() => token({ pattern: /^[a-z]+$/u, maxLength: 8 })).toThrow(/INVALID_PATTERN/);
+  });
+
+  it('tests the whole value even when the pattern only looks anchored', () => {
+    const loose = token({ pattern: /^a|b$/, maxLength: 8 });
+    expect(loose.parse('a')).toBe('a');
+    expect(loose.parse('axyz')).toBeUndefined();
+    expect(loose.parse('xyzb')).toBeUndefined();
   });
 });
 
@@ -85,6 +97,15 @@ describe('tokenSet', () => {
     expect(select.format(['quote-1', 'grid-1', 'quote-1'])).toBe('grid-1,quote-1');
     expect(select.canonical(['b', 'a'])).toEqual(['a', 'b']);
     expect(select.maxLength).toBe(3 * 64 + 2);
+  });
+
+  it('accepts no array with a hole or an empty item: each would write a query it cannot read', () => {
+    // biome-ignore lint/suspicious/noSparseArray: the hole is the case under test
+    expect(select.accepts([, 'grid-1'])).toBe(false);
+    expect(select.accepts(['', 'grid-1'])).toBe(false);
+    const loose = tokenSet({ pattern: /^[a-z]*$/, maxLength: 4, maxItems: 3 });
+    expect(loose.accepts([''])).toBe(false);
+    expect(loose.parse(',a')).toBeUndefined();
   });
 
   it('accepts only arrays of valid, distinct items within its size', () => {
