@@ -1,6 +1,7 @@
 import type { CartLine } from '@afa/cart';
 import { createReceiver, memoryDocStore } from '@afa/sync';
 import { fakeClock, simulatedNetwork } from '@afa/sync/testing';
+import { silentTracer } from '@afa/telemetry/testing';
 import fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
 import { memoryStorage } from './__testing__/memory-storage';
@@ -49,6 +50,7 @@ describe('tabs of one browser, opened, closed and offline in any order', () => {
             syncCart: (request) => network.send(request),
             clock,
             random: () => 0.5,
+            tracer: silentTracer(),
             newId: () => {
               ids += 1;
               return `id-${ids}`;

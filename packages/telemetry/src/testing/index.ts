@@ -1,5 +1,12 @@
 /** Test support of the telemetry core: an exporter that keeps what it receives, a clock the test moves and ids it can predict. */
-import type { Clock, Exporter, Ids, SpanRecord } from '../tracer';
+import {
+  type Clock,
+  createTracer,
+  type Exporter,
+  type Ids,
+  type SpanRecord,
+  type Tracer,
+} from '../tracer';
 
 export type MemoryExporter = {
   readonly exporter: Exporter;
@@ -62,4 +69,14 @@ export function sequentialIds(): Ids {
   let next = 1;
   const hex = (length: number) => (next++).toString(16).padStart(length, '0');
   return { traceId: () => hex(32), spanId: () => hex(16) };
+}
+
+/** A tracer that records nothing: for a test about something else that needs one. */
+export function silentTracer(): Tracer {
+  return createTracer({
+    exporter: () => {},
+    clock: manualClock(),
+    ids: sequentialIds(),
+    sampleRate: 0,
+  });
 }

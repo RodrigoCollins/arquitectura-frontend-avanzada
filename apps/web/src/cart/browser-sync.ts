@@ -11,10 +11,12 @@ import {
   type Clock,
   createSyncEngine,
   LIMITS,
+  type Mutation,
   SAVED_SCHEMA,
   type SyncEngine,
   type Transport,
 } from '@afa/sync';
+import { formatTraceparent, type SpanContext, type Tracer } from '@afa/telemetry';
 import type { syncCart } from '../app/actions';
 
 /** The part of the Web Storage API the root uses: `localStorage` has it, and so does a fake. */
@@ -69,6 +71,53 @@ function mergeOutboxes(records: readonly unknown[]): unknown {
   return { schema: SAVED_SCHEMA, confirmed, pending };
 }
 
+/** What `mutate` answers: the mutation it queued, or the rule it breaks. */
+type Mutated = ReturnType<CartSync['mutate']>;
+
+/**
+ * The user's interactions with the cart, each one a span. A push carries mutations of several
+ * interactions, so it cannot be the child of one: it starts its own trace and links each
+ * interaction whose mutation it carries (OpenTelemetry's links, for a batch).
+ */
+export interface Interactions {
+  /** Runs `mutate` as the interaction `name` (`cart.add`) and remembers what it queued. */
+  run(name: string, mutate: () => Mutated): Mutated;
+}
+
+const keyOf = ({ clientId, seq }: Mutation<unknown>) => `${seq}@${clientId}`;
+
+function interactionsOf(tracer: Tracer) {
+  /** The span of each pending mutation, at most one outbox of them: the oldest is forgotten. */
+  const contexts = new Map<string, SpanContext>();
+  const interactions: Interactions = {
+    run(name, mutate) {
+      const span = tracer.startSpan(`interaction ${name}`);
+      const result = mutate();
+      if (result.ok && span.context.sampled) {
+        contexts.set(keyOf(result.value), span.context);
+        for (const key of contexts.keys()) {
+          if (contexts.size <= LIMITS.maxPending) break;
+          contexts.delete(key);
+        }
+      }
+      span.setAttributes({ 'afa.outcome': result.ok ? 'ok' : result.error.code });
+      span.end(result.ok ? 'ok' : 'unset');
+      return result;
+    },
+  };
+  return {
+    interactions,
+    linksOf: (mutations: readonly Mutation<unknown>[]) =>
+      mutations.flatMap((mutation) => contexts.get(keyOf(mutation)) ?? []),
+    settled: (mutations: readonly Mutation<unknown>[]) => {
+      for (const mutation of mutations) contexts.delete(keyOf(mutation));
+    },
+  };
+}
+
+/** The class of what a failed push threw, never its message (it may hold a URL). */
+const errorClass = (error: unknown) => (error instanceof Error ? error.name : typeof error);
+
 /**
  * The engine's transport over the Server Action. A code that retrying cannot change (the input,
  * the caller) refuses the batch; a server that failed, was busy or lost a race is retried. A
@@ -76,23 +125,56 @@ function mergeOutboxes(records: readonly unknown[]): unknown {
  */
 function transportOf(
   cartId: string,
-  push: (request: unknown) => Promise<SyncCartAnswer>,
+  push: (request: unknown, trace: string) => Promise<SyncCartAnswer>,
+  tracer: Tracer,
+  traced: ReturnType<typeof interactionsOf>,
+  confirmedVersion: () => number,
 ): Transport<readonly CartLine[], CartMutation, MutationError> {
   return async (mutations) => {
-    const answer = await push({ cartId, mutations });
-    if (answer.ok) return { status: 'answered', answer: answer.value };
+    const span = tracer.startSpan('sync.push', {
+      kind: 'client',
+      links: traced.linksOf(mutations),
+      attributes: { 'afa.sync.batch': mutations.length },
+    });
+    let answer: SyncCartAnswer;
+    try {
+      answer = await push({ cartId, mutations }, formatTraceparent(span.context));
+    } catch (error) {
+      span.setAttributes({ 'error.type': errorClass(error) });
+      span.end('error');
+      throw error;
+    }
+    span.setAttributes({ 'afa.outcome': answer.ok ? 'ok' : answer.error.code });
+    if (answer.ok) {
+      for (const outcome of answer.value.outcomes) {
+        if (outcome.status === 'rejected') {
+          span.addEvent('sync.rejected', { 'afa.outcome': outcome.error.code });
+        }
+      }
+      // The engine counts it in `resets`; the trace keeps it, sampled or not: the server lost state.
+      if (answer.value.snapshot.version < confirmedVersion()) {
+        tracer.record('sync.reset', { parent: span.context });
+      }
+      traced.settled(mutations);
+      span.end('ok');
+      return { status: 'answered', answer: answer.value };
+    }
     switch (answer.error.code) {
       case 'INVALID_INPUT':
       case 'UNAUTHENTICATED':
       case 'FORBIDDEN':
+        traced.settled(mutations);
+        span.end('unset');
         return { status: 'refused' };
       case 'RATE_LIMITED':
       case 'INTERNAL':
       case 'CONFLICT':
+        span.end('error');
         throw new Error(`syncCart answered ${answer.error.code}`);
       default: {
         const unreachable: never = answer.error;
         void unreachable;
+        span.end('error');
         throw new Error('syncCart answered a code this client does not know');
       }
     }
@@ -101,8 +183,9 @@ function transportOf(
 
 /**
  * The browser composition root of the cart sync: one cart id per browser, one engine per tab
- * (its own client id), the outbox in Web Storage, the `syncCart` action as transport. Every
- * capability is a parameter, so a test runs it with a `Map`, a fake clock and the server function
+ * (its own client id), the outbox in Web Storage, the `syncCart` action as transport, each push a
+ * span whose `traceparent` the action passes on (chapter 15). Every capability is a parameter,
+ * so a test runs it with a `Map`, a fake clock, an in-memory tracer and the server function
  * in-process. A storage the browser blocks leaves a cart that lives as long as the page.
  */
 export function browserCartSync({
@@ -111,13 +194,20 @@ export function browserCartSync({
   clock,
   random,
   newId,
+  tracer,
 }: {
   readonly storage: () => StorageLike;
-  readonly syncCart: (request: unknown) => Promise<SyncCartAnswer>;
+  readonly syncCart: (request: unknown, trace: string) => Promise<SyncCartAnswer>;
   readonly clock: Clock;
   readonly random: () => number;
   readonly newId: () => string;
-}): { readonly cartId: string; readonly clientId: string; readonly engine: CartSync } {
+  readonly tracer: Tracer;
+}): {
+  readonly cartId: string;
+  readonly clientId: string;
+  readonly engine: CartSync;
+  readonly interactions: Interactions;
+} {
   const read = (key: string): string | null => {
     try {
       return storage().getItem(key);
@@ -158,11 +248,13 @@ export function browserCartSync({
     // A blocked storage has no outbox to adopt.
   }
 
-  const engine = createSyncEngine<readonly CartLine[], CartMutation, MutationError>({
+  const traced = interactionsOf(tracer);
+  const engine: CartSync = createSyncEngine<readonly CartLine[], CartMutation, MutationError>({
     clientId,
     initial: [],
     apply: applyMutation,
-    transport: transportOf(cartId, push),
+    // The engine is read when an answer arrives, long after it is built.
+    transport: transportOf(cartId, push, tracer, traced, () => engine.view().confirmed.version),
     clock,
     random,
     persistence: {
@@ -203,5 +295,5 @@ export function browserCartSync({
       },
     },
   });
-  return { cartId, clientId, engine };
+  return { cartId, clientId, engine, interactions: traced.interactions };
 }

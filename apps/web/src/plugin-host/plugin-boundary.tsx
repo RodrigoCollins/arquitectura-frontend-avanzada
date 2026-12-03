@@ -1,8 +1,9 @@
 'use client';
 
 import { Component, type ReactNode } from 'react';
+import { browserTracer } from '../telemetry/browser-telemetry';
 import { PluginFallbackView } from './plugin-fallback-view';
-import { reportPluginFallback } from './report-plugin-fallback';
+import { pluginFallbackReporter } from './report-plugin-fallback';
 
 interface Props {
   readonly plugin: string;
@@ -40,7 +41,13 @@ export class PluginBoundary extends Component<Props, State> {
 
   override componentDidCatch(error: unknown): void {
     const { plugin, slot } = this.props;
-    reportPluginFallback({ plugin, slot, stage: 'client', message: messageOf(error) });
+    // In the browser: the page's tracer records it, sampled or not.
+    pluginFallbackReporter(browserTracer())({
+      plugin,
+      slot,
+      stage: 'client',
+      message: messageOf(error),
+    });
   }
 
   override render(): ReactNode {

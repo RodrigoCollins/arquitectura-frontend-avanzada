@@ -1,20 +1,12 @@
 'use client';
 
 import { CartContext, type CartPort } from '@afa/blocks-react/cart';
-import type { Clock } from '@afa/sync';
 import { type ReactNode, useEffect, useState } from 'react';
 import { syncCart } from '../app/actions';
+import { browserClock, browserTracer } from '../telemetry/browser-telemetry';
 import { browserCartSync, type CartSync } from './browser-sync';
 import { cartPortOf } from './cart-port';
 import { CartSyncContext } from './cart-sync-context';
-
-const browserClock: Clock = {
-  now: () => Date.now(),
-  after: (ms, run) => {
-    const timer = window.setTimeout(run, ms);
-    return () => window.clearTimeout(timer);
-  },
-};
 
 /**
  * The composition root of the browser runtime: the cart's sync engine over `localStorage` and
@@ -29,14 +21,15 @@ export function BrowserCart({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    const { engine } = browserCartSync({
+    const { engine, interactions } = browserCartSync({
       storage: () => window.localStorage,
       syncCart,
       clock: browserClock,
       random: Math.random,
       newId: () => crypto.randomUUID(),
+      tracer: browserTracer(),
     });
-    setCart({ engine, port: cartPortOf(engine) });
+    setCart({ engine, port: cartPortOf(engine, interactions) });
     const sync = () => {
       if (document.visibilityState === 'visible') engine.sync();
     };

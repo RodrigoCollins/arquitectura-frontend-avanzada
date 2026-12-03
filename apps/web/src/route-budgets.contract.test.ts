@@ -14,11 +14,14 @@ const ROUTE_BUDGETS: Readonly<Record<string, number>> = {
   // adapters) adds about 9 KB on each route: 20 KiB, with room for one more version.
   // 28 KiB from chapter 11: the cart sync (the engine and its browser root, in the root layout)
   // adds about 5.4 KB on each route, / from 19,156 B to 24,529 B; about 4 KB of room is left.
-  '/': 28_672,
-  '/care': 28_672,
+  // 32 KiB from chapter 15: the browser's tracer, its beacon and the traced push add about 6 KB
+  // on each route, / from 24,529 B to 30,789 B. The OpenTelemetry browser SDK would add 48 KB.
+  '/': 32_768,
+  '/care': 32_768,
   // The checkout: no workspace URL, no plugins; the cart sync and its island. 20 KiB in
   // chapter 11; 17 KiB from chapter 13, when the ratchet found 7,012 B of room: it ships 13,468 B.
-  '/cart': 17_408,
+  // 20 KiB again from chapter 15: the tracer adds about 6 KB here too, to 19,482 B.
+  '/cart': 20_480,
 };
 
 /**

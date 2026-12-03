@@ -1,6 +1,7 @@
 import type { CartLine } from '@afa/cart';
 import { createReceiver, memoryDocStore } from '@afa/sync';
 import { fakeClock } from '@afa/sync/testing';
+import { silentTracer } from '@afa/telemetry/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { memoryStorage } from './__testing__/memory-storage';
 import {
@@ -38,6 +39,7 @@ const make = (
     syncCart,
     clock,
     random: () => 0.5,
+    tracer: silentTracer(),
     newId: () => {
       ids += 1;
       return `id-${ids}`;
