@@ -6,6 +6,7 @@ import {
   admitToolCalls,
   composePage,
   copyModelInput,
+  createDraft,
   GENERATIVE_LIMITS,
   type GenerativeRejection,
 } from './generative';
@@ -292,3 +293,43 @@ describe('composePage: a draft page and its audit', () => {
 function limitKey(limit: string): 'maxChars' | 'maxDepth' | 'maxValues' {
   return limit === 'chars' ? 'maxChars' : limit === 'depth' ? 'maxDepth' : 'maxValues';
 }
+
+describe('createDraft: a page a model fills one call at a time, across turns', () => {
+  it('admits calls into one page, keeps the order and the audit, and counts the limit across turns', async () => {
+    const draft = createDraft(exampleRegistry, { limits: { ...GENERATIVE_LIMITS, maxBlocks: 2 } });
+    await expect(draft.admit(hero('One'))).resolves.toMatchObject({
+      ok: true,
+      value: { type: 'hero' },
+    });
+    await expect(draft.admit({ name: 'block_nope', input: {} })).resolves.toMatchObject({
+      ok: false,
+      error: { kind: 'unknown-tool' },
+    });
+    await draft.admit(hero('Two'));
+    await expect(draft.admit(hero('Three'))).resolves.toEqual({
+      ok: false,
+      error: { kind: 'too-many-blocks', max: 2 },
+    });
+    expect(draft.result()).toEqual({
+      page: {
+        blocks: [
+          { type: 'hero', version: 1, props: { title: 'One' } },
+          { type: 'hero', version: 1, props: { title: 'Two' } },
+        ],
+      },
+      rejections: [
+        { index: 1, error: { kind: 'unknown-tool', tool: 'block_nope' } },
+        { index: 3, error: { kind: 'too-many-blocks', max: 2 } },
+      ],
+    });
+  });
+
+  it(`reads at most maxCalls calls, then refuses every other one`, async () => {
+    const draft = createDraft(exampleRegistry, { limits: { ...GENERATIVE_LIMITS, maxCalls: 1 } });
+    await draft.admit(hero('One'));
+    await expect(draft.admit(hero('Two'))).resolves.toEqual({
+      ok: false,
+      error: { kind: 'too-many-calls', max: 1 },
+    });
+  });
+});

@@ -37,6 +37,8 @@ export type GenerativeRejection =
   /** Not JSON-shaped data: a function, a class instance, a getter that throws. */
   | { readonly kind: 'not-data'; readonly detail: string }
   | { readonly kind: 'too-many-blocks'; readonly max: number }
+  /** The draft read `maxCalls` calls already: a model that keeps calling is not read any more. */
+  | { readonly kind: 'too-many-calls'; readonly max: number }
   /** The registry refused the props: the fallback's reason, without the raw input. */
   | { readonly kind: 'rejected'; readonly reason: FallbackReason };
 
@@ -176,31 +178,6 @@ export async function admitToolCall<D extends AnyBlockDefinition>(
 
 export type AdmittedCall<D extends AnyBlockDefinition> = { readonly index: number } & Admitted<D>;
 
-/**
- * A model turn admitted block by block, in the order the model wrote it. Each block is yielded as
- * soon as the registry accepts it, so a renderer can stream it while the model is still writing.
- * At most `maxBlocks` are admitted, and at most `maxCalls` calls are read at all.
- */
-export async function* admitToolCalls<D extends AnyBlockDefinition>(
-  registry: Registry<D>,
-  calls: Iterable<unknown> | AsyncIterable<unknown>,
-  limits: GenerativeLimits = GENERATIVE_LIMITS,
-): AsyncGenerator<AdmittedCall<D>, void, undefined> {
-  let index = 0;
-  let admitted = 0;
-  for await (const call of calls) {
-    if (index >= limits.maxCalls) return;
-    if (admitted >= limits.maxBlocks) {
-      yield { index, ok: false, error: { kind: 'too-many-blocks', max: limits.maxBlocks } };
-    } else {
-      const result = await admitToolCall(registry, call, limits);
-      if (result.ok) admitted += 1;
-      yield { index, ...result };
-    }
-    index += 1;
-  }
-}
-
 export interface ComposeOptions {
   readonly limits?: GenerativeLimits;
   /** Called once per rejection (log, metric, trace). Errors it throws are swallowed. */
@@ -213,8 +190,90 @@ export interface ComposeOptions {
 export interface DraftPage<D extends AnyBlockDefinition> {
   /** A page the content source can store as a draft: only blocks the registry accepted. */
   readonly page: { readonly blocks: readonly ResolvedBlockOf<D>[] };
-  /** Every call that did not become a block, by its position in the turn. */
+  /** Every call that did not become a block, by its position among the calls. */
   readonly rejections: readonly { readonly index: number; readonly error: GenerativeRejection }[];
+}
+
+export interface Draft<D extends AnyBlockDefinition> {
+  /** Admits one call into the page, or rejects it. Never throws or rejects. */
+  admit(call: unknown): Promise<Admitted<D>>;
+  /** The page so far, in the order the calls were made, and the audit. */
+  result(): DraftPage<D>;
+}
+
+/**
+ * A page a model fills one tool call at a time, across the turns of an agent loop. The limits
+ * hold for the whole draft, not for one turn: a model that splits its calls over many turns gets
+ * no more blocks. A slot is taken before the registry is awaited, so calls admitted at once cannot
+ * pass `maxBlocks` together, and the page keeps the order of the calls, not of their answers.
+ */
+export function createDraft<D extends AnyBlockDefinition>(
+  registry: Registry<D>,
+  options: ComposeOptions = {},
+): Draft<D> {
+  const limits = options.limits ?? GENERATIVE_LIMITS;
+  const blocks: { readonly index: number; readonly block: ResolvedBlockOf<D> }[] = [];
+  const rejections: { readonly index: number; readonly error: GenerativeRejection }[] = [];
+  let calls = 0;
+  let taken = 0;
+  const reject = (index: number, error: GenerativeRejection): Admitted<D> => {
+    const rejection = { index, error };
+    rejections.push(rejection);
+    try {
+      options.onRejection?.(rejection);
+    } catch {
+      // The audit is a side channel: a failing logger never changes the page.
+    }
+    return { ok: false, error };
+  };
+  return {
+    async admit(call) {
+      const index = calls;
+      calls += 1;
+      if (index >= limits.maxCalls) {
+        return reject(index, { kind: 'too-many-calls', max: limits.maxCalls });
+      }
+      if (taken >= limits.maxBlocks) {
+        return reject(index, { kind: 'too-many-blocks', max: limits.maxBlocks });
+      }
+      taken += 1;
+      const result = await admitToolCall(registry, call, limits);
+      if (!result.ok) {
+        taken -= 1;
+        return reject(index, result.error);
+      }
+      blocks.push({ index, block: result.value });
+      return result;
+    },
+    result() {
+      const ordered = [...blocks].sort((a, b) => a.index - b.index);
+      return {
+        page: { blocks: ordered.map(({ block }) => block) },
+        rejections: [...rejections].sort((a, b) => a.index - b.index),
+      };
+    },
+  };
+}
+
+/**
+ * A model turn admitted block by block, in the order the model wrote it. Each block is yielded as
+ * soon as the registry accepts it, so a renderer can stream it while the model is still writing.
+ * At most `maxBlocks` are admitted, and at most `maxCalls` calls are read at all: past it the
+ * stream is not read any further.
+ */
+export async function* admitToolCalls<D extends AnyBlockDefinition>(
+  registry: Registry<D>,
+  calls: Iterable<unknown> | AsyncIterable<unknown>,
+  options: ComposeOptions = {},
+): AsyncGenerator<AdmittedCall<D>, void, undefined> {
+  const maxCalls = (options.limits ?? GENERATIVE_LIMITS).maxCalls;
+  const draft = createDraft(registry, options);
+  let index = 0;
+  for await (const call of calls) {
+    if (index >= maxCalls) return;
+    yield { index, ...(await draft.admit(call)) };
+    index += 1;
+  }
 }
 
 /** A model turn as a draft page and its audit. Nothing here publishes: an editor does. */
@@ -223,20 +282,13 @@ export async function composePage<D extends AnyBlockDefinition>(
   calls: Iterable<unknown> | AsyncIterable<unknown>,
   options: ComposeOptions = {},
 ): Promise<DraftPage<D>> {
-  const blocks: ResolvedBlockOf<D>[] = [];
-  const rejections: { index: number; error: GenerativeRejection }[] = [];
-  for await (const result of admitToolCalls(registry, calls, options.limits)) {
-    if (result.ok) {
-      blocks.push(result.value);
-      continue;
-    }
-    const rejection = { index: result.index, error: result.error };
-    rejections.push(rejection);
-    try {
-      options.onRejection?.(rejection);
-    } catch {
-      // The audit is a side channel: a failing logger never changes the page.
-    }
+  const draft = createDraft(registry, options);
+  const maxCalls = (options.limits ?? GENERATIVE_LIMITS).maxCalls;
+  let index = 0;
+  for await (const call of calls) {
+    if (index >= maxCalls) break;
+    await draft.admit(call);
+    index += 1;
   }
-  return { page: { blocks }, rejections };
+  return draft.result();
 }

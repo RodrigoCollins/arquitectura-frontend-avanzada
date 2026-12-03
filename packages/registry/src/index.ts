@@ -35,6 +35,8 @@ export {
   type ComposeOptions,
   composePage,
   copyModelInput,
+  createDraft,
+  type Draft,
   type DraftPage,
   GENERATIVE_LIMITS,
   type GenerativeLimits,
