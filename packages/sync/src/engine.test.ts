@@ -120,6 +120,23 @@ describe('createSyncEngine: local first', () => {
     expect(new Set(views).size).toBe(views.length);
     expect(views).not.toContain(counter.view());
   });
+  it('keeps the same state object while only the status changes: a memo keyed on it holds', async () => {
+    const clock = fakeClock();
+    const list = createSyncEngine<readonly number[], number, never>({
+      clientId: 'tab-1',
+      initial: [],
+      apply: (items, item) => ({ ok: true, value: [...items, item] }),
+      transport: () => Promise.reject(new Error('offline')),
+      clock,
+      random: () => 0.5,
+    });
+    list.mutate(1);
+    const pushing = list.view();
+    await clock.advance(1);
+    expect(list.view().status).toBe('waiting');
+    expect(list.view()).not.toBe(pushing);
+    expect(list.view().state).toBe(pushing.state);
+  });
 });
 
 describe('createSyncEngine: an unreliable network', () => {
