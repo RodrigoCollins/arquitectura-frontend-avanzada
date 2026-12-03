@@ -51,6 +51,25 @@ describe('packageNameOf', () => {
 });
 
 describe('undeclaredImports', () => {
+  it('lets the build config at a package root import its dev dependencies, and nothing deeper', () => {
+    const ws = workspace([
+      pkg(
+        '@afa/remote',
+        'apps/remote',
+        {
+          'vite.config.ts': "import { defineConfig } from 'vite';",
+          'src/vite.config.ts': "import { defineConfig } from 'vite';",
+          'src/blocks.ts': "import { build } from 'vite';",
+        },
+        { devDependencies: ['vite'] },
+      ),
+    ]);
+    expect(undeclaredImports(ws)).toEqual([
+      'apps/remote/src/vite.config.ts imports vite, which @afa/remote declares only in devDependencies',
+      'apps/remote/src/blocks.ts imports vite, which @afa/remote declares only in devDependencies',
+    ]);
+  });
+
   it('finds a package a module imports without declaring it: a phantom dependency', () => {
     const ws = workspace([
       pkg('@afa/views', 'packages/views', {

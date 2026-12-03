@@ -43,6 +43,10 @@ export interface WorkspaceImport {
 export const isTestFile = (path: string): boolean =>
   /\.test(-d)?\.tsx?$/.test(path) || /(^|\/)(__testing__|testing)\//.test(path);
 
+/** A build tool's config at a package root (`apps/remote/vite.config.ts`): it runs at build time. */
+const isBuildConfig = (pkg: WorkspacePackage, path: string): boolean =>
+  path.startsWith(`${pkg.dir}/`) && /^[a-z-]+\.config\.ts$/.test(path.slice(pkg.dir.length + 1));
+
 /** The package a bare specifier names: `@scope/name` or `name`, without its subpath. */
 export function packageNameOf(specifier: string): string {
   const parts = specifier.split('/');
@@ -61,8 +65,9 @@ const importsIn = (pkg: WorkspacePackage) =>
  * Every bare import a package's manifest does not declare. npm hoists every dependency of the
  * workspace to the root `node_modules`, so such an import resolves today and breaks the day the
  * package that does declare it drops it. A source module may import `dependencies` and
- * `peerDependencies`; a test also its `devDependencies` and the root's (the shared tools). The
- * root's modules (the tooling) are all tools, and may import any workspace package.
+ * `peerDependencies`; a test also its `devDependencies` and the root's (the shared tools), and a
+ * build config at the package's root its own `devDependencies` (the bundler a remote builds
+ * with). The root's modules (the tooling) are all tools, and may import any workspace package.
  */
 export function undeclaredImports(workspace: Workspace): string[] {
   const workspaceNames = new Set(workspace.packages.map(({ name }) => name));
@@ -78,6 +83,7 @@ export function undeclaredImports(workspace: Workspace): string[] {
       if (name === pkg.name || runtime.has(name)) continue;
       if (isRoot && workspaceNames.has(name)) continue;
       if ((isRoot || isTestFile(file)) && (dev.has(name) || tools.has(name))) continue;
+      if (isBuildConfig(pkg, file) && dev.has(name)) continue;
       findings.push(
         dev.has(name)
           ? `${file} imports ${name}, which ${pkg.name} declares only in devDependencies`

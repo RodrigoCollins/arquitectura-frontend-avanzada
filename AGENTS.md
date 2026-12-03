@@ -644,7 +644,8 @@ graph the modules write to the graph the repository declares (`loadWorkspace` an
 
 - Declared dependencies. A module imports only what its `package.json` declares: `dependencies`
   or `peerDependencies` in source, also `devDependencies` (its own and the root's shared tools)
-  in a test or test support (`*.test.ts`, `__testing__/`, `testing/`). npm hoists every
+  in a test or test support (`*.test.ts`, `__testing__/`, `testing/`), and its own
+  `devDependencies` in a build config at its root (`apps/reviews-remote/vite.config.ts`). npm hoists every
   dependency to the root `node_modules`, so an undeclared import resolves until the package that
   declares it drops it. The root's modules (`tooling/`, its config) may import its own
   `devDependencies` and any workspace package.
