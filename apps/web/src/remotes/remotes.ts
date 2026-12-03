@@ -14,6 +14,13 @@ import { loadRemote } from './load-remote';
  */
 export const REMOTES = [{ name: 'reviews' }] as const;
 
+// The namespaces are a definition, checked when this module loads (and so in `next build`), not
+// on the first page: two owners of one type throw NAMESPACE_TAKEN here.
+federateRegistry(
+  appRegistry,
+  REMOTES.map(({ name }) => ({ name, state: { status: 'unavailable', detail: 'not loaded yet' } })),
+);
+
 /** The cache tag of everything a remote rendered or resolved: `remote:reviews`. */
 export const remoteTag = (name: string) => `remote:${name}`;
 
@@ -52,9 +59,14 @@ async function compose(): Promise<PageFederation> {
 /**
  * The composition root of the remotes: once per server process, the registry of the page builder
  * federated with every remote it could load and admit, and their views. A remote that failed
- * stays out until the process restarts (see "Planned" in AGENTS.md).
+ * stays out until the process restarts, and a page prerendered without it until it renders again
+ * (see "Planned" in AGENTS.md).
  */
 export function pageFederation(): Promise<PageFederation> {
-  composition ??= compose();
+  composition ??= compose().catch((error: unknown) => {
+    // A composition that failed is not kept: the next render tries again.
+    composition = undefined;
+    throw error;
+  });
   return composition;
 }

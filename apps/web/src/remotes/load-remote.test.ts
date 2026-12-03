@@ -1,6 +1,7 @@
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import * as jsxRuntime from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
@@ -42,17 +43,26 @@ type Exposed = {
 
 describe('loadRemote', () => {
   it('loads ./blocks-v1 through the Module Federation runtime, on the host’s React and zod', async () => {
-    const loaded = await loadRemote('reviews', built.dir, host);
+    // The host's JSX runtime, marked: an element the remote creates with it says so.
+    const mark =
+      <A extends unknown[]>(make: (...args: A) => object) =>
+      (...args: A) => ({
+        ...make(...args),
+        fromHost: true,
+      });
+    const marked = { ...jsxRuntime, jsx: mark(jsxRuntime.jsx), jsxs: mark(jsxRuntime.jsxs) };
+    const shared = { ...hostShared, 'react/jsx-runtime': { version: '19.3.1', lib: () => marked } };
+    const loaded = await loadRemote('reviews', copyOfRemote('ready'), { ...host, shared });
     expect(loaded.status).toBe('ready');
     if (loaded.status !== 'ready') return;
     const { blocks, views } = loaded.module as Exposed;
     // One zod in the process: the remote's schema is an instance of the host's classes.
     expect(blocks[0]?.schema).toBeInstanceOf(z.ZodObject);
-    const View = views['reviews-summary'];
-    const html = renderToStaticMarkup(
-      View?.({ props: { title: 'Reviews', average: 4.5, count: 2, highlights: [] } }),
-    );
-    expect(html).toContain('4.5 out of 5, from 2 reviews');
+    const element = views['reviews-summary']?.({
+      props: { title: 'Reviews', average: 4.5, count: 2, highlights: [] },
+    });
+    expect((element as { fromHost?: boolean }).fromHost).toBe(true);
+    expect(renderToStaticMarkup(element)).toContain('4.5 out of 5, from 2 reviews');
   });
 
   it('answers unavailable for a remote with no folder configured', async () => {

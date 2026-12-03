@@ -649,28 +649,34 @@ support the App Router. The remote is built with Vite 8 and `@module-federation/
   definitions) and `views` (one Server Component per type). A change the host cannot read is a
   new expose served beside the old one, never an edit of `./blocks-v1`.
 - A remote owns the namespace of its name: `reviews` owns every type `reviews-*`, and nothing
-  else. `federateRegistry` throws `NAMESPACE_TAKEN` at module load when two namespaces overlap or
-  a local type is inside one.
-- Before any remote code runs, the host reads `mf-manifest.json` (`readManifest`: every asset a
-  file inside the remote's folder, no URL) and negotiates (`negotiate`): the entry is an ES
+  else. `federateRegistry` throws `NAMESPACE_TAKEN` when two namespaces overlap or a local type is
+  inside one, and `apps/web/src/remotes/remotes.ts` calls it when it loads, so `next build` fails
+  ("Failed to collect configuration"), never a page.
+- Before any remote code runs, the host reads `mf-manifest.json` (`readManifest`: the entry a file
+  at the root of the remote's folder, every declared asset a path inside it; this bounds what the
+  manifest says, not what the remote's code imports once it runs) and negotiates (`negotiate`):
+  the entry is an ES
   module, the expose exists, `react` and `react/jsx-runtime` are shared singletons the host's
   version satisfies, every other shared module is taken from the host or kept as the remote's
   own copy. The MF runtime alone would only warn about an out-of-range singleton
   (`mf-runtime.characterization.test.ts`).
 - After loading, the host admits the module whole or not at all: `admitRemoteBlocks` (the rules
   of a local block, through `defineBlock`, plus the namespace, a description and no loader;
-  every field read once into the host's own copy) and `admitRemoteViews` (one function per type).
+  every field read once into the host's own copy, the schema's `validate` included) and
+  `admitRemoteViews` (one function per type). A remote block whose schema answers props that are
+  not plain data falls back on its own, never the page (its result crosses a cache).
   Admission checks shape, not intent: a remote runs on the server with the server's privileges,
   so only remotes the team deploys are listed in `REMOTES` (`apps/web/src/remotes/remotes.ts`),
   each from a folder named by `AFA_REMOTE_<NAME>`, never from content or a request.
 - Every failure (no folder, a manifest it cannot read, a disagreement, an entry that throws or
   does not answer in 5 s, a module it does not admit) is a remote the page builder runs without:
   one `[remote-unavailable]` line, and each block of its namespace falls back as
-  `remote-unavailable` (a note in development, nothing in production). A detail names the class
-  or the system code of an error, never its message.
-- Loading a remote runs its code, and Module Federation's runtime reads the clock, which a
-  prerender allows only inside a cache scope: `resolveStoredBlocks` and `RemoteBlockView` are
-  `'use cache'` and tagged `remote:<name>`.
+  `remote-unavailable` (a note in development, nothing in production). A detail names a built-in
+  class or a system code (`kindOf`), never a message or a name the thrower chose.
+- `resolveStoredBlocks` and `RemoteBlockView` are `'use cache'` and tagged `remote:<name>`: a
+  release of a remote expires what it resolved and rendered by one tag, and loading a remote
+  (which calls `Date.now()` in Module Federation's runtime) stays inside a cache scope during a
+  prerender. A fallback inside them is reported when the entry is filled, not on each request.
 - The remote's own CI runs `blockContract` (`@afa/registry/testing`) on every block it exposes,
   the host's admission, and its built output (`build.contract.test.ts`: the manifest reads, it
   negotiates, no loaded file carries React, at most its byte budget). The host's CI resolves the
@@ -910,7 +916,10 @@ Known gaps, left for later on purpose; do not work around them in a block:
   with `revalidate` and `maxAgeMs` for Vite hosts; this host is not one.
 - Remotes: loaded from a local folder only. A remote over HTTP needs its files fetched and
   verified (a digest per release in `REMOTES`) before the runtime imports them.
-- Remotes: a remote that failed stays out until the process restarts: no retry.
+- Remotes: a remote that failed stays out of a running process: no retry (a composition that
+  threw is retried; one that loaded without the remote is kept). A page prerendered while the
+  remote was unavailable keeps its fallback until it renders again: a rebuild or a revalidation
+  of `remote:<name>`; a restart alone does not.
 - Remotes: no CSS. A remote's view uses the host's classes (`testimonial__*`), which no contract
   checks; a remote stylesheet would come through the manifest's `css` assets.
 - Remotes: no client islands. A remote's views are Server Components; an island would be

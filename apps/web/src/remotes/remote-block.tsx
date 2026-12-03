@@ -2,6 +2,7 @@ import { FALLBACK_TYPE, type FallbackBlock } from '@afa/registry';
 import { cacheLife, cacheTag } from 'next/cache';
 import { FallbackView } from '../page-builder/fallback-view';
 import { reportFallback } from '../page-builder/report-fallback';
+import { kindOf } from './kind-of';
 import { pageFederation, remoteTag } from './remotes';
 
 /**
@@ -37,10 +38,14 @@ export async function RemoteBlockView({
     if (View === undefined) throw new ReferenceError(`no view for ${type}`);
     return View({ props });
   } catch (error) {
-    const kind = error instanceof Error ? error.name : typeof error;
     const fallback: FallbackBlock = {
       type: FALLBACK_TYPE,
-      reason: { kind: 'remote-unavailable', type, remote, detail: `its view threw a ${kind}` },
+      reason: {
+        kind: 'remote-unavailable',
+        type,
+        remote,
+        detail: `its view threw a ${kindOf(error)}`,
+      },
       raw,
     };
     reportFallback(fallback);

@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { negotiate, type RemoteContract, readManifest } from '@afa/federation';
 import { createInstance } from '@module-federation/runtime';
 import type { SharedProvision } from './host-shared';
+import { kindOf } from './kind-of';
 
 export interface RemoteHost {
   readonly shared: SharedProvision;
@@ -26,17 +27,17 @@ export type LoadedRemote =
 const importEntry = (url: string): Promise<unknown> =>
   import(/* webpackIgnore: true */ /* turbopackIgnore: true */ url);
 
-/**
- * The class of a thrown value, or a system error's code (`ENOENT`), never its message: a message
- * may quote a token, a host or a path.
- */
-const kindOf = (error: unknown): string => {
-  if (!(error instanceof Error)) return typeof error;
-  const code = (error as { readonly code?: unknown }).code;
-  return typeof code === 'string' && /^E[A-Z]+$/.test(code) ? code : error.name;
-};
-
 class Unavailable extends Error {}
+
+/** The host's own reason, or the kind of what the remote's code threw. */
+function detailOf(error: unknown): string {
+  try {
+    if (error instanceof Unavailable) return error.message;
+  } catch {
+    // Not ours: `instanceof` threw on a proxy.
+  }
+  return `its entry failed to load: ${kindOf(error)}`;
+}
 
 async function manifestIn(dir: string): Promise<unknown> {
   let text: string;
@@ -111,9 +112,7 @@ export async function loadRemote(
     ]);
     return { status: 'ready', module };
   } catch (error) {
-    const detail =
-      error instanceof Unavailable ? error.message : `its entry failed to load: ${kindOf(error)}`;
-    return { status: 'unavailable', detail };
+    return { status: 'unavailable', detail: detailOf(error) };
   } finally {
     clearTimeout(timer);
   }
