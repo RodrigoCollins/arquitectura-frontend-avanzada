@@ -38,7 +38,8 @@
         "outputTokens": 260
       },
       "finish": "tool-calls",
-      "latencyMs": 3800
+      "latencyMs": 3800,
+      "request": "fc70a0c2"
     },
     {
       "text": "A hero for the knife; the other two tools do not exist.",
@@ -48,7 +49,8 @@
         "outputTokens": 40
       },
       "finish": "stop",
-      "latencyMs": 1250
+      "latencyMs": 1250,
+      "request": "eecb27ed"
     }
   ],
   "expected": {

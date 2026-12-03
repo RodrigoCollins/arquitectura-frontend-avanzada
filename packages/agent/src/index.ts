@@ -46,5 +46,6 @@ export {
   type Recording,
   recordingModel,
   replayModel,
+  requestFingerprint,
 } from './replay';
 export type { Result } from './result';

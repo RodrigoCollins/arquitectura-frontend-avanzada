@@ -26,7 +26,8 @@
         "outputTokens": 3200
       },
       "finish": "tool-calls",
-      "latencyMs": 9800
+      "latencyMs": 9800,
+      "request": "d2be6797"
     },
     {
       "text": "",
@@ -47,7 +48,8 @@
         "outputTokens": 90
       },
       "finish": "tool-calls",
-      "latencyMs": 2300
+      "latencyMs": 2300,
+      "request": "f681b2be"
     },
     {
       "text": "One customer quote about the board.",
@@ -57,7 +59,8 @@
         "outputTokens": 30
       },
       "finish": "stop",
-      "latencyMs": 1100
+      "latencyMs": 1100,
+      "request": "a2c6cc6f"
     }
   ],
   "expected": {

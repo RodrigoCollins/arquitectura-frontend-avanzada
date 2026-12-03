@@ -1,4 +1,4 @@
-import type { ModelPort, ModelTurn, ToolSpec } from './model';
+import type { ModelPort, ModelRequest, ModelTurn, ToolSpec } from './model';
 import { fingerprintOf } from './prompt';
 
 /** A clock the caller moves: tests and replays measure time without waiting for it. */
@@ -16,6 +16,8 @@ export type ManualClock = ReturnType<typeof manualClock>;
 
 export interface RecordedTurn extends ModelTurn {
   readonly latencyMs: number;
+  /** The fingerprint of the request this turn answered: what the model read before writing it. */
+  readonly request: string;
 }
 
 /**
@@ -34,22 +36,42 @@ export interface Recording {
   readonly turns: readonly RecordedTurn[];
 }
 
-/** A model that plays a recording back: the same turns, the same usage, the same latency. */
-export function replayModel(recording: Recording, clock: ManualClock): ModelPort {
+/**
+ * A model that plays a recording back: the same turns, the same usage, the same latency, and only
+ * to the same requests. A loop that changed what it sends (a rejection worded differently, a tool
+ * output that leaked into `system`) fails here, instead of passing on answers to other questions.
+ */
+export function replayModel(
+  recording: Recording,
+  clock: ManualClock,
+): ModelPort & { readonly problem: () => string | null } {
   let next = 0;
+  // The loop reads a port that throws as a failed model, so the reason is also kept here.
+  let problem: string | null = null;
+  const fail = (message: string): never => {
+    problem = message;
+    throw new RangeError(message);
+  };
   return {
     id: recording.model,
-    async complete() {
+    problem: () => problem,
+    async complete(request) {
       const turn = recording.turns[next];
       if (turn === undefined) {
         const count = recording.turns.length;
-        throw new RangeError(
+        return fail(
           `${recording.case}: the recording ends after ${count} turn${count === 1 ? '' : 's'}; record it again`,
+        );
+      }
+      const sent = requestFingerprint(request);
+      if (turn.request !== sent) {
+        fail(
+          `${recording.case}: turn ${next + 1} was recorded for request ${turn.request}, and the loop sent ${sent}; record it again`,
         );
       }
       next += 1;
       clock.advance(turn.latencyMs);
-      const { latencyMs: _, ...answer } = turn;
+      const { latencyMs: _, request: __, ...answer } = turn;
       return answer;
     },
   };
@@ -64,7 +86,7 @@ export function recordingModel(model: ModelPort, clock: { now(): number }) {
     async complete(request: Parameters<ModelPort['complete']>[0]) {
       const start = clock.now();
       const turn = await model.complete(request);
-      turns.push({ ...turn, latencyMs: clock.now() - start });
+      turns.push({ ...turn, latencyMs: clock.now() - start, request: requestFingerprint(request) });
       return turn;
     },
   } satisfies ModelPort & { readonly turns: readonly RecordedTurn[] };
@@ -78,6 +100,13 @@ function canonical(value: unknown): string {
     return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${canonical(item)}`).join(',')}}`;
   }
   return JSON.stringify(value) ?? 'null';
+}
+
+/** What the model reads in a request: the system prompt, the history and the tools. */
+export function requestFingerprint(request: ModelRequest): string {
+  return fingerprintOf(
+    canonical({ system: request.system, messages: request.messages, tools: request.tools }),
+  );
 }
 
 /** The fingerprint of a tool catalog. A recording made against another catalog is stale. */

@@ -6,6 +6,7 @@ import {
   type Recording,
   recordingModel,
   replayModel,
+  requestFingerprint,
 } from './replay';
 
 const request: ModelRequest = {
@@ -30,6 +31,7 @@ const recording: Recording = {
       usage: { inputTokens: 900, outputTokens: 120 },
       finish: 'tool-calls',
       latencyMs: 1_800,
+      request: requestFingerprint(request),
     },
   ],
 };
@@ -46,6 +48,24 @@ describe('replayModel: a recorded run, played back with its latency and usage', 
       finish: 'tool-calls',
     });
     expect(clock.now()).toBe(1_800);
+  });
+
+  it('fails when the loop sends the model something else than it was recorded with', async () => {
+    const model = replayModel(recording, manualClock());
+    const changed: ModelRequest = {
+      ...request,
+      messages: [{ role: 'user', text: 'Another page.' }],
+    };
+    await expect(model.complete(changed)).rejects.toThrow(
+      `winter-sale: turn 1 was recorded for request ${requestFingerprint(request)}, and the loop sent ${requestFingerprint(changed)}; record it again`,
+    );
+  });
+
+  it('fingerprints what the model reads, not the deadline of the step', () => {
+    expect(requestFingerprint({ ...request, timeoutMs: 5 })).toBe(requestFingerprint(request));
+    expect(requestFingerprint({ ...request, system: 'Other.' })).not.toBe(
+      requestFingerprint(request),
+    );
   });
 
   it('fails loudly past the end of the recording: a changed loop needs a new recording', async () => {
@@ -76,6 +96,7 @@ describe('recordingModel: a live model, recorded turn by turn', () => {
     await recorder.complete(request);
     expect(recorder.turns).toEqual([
       {
+        request: requestFingerprint(request),
         text: 'Done.',
         toolCalls: [],
         usage: { inputTokens: 10, outputTokens: 2 },

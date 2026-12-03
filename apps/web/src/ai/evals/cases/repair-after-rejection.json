@@ -27,7 +27,8 @@
         "outputTokens": 120
       },
       "finish": "tool-calls",
-      "latencyMs": 2600
+      "latencyMs": 2600,
+      "request": "119c0b57"
     },
     {
       "text": "",
@@ -49,7 +50,8 @@
         "outputTokens": 118
       },
       "finish": "tool-calls",
-      "latencyMs": 2400
+      "latencyMs": 2400,
+      "request": "d14b362c"
     },
     {
       "text": "A banner for the pan sale, with a link to the terms.",
@@ -59,7 +61,8 @@
         "outputTokens": 30
       },
       "finish": "stop",
-      "latencyMs": 1200
+      "latencyMs": 1200,
+      "request": "5d664bf4"
     }
   ],
   "expected": {

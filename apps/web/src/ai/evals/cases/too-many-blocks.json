@@ -114,7 +114,8 @@
         "outputTokens": 1400
       },
       "finish": "tool-calls",
-      "latencyMs": 8600
+      "latencyMs": 8600,
+      "request": "4905937c"
     },
     {
       "text": "Twelve banners; the last two were over the limit.",
@@ -124,7 +125,8 @@
         "outputTokens": 40
       },
       "finish": "stop",
-      "latencyMs": 1300
+      "latencyMs": 1300,
+      "request": "9e5b9b39"
     }
   ],
   "expected": {

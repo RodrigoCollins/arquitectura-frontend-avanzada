@@ -23,7 +23,8 @@
         "outputTokens": 58
       },
       "finish": "tool-calls",
-      "latencyMs": 2100
+      "latencyMs": 2100,
+      "request": "3bb2f2a7"
     },
     {
       "text": "",
@@ -62,7 +63,8 @@
         "outputTokens": 410
       },
       "finish": "tool-calls",
-      "latencyMs": 5200
+      "latencyMs": 5200,
+      "request": "b31f2296"
     },
     {
       "text": "A hero, a grid of enamel mugs and a customer quote.",
@@ -72,7 +74,8 @@
         "outputTokens": 36
       },
       "finish": "stop",
-      "latencyMs": 1400
+      "latencyMs": 1400,
+      "request": "3ff2d1c0"
     }
   ],
   "expected": {

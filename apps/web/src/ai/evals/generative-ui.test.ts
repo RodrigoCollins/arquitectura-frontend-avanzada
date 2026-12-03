@@ -56,6 +56,8 @@ describe(`generative UI evals (${LIVE ? 'live' : 'replayed'})`, () => {
         model,
         clock.now,
       );
+      const problem = LIVE ? null : (model as ReturnType<typeof replayModel>).problem();
+      if (problem !== null) throw new Error(`Forgotten: the replay stopped. ${problem}`);
       observations.push(observation);
       if (!LIVE && evalCase.expected) {
         expect(composed.draft.page.blocks.map((block) => block.type)).toEqual(
