@@ -265,7 +265,7 @@ npm run verify
 
 `npm run verify` ejecuta, de la comprobación más barata a la más cara: Biome (lint y formato),
 `tsc` sin emitir, Vitest (tests de comportamiento, de tipos con `expectTypeOf`, de propiedades con
-fast-check y de contrato) y `next build`. También tienes `npm run lint`, `npm run typecheck`,
+fast-check y de contrato) y el build: el remote de reseñas con Vite y la web con `next build`. También tienes `npm run lint`, `npm run typecheck`,
 `npm test` y `npm run build` por separado, y `npm run tokens` para regenerar los tokens.
 
 ## Tests de contrato
