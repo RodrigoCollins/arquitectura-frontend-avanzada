@@ -22,7 +22,9 @@ export interface CacheScopeSite {
 
 const CACHE_DIRECTIVE = /^use cache(?::.*)?$/;
 
+/** The module's syntax tree; an empty program for a file that is not a script (JSON, CSS). */
 function programOf(source: string, file: string): Node {
+  if (!/\.[cm]?[jt]sx?$/.test(file)) return { type: 'Program', body: [] };
   return parseAst(source, {
     lang: /x$/.test(file) ? 'tsx' : 'ts',
     sourceType: 'module',

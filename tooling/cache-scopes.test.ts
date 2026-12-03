@@ -60,3 +60,11 @@ describe('namedImportsOf', () => {
     expect(namedImportsOf(source, 'next/cache', 'a.ts')).toEqual(['updateTag', '*']);
   });
 });
+
+describe('a file that is not a script', () => {
+  it('has no cache scope and imports nothing: a JSON file the graph reaches', () => {
+    const json = '{ "pages": { "home": {} } }';
+    expect(cacheScopesIn(json, 'pages.json')).toEqual([]);
+    expect(namedImportsOf(json, 'next/headers', 'pages.json')).toEqual([]);
+  });
+});
