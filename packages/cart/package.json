@@ -1,0 +1,14 @@
+{
+  "name": "@afa/cart",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "devDependencies": {
+    "fast-check": "4.11.0"
+  },
+  "description": "The cart as a hexagonal core: a domain with no runtime, its ports and the contract every adapter passes (chapter 7)."
+}
