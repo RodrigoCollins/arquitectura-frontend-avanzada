@@ -50,17 +50,22 @@ export function estimate(current: CheckoutQuote, lines: readonly CartLine[]): Ch
 }
 
 /**
- * The server's answer for `lines`. A failure rolls back to the last confirmed quote and says why:
- * the estimate is gone because it was only ever shown while the request was pending.
+ * The server's answer for `lines`. On a failure the estimate goes away with the request, and what
+ * stays is honest: the last confirmed quote if it priced these very lines, or else an estimate
+ * still marked as one (a subtotal of other quantities shown as confirmed would be a wrong price).
  */
 export function settleQuote(
   current: CheckoutQuote,
   lines: readonly CartLine[],
   answer: QuoteAnswer | null,
 ): CheckoutQuote {
-  if (answer === null) return { ...current, problem: 'Prices could not be updated: offline?' };
-  if (!answer.ok) return { ...current, problem: quoteProblem(answer.error) };
-  return { lines, quote: answer.value, estimated: false, problem: null };
+  if (answer !== null && answer.ok) {
+    return { lines, quote: answer.value, estimated: false, problem: null };
+  }
+  const problem =
+    answer === null ? 'Prices could not be updated: offline?' : quoteProblem(answer.error);
+  const same = JSON.stringify(current.lines) === JSON.stringify(lines);
+  return { ...(same ? current : estimate(current, lines)), problem };
 }
 
 /**
