@@ -46,10 +46,19 @@ book excerpts this code, so a change here is a change to the book: keep it small
 - `apps/cart-api` (`@afa/cart-api`, chapter 7): the cart as an HTTP API for other clients, a
   web-standard fetch handler (`export default { fetch }`) over a key-value store. Its
   `tsconfig.json` has only the `webworker` and `es2024` libs and no Node types.
-- `apps/web` (`@afa/web`, chapters 3 to 7): Next.js 16.4.6 App Router with Cache Components
+- `packages/federation` (`@afa/federation`, chapter 9): the host's side of a Module Federation 2
+  remote, as data: `readManifest` (an `mf-manifest.json`, untrusted), `negotiate` (which shared
+  modules the remote takes from the host, before any of its code runs), `remoteBytes` and
+  `satisfies` (the `^`, `~` and exact ranges). It imports nothing, not even the MF runtime.
+- `apps/reviews-remote` (`@afa/reviews-remote`, chapter 9): another team's blocks, deployed on
+  their own. A Vite 8 build with `@module-federation/vite` that exposes `./blocks-v1` (block
+  definitions in the `reviews-*` namespace and their Server Component views) and shares React
+  as a singleton. Nothing imports it; the page builder loads it at run time.
+- `apps/web` (`@afa/web`, chapters 3 to 9): Next.js 16.4.6 App Router with Cache Components
   (`cacheComponents: true`, `partialPrefetching: true`), React 19.3.1. The composition root of
   the page builder: content source, catalog, renderer, preview, the slots it declares
-  (`src/plugin-host/`) and its plugins (`src/plugins/<id>/`). Two routes: `/` and `/care`.
+  (`src/plugin-host/`), its plugins (`src/plugins/<id>/`) and its remotes (`src/remotes/`). Two
+  routes: `/` and `/care`.
 - `tooling/` (chapter 8 adds the workspace and the budgets): repository checks shared by the
   tests (`client-boundary.ts`, `server-boundary.ts`, `route-graph.ts`), the workspace graph
   (`workspace-graph.ts`, checked against the layers of `architecture.ts` by
@@ -75,8 +84,14 @@ Run from the repository root:
 - `npm run measure:routes`: bundles each route's client code as the route budgets do and prints
   its bytes (minified and gzip) and its heaviest modules. Not part of `verify`; the budgets are,
   through `npm test`.
-- `npm run build`: `next build` of `apps/web`. It fails on a Cache Components error (uncached data
-  outside Suspense) and on a type error.
+- `npm run measure:remote`: builds the reviews remote into a temporary folder, negotiates with a
+  host that shares zod and one that does not, and prints the files and bytes each one loads
+  (raw and gzip) and the shared copies left unloaded. Not part of `verify`; the remote's budget
+  is, through `npm test`.
+- `npm run build`: `vite build` of `apps/reviews-remote` (into its `dist/`), then `next build` of
+  `apps/web`, which loads that folder while it prerenders. It fails on a Cache Components error
+  (uncached data outside Suspense) and on a type error; a remote that does not load does not fail
+  it (the block falls back, see "Remotes").
 - `npm run verify`: all of the above, cheapest first, ending with `npm run build`. CI runs
   exactly this. Run it before every commit.
 - `npm run dev`: the web app on http://localhost:3000. Preview needs a secret:
@@ -623,6 +638,78 @@ forgot.
 - The same walk fails on a read of `process.env` other than `NEXT_PUBLIC_*` (see "Security
   rules").
 
+## Remotes (Module Federation 2)
+
+A remote is another team's app that contributes blocks to the registry at run time. The page
+builder loads it on the server, with the Module Federation runtime only: Next.js 16 builds with
+Turbopack, which has no Module Federation plugin, and `@module-federation/nextjs-mf` does not
+support the App Router. The remote is built with Vite 8 and `@module-federation/vite`.
+
+- The contract is versioned in the name of the expose: `./blocks-v1` exports `blocks` (block
+  definitions) and `views` (one Server Component per type). A change the host cannot read is a
+  new expose served beside the old one, never an edit of `./blocks-v1`.
+- A remote owns the namespace of its name: `reviews` owns every type `reviews-*`, and nothing
+  else. `federateRegistry` throws `NAMESPACE_TAKEN` at module load when two namespaces overlap or
+  a local type is inside one.
+- Before any remote code runs, the host reads `mf-manifest.json` (`readManifest`: every asset a
+  file inside the remote's folder, no URL) and negotiates (`negotiate`): the entry is an ES
+  module, the expose exists, `react` and `react/jsx-runtime` are shared singletons the host's
+  version satisfies, every other shared module is taken from the host or kept as the remote's
+  own copy. The MF runtime alone would only warn about an out-of-range singleton
+  (`mf-runtime.characterization.test.ts`).
+- After loading, the host admits the module whole or not at all: `admitRemoteBlocks` (the rules
+  of a local block, through `defineBlock`, plus the namespace, a description and no loader;
+  every field read once into the host's own copy) and `admitRemoteViews` (one function per type).
+  Admission checks shape, not intent: a remote runs on the server with the server's privileges,
+  so only remotes the team deploys are listed in `REMOTES` (`apps/web/src/remotes/remotes.ts`),
+  each from a folder named by `AFA_REMOTE_<NAME>`, never from content or a request.
+- Every failure (no folder, a manifest it cannot read, a disagreement, an entry that throws or
+  does not answer in 5 s, a module it does not admit) is a remote the page builder runs without:
+  one `[remote-unavailable]` line, and each block of its namespace falls back as
+  `remote-unavailable` (a note in development, nothing in production). A detail names the class
+  or the system code of an error, never its message.
+- Loading a remote runs its code, and Module Federation's runtime reads the clock, which a
+  prerender allows only inside a cache scope: `resolveStoredBlocks` and `RemoteBlockView` are
+  `'use cache'` and tagged `remote:<name>`.
+- The remote's own CI runs `blockContract` (`@afa/registry/testing`) on every block it exposes,
+  the host's admission, and its built output (`build.contract.test.ts`: the manifest reads, it
+  negotiates, no loaded file carries React, at most its byte budget). The host's CI resolves the
+  content it stores in each namespace with the remote as built (`remote-content.contract.test.ts`).
+
+## Adding a remote block
+
+In the remote's app (`apps/reviews-remote`). Strict TDD: write each test first.
+
+1. Write `src/blocks/<type>/<type>.test.ts` first, with a type in the remote's namespace
+   (`reviews-<name>`): valid props resolve, each invalid case falls back with its issue path.
+2. Write `src/blocks/<type>/index.ts`: `defineBlock({ type, version: 1, schema, description })`,
+   with no `load`. Then its view, test first (`view.test.tsx`, `renderToStaticMarkup`), a Server
+   Component that takes `{ props }`.
+   Forgotten (a loader, no description, a type outside the namespace): `remote.contract.test.ts`
+   fails on the host's admission, naming the reason.
+3. Add its valid and invalid examples to `EXAMPLES` in `src/__testing__/examples.ts`.
+   Forgotten: `Forgotten: step 3 of "Adding a remote block"`.
+4. Add the definition to `blocks` and the view to `views` in `src/blocks-v1.ts`.
+   Forgotten: `remote.contract.test.ts` fails on a view without a block, or a block without one.
+5. Run `npm run verify`. A published remote block is never edited: a new version migrates, as
+   for a local block. The host shows a block once its content stores one
+   (`remote-content.contract.test.ts` resolves it).
+
+## Adding a remote
+
+A new team's app. Follow "Adding a package" for the package itself (an app, layer `app`).
+
+1. Create `apps/<name>-remote/` with a `vite.config.ts` like the reviews remote's: `name` is the
+   remote's name, `exposes: { './blocks-v1': ... }`, `react` and `react/jsx-runtime` shared as
+   singletons. Copy its `remote.contract.test.ts` and `build.contract.test.ts`, then add blocks
+   with "Adding a remote block".
+2. Add `{ name: '<name>' }` to `REMOTES` in `apps/web/src/remotes/remotes.ts`, and build the
+   remote before the web app in the root `build` script.
+   Forgotten: its blocks fall back as `unknown-type`; with a name whose namespace overlaps
+   another, `NAMESPACE_TAKEN` at module load.
+3. Set `AFA_REMOTE_<NAME>` to the folder of its release wherever the web app runs. Run
+   `npm run verify`.
+
 ## Core boundaries
 
 `packages/registry/src/*.ts` (outside `blocks/` and tests) may import only relative modules and
@@ -632,7 +719,8 @@ relative modules and `import type` from `@standard-schema/spec`. `packages/token
 may import only relative modules and `../generated/`. `packages/ui/src/*` may import only `react`
 and relative modules. `packages/cart/src/*.ts` (outside tests) may import only relative modules,
 and names no runtime global; `src/testing/` adds `vitest`. `apps/cart-api/src/*.ts` (outside tests)
-may import only `@afa/cart` and relative modules. Dynamic `import()` and `require()` count as imports (`importsOf` of
+may import only `@afa/cart` and relative modules. `packages/federation/src/*.ts` (outside tests)
+may import only relative modules. Dynamic `import()` and `require()` count as imports (`importsOf` of
 `tooling/client-boundary.ts`).
 Forgotten: each package's `boundaries.contract.test.ts` fails, naming the file and the import.
 
@@ -659,9 +747,9 @@ graph the modules write to the graph the repository declares (`loadWorkspace` an
   package: the manifests are the graph npm, the CI and a reader see.
 - No cycles between packages.
 - Layers. `tooling/architecture.ts` places each package in a layer (`LAYERS`) and says what each
-  layer may import (`MAY_DEPEND_ON`): `core` (registry, plugins, server-functions, tokens, cart)
+  layer may import (`MAY_DEPEND_ON`): `core` (registry, plugins, server-functions, tokens, cart, federation)
   imports no workspace package, `view` (blocks-react, ui) imports `core`, `comparison`
-  (cart-effect) imports `core`, and `app` (web, cart-api) imports `core` and `view`. Nothing
+  (cart-effect) imports `core`, and `app` (web, cart-api, reviews-remote) imports `core` and `view`. Nothing
   imports an app or `@afa/cart-effect`. Type-only imports count: they couple the packages.
   Changing a row of `architecture.ts` is an architecture decision; it goes in its own commit with
   the reason.
@@ -814,6 +902,23 @@ Known gaps, left for later on purpose; do not work around them in a block:
 - Cart: the edge worker is tested in Node with web-standard `Request` and `Response`; no
   deployment configuration ships with it.
 
+- Remotes: a release reaches a running server only on a restart. The composition is built once
+  per process and Node keeps every module it imported by URL; a release is a new folder, and a
+  `remote:<name>` revalidation re-renders with the remote already loaded. A Route Handler that a
+  remote's deploy calls (`revalidateTag('remote:<name>')`) and a composition keyed by the
+  manifest's `buildVersion` would close it. `@module-federation/vite` has an SSR entry loader
+  with `revalidate` and `maxAgeMs` for Vite hosts; this host is not one.
+- Remotes: loaded from a local folder only. A remote over HTTP needs its files fetched and
+  verified (a digest per release in `REMOTES`) before the runtime imports them.
+- Remotes: a remote that failed stays out until the process restarts: no retry.
+- Remotes: no CSS. A remote's view uses the host's classes (`testimonial__*`), which no contract
+  checks; a remote stylesheet would come through the manifest's `css` assets.
+- Remotes: no client islands. A remote's views are Server Components; an island would be
+  federated in the browser too, with a route budget for it.
+- Remotes: `RemoteBlockView` guards the body of a remote's view, not the components it returns:
+  those render later, outside the `try`. A view that throws in production leaves its frame (the
+  tag and the toolbar) with nothing in it.
+
 ## Skills
 
 - `.claude/skills/add-block/SKILL.md`: "Adding a block" and "Adding a loader to a block", as a
@@ -827,8 +932,10 @@ Known gaps, left for later on purpose; do not work around them in a block:
   (hexagonal core)", as a skill.
 - `.claude/skills/add-package/SKILL.md`: "Adding a package", with "Workspace boundaries", as a
   skill.
-- Planned with their chapters: add a remote (9), migrate a block version (its own skill once
-  migrations carry data from the CMS).
+- `.claude/skills/add-remote/SKILL.md`: "Adding a remote block" and "Adding a remote", with
+  "Remotes (Module Federation 2)", as a skill.
+- Planned with its chapter: migrate a block version (its own skill once migrations carry data
+  from the CMS).
 
 ## MCP
 

@@ -19,6 +19,7 @@ añade una pieza a este repositorio y no reemplaza lo anterior.
 | 6. La frontera servidor-cliente es una frontera de seguridad | `packages/server-functions`, las server functions de `apps/web` y los checks de `tooling/` | Disponible |
 | 7. Hexagonal en el frontend: un dominio, tres runtimes | `packages/cart`, `apps/cart-api`, `apps/web/src/cart` y `packages/cart-effect` | Disponible |
 | 8. Monorepos con límites reales | `tooling/architecture.ts`, el contrato del workspace y los presupuestos por ruta | Disponible |
+| 9. Microfrontends con contratos ejecutables | `packages/federation`, `apps/reviews-remote` y `apps/web/src/remotes` | Disponible |
 | 12. UI generativa | servidor MCP que expone el registry | Pendiente |
 
 El resto de los capítulos se suma en el mismo orden que el libro.
@@ -231,6 +232,28 @@ usaban zod, declarado solo en `devDependencies`, y `tooling/` usaba `effect` sin
 Para añadir un paquete, sigue "Adding a package" en `AGENTS.md` o la skill
 `.claude/skills/add-package/`.
 
+## Capítulo 9: microfrontends con contratos ejecutables
+
+Otro equipo aporta bloques al registry sin desplegar la web: un remote de Module Federation 2 que
+el page builder carga en tiempo de ejecución, en el servidor.
+
+- `apps/reviews-remote` es la aplicación de ese equipo. Vite 8 y `@module-federation/vite` la
+  construyen como remote: expone `./blocks-v1` (las definiciones de los bloques `reviews-*` y sus
+  vistas, Server Components) y comparte React como singleton. Sus tests ejecutan el contrato de
+  bloque del registry (`@afa/registry/testing`), la admisión del host y un presupuesto de bytes
+  de su build.
+- `@afa/federation` (`packages/federation`) lee el `mf-manifest.json` del remote como dato no
+  confiable y negocia los módulos compartidos antes de ejecutar ni una línea del remote.
+- `apps/web/src/remotes` carga el remote con el runtime de Module Federation (Next.js 16 compila
+  con Turbopack, que no tiene plugin de Module Federation), admite sus bloques y sus vistas, y
+  federa el registry: un tipo `reviews-*` se resuelve con el remote. Si el remote no carga, sus
+  bloques caen al fallback auditado (`remote-unavailable`) y la página se publica igual.
+- `npm run measure:remote` imprime lo que el remote cuesta al host, compartiendo zod y sin
+  compartirlo.
+
+Para añadir un bloque a un remote, o un remote nuevo, sigue "Adding a remote block" y "Adding a
+remote" en `AGENTS.md` o la skill `.claude/skills/add-remote/`.
+
 ## Cómo ejecutarlo
 
 Necesitas Node 24 (`.nvmrc`).
@@ -255,9 +278,10 @@ falla con un mensaje `Forgotten:` que nombra el paso olvidado. Los pasos están 
 `AGENTS.md` es la única fuente de instrucciones para agentes de código. `CLAUDE.md`,
 `.github/copilot-instructions.md` y `.cursor/rules/agents.mdc` solo apuntan a ese archivo. Las
 skills `.claude/skills/add-block/`, `.claude/skills/add-plugin/`, `.claude/skills/add-token/`,
-`.claude/skills/add-server-function/`, `.claude/skills/add-cart-adapter/` y
-`.claude/skills/add-package/` describen el camino para añadir un bloque, un plugin, un token, una
-server function, un adaptador del carrito y un paquete. El capítulo 16 del
+`.claude/skills/add-server-function/`, `.claude/skills/add-cart-adapter/`,
+`.claude/skills/add-package/` y `.claude/skills/add-remote/` describen el camino para añadir un
+bloque, un plugin, un token, una server function, un adaptador del carrito, un paquete y un bloque
+de un remote. El capítulo 16 del
 libro explica por qué está organizado así.
 
 ## Licencia
@@ -293,5 +317,8 @@ function in Next.js, the browser over localStorage, an edge fetch handler over a
 with a contract suite every adapter passes, and the same command written with Effect 4 layers
 for comparison. Chapter 8 holds the workspace to a declared graph (declared dependencies, imports
 through `exports` only, no cycles, layers in `tooling/architecture.ts`) and each route's client
-code, bundled by Rolldown, to a byte budget. Run `npm ci && npm run verify` on Node 24. Agent instructions live in
+code, bundled by Rolldown, to a byte budget. Chapter 9 adds a Module Federation 2 remote, built
+with Vite 8, that contributes blocks to the registry at run time: the host reads its manifest,
+negotiates shared versions before running any of its code, admits its blocks by the registry's
+rules, and falls back per block when the remote is unavailable. Run `npm ci && npm run verify` on Node 24. Agent instructions live in
 `AGENTS.md`. Code under the MIT license.
