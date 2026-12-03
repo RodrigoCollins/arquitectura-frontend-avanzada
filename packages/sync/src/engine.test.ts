@@ -267,6 +267,25 @@ describe('createSyncEngine: an unreliable network', () => {
     expect(counter.view()).toMatchObject({ status: 'waiting', failures: 1, pending: [{ seq: 1 }] });
   });
 
+  it('takes an older version as the word of the server, and counts it as a reset the UI can show', async () => {
+    const { clock, engine } = world();
+    const answers = [
+      { version: 2, state: 2 },
+      { version: 0, state: 0 },
+    ];
+    const forgetful: Transport<number, Add, TooMany> = async () => ({
+      status: 'answered',
+      answer: { snapshot: answers.shift() ?? { version: 0, state: 0 }, outcomes: [] },
+    });
+    const counter = engine('tab-1', forgetful);
+    counter.sync();
+    await clock.advance(1);
+    expect(counter.view()).toMatchObject({ confirmed: { version: 2 }, resets: 0 });
+    counter.sync();
+    await clock.advance(1);
+    expect(counter.view()).toMatchObject({ confirmed: { version: 0, state: 0 }, resets: 1 });
+  });
+
   it('drops a batch the server refuses outright, as a rejection, instead of retrying it forever', async () => {
     const { clock, engine } = world();
     const refusing: Transport<number, Add, TooMany> = async () => ({ status: 'refused' });
