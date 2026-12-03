@@ -1,0 +1,63 @@
+import { join, relative } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { bundleClient, islandsOf, urlsIn } from '../../../tooling/route-bundle';
+import { appRoutes, routeGraph } from '../../../tooling/route-graph';
+
+/**
+ * Pinned on purpose: what a route may ship to the browser, in minified bytes of the app's own
+ * code (the framework is outside every budget). A budget is a decision, so a new route fails
+ * here until it has one, and raising one is a change a reviewer sees.
+ */
+const ROUTE_BUDGETS: Readonly<Record<string, number>> = {
+  '/': 16_384,
+  '/care': 16_384,
+};
+
+/** The origins a client bundle may name. None: links come from the server, as props. */
+const CLIENT_ORIGINS: readonly string[] = [];
+
+const repo = join(import.meta.dirname, '..', '..', '..');
+const routes = await Promise.all(
+  appRoutes(join(import.meta.dirname, 'app')).map(async ({ route, entries }) => {
+    const graph = routeGraph(entries);
+    return { route, graph, bundle: await bundleClient(islandsOf(graph.client), repo) };
+  }),
+);
+const cases = routes.map((entry) => [entry.route, entry] as const);
+
+describe('route budgets', () => {
+  it('gives every route a budget', () => {
+    expect(
+      routes.map(({ route }) => route),
+      'Forgotten: step 3 of "Adding a route". Give the route a budget in ROUTE_BUDGETS of apps/web/src/route-budgets.contract.test.ts',
+    ).toEqual(Object.keys(ROUTE_BUDGETS));
+  });
+
+  it.each(cases)('%s ships at most its budget of client code', (route, { bundle }) => {
+    const budget = ROUTE_BUDGETS[route] ?? 0;
+    const heaviest = bundle.modules
+      .slice(0, 5)
+      .map(({ file, bytes }) => `${file} (${bytes} B)`)
+      .join(', ');
+    expect(
+      bundle.bytes,
+      `${route} ships ${bundle.bytes} B of client code, over its budget of ${budget} B. Heaviest: ${heaviest}`,
+    ).toBeLessThanOrEqual(budget);
+  });
+
+  it.each(cases)('%s imports no data file into a client module', (_, { graph }) => {
+    expect(
+      graph.client.filter((file) => file.endsWith('.json')).map((file) => relative(repo, file)),
+      'Forgotten: data stays on the server; a Server Component reads it and passes the island the plain values it shows (AGENTS.md, "Client budgets")',
+    ).toEqual([]);
+  });
+
+  it.each(cases)('%s names no other origin in its client code', (_, { bundle }) => {
+    expect(
+      urlsIn(bundle.code).filter(
+        (url) => !CLIENT_ORIGINS.some((origin) => url.startsWith(`${origin}/`) || url === origin),
+      ),
+      'Forgotten: a URL in a client bundle is public and ships to every visitor; the server renders links (AGENTS.md, "Client budgets")',
+    ).toEqual([]);
+  });
+});
