@@ -70,7 +70,13 @@ describe('receive: apply each mutation once, in the order it was sent', () => {
   });
 
   it('refuses a mutation it cannot key: the caller validates input first', () => {
-    for (const bad of [m('', 1), m('a', 0), m('a', 1.5), m('a', Number.MAX_SAFE_INTEGER + 1)]) {
+    for (const bad of [
+      m('', 1),
+      m('a b', 1),
+      m('a', 0),
+      m('a', 1.5),
+      m('a', Number.MAX_SAFE_INTEGER + 1),
+    ]) {
       expect(() => receive(emptyDoc(0), [bad], add)).toThrow(RangeError);
     }
   });

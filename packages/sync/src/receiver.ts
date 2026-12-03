@@ -1,4 +1,11 @@
-import type { Mutation, Outcome, PushAnswer, Result, Snapshot } from './protocol';
+import {
+  isMutationKey,
+  type Mutation,
+  type Outcome,
+  type PushAnswer,
+  type Result,
+  type Snapshot,
+} from './protocol';
 
 /** The clients a doc remembers. One more forgets the one it saw least recently. */
 export const MAX_CLIENTS = 32;
@@ -18,13 +25,6 @@ export function emptyDoc<S>(state: S): Doc<S> {
   return { version: 0, state, clients: [] };
 }
 
-const isKey = (clientId: unknown, seq: unknown) =>
-  typeof clientId === 'string' &&
-  clientId.length > 0 &&
-  clientId.length <= 64 &&
-  Number.isSafeInteger(seq) &&
-  (seq as number) >= 1;
-
 /**
  * Applies each mutation at most once, in the order sent. A mutation whose sequence number is not
  * above its client's mark is a duplicate: it was processed, applied or rejected, and a replay
@@ -39,7 +39,8 @@ export function receive<S, P, E>(
   let next = doc;
   const outcomes: Outcome<E>[] = [];
   for (const { clientId, seq, payload } of mutations) {
-    if (!isKey(clientId, seq)) throw new RangeError('receive: a mutation without a valid key');
+    if (!isMutationKey(clientId, seq))
+      throw new RangeError('receive: a mutation without a valid key');
     const mark = next.clients.find(({ id }) => id === clientId);
     if (mark !== undefined && seq <= mark.lastSeq) {
       outcomes.push({ clientId, seq, status: 'duplicate' });

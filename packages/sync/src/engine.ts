@@ -1,5 +1,6 @@
 import { defineMachine, type StateOf } from './machine';
 import {
+  isClientId,
   isMutationKey,
   type Mutation,
   type Outcome,
@@ -210,6 +211,8 @@ const keyOf = ({ clientId, seq }: { clientId: string; seq: number }) => `${seq}@
  */
 export function createSyncEngine<S, P, E>(config: SyncEngineConfig<S, P, E>): SyncEngine<S, P, E> {
   const { clientId, apply, transport, clock, random, persistence } = config;
+  // The receiver refuses a key it cannot read, and the server refuses its whole batch with it.
+  if (!isClientId(clientId)) throw new RangeError('createSyncEngine: an invalid client id');
   const limits: Limits = { ...LIMITS, ...config.limits };
   const saved = persistence
     ? savedFrom(
