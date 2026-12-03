@@ -16,7 +16,8 @@ import { type ShareResult, shareLink } from './share-link';
 export function ShareActions({ path, title }: { path: string; title: string }) {
   const [result, setResult] = useState<(ShareResult & { readonly id: number }) | null>(null);
   const run = async (action: 'copy' | 'share') => {
-    const url = new URL(path, window.location.origin).href;
+    // The query is the workspace view, already canonical in the address bar: the link opens it.
+    const url = new URL(`${path}${window.location.search}`, window.location.origin).href;
     const next = await shareLink(action, { title, url }, navigator);
     if (next === null) return;
     startTransition(() => {
