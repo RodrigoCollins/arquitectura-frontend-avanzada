@@ -11,6 +11,7 @@ import { appRoutes, routeGraph } from '../../../tooling/route-graph';
 const ROUTE_BUDGETS: Readonly<Record<string, number>> = {
   '/': 16_384,
   '/care': 16_384,
+  '/cart': 16_384,
 };
 
 /** The origins a client bundle may name. None: links come from the server, as props. */
