@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
-import { hasDirective, importsOf, resolveImport } from './client-boundary';
+import { hasDirective, importsOf, resolveImport } from './client-boundary.ts';
 
 /**
  * What a route ships, statically. From the route's modules (its layouts and its page), follow

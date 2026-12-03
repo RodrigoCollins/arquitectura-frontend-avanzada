@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { relative, sep } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { build, type Plugin } from 'rolldown';
-import { hasDirective } from './client-boundary';
+import { hasDirective } from './client-boundary.ts';
 
 /**
  * What a route's client code weighs, measured by a real bundler. `routeGraph` says which modules
