@@ -52,6 +52,23 @@ describe('readManifest', () => {
     return manifest;
   };
 
+  it('never throws, even for a value whose prototype trap throws', () => {
+    const hostile = new Proxy(
+      {},
+      {
+        getPrototypeOf() {
+          throw new Error('trap');
+        },
+      },
+    );
+    const raw = Object.defineProperty(manifestFixture(), 'shared', {
+      get() {
+        throw hostile;
+      },
+    });
+    expect(readManifest(raw)).toEqual({ ok: false, error: 'reading manifest.shared threw' });
+  });
+
   it.each([
     ['not an object', () => 'remoteEntry.js', 'not an object'],
     [
@@ -119,6 +136,14 @@ describe('readManifest', () => {
       'asset',
     ],
     [
+      'an entry in a folder of its own',
+      () =>
+        broken((m) => {
+          m.metaData.remoteEntry.name = 'sub/remoteEntry.js';
+        }),
+      'remoteEntry',
+    ],
+    [
       'too many shared modules',
       () =>
         broken((m) => {
@@ -132,11 +157,11 @@ describe('readManifest', () => {
         broken((m) => {
           Object.defineProperty(m, 'shared', {
             get() {
-              throw new Error('boom');
+              throw new Error('token=abc');
             },
           });
         }),
-      'boom',
+      'reading manifest.shared threw',
     ],
   ])('refuses a manifest with %s', (_, make, detail) => {
     const result = readManifest(make());

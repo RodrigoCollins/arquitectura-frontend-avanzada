@@ -108,6 +108,18 @@ describe('negotiate', () => {
     expect(result.ok ? [] : result.error.map((issue) => issue.code)).toContain(code);
   });
 
+  it('reads the host by its own keys: a module named constructor is not Object', () => {
+    const manifest = manifestWith({
+      shared: [
+        declared('react'),
+        declared('react/jsx-runtime'),
+        declared('constructor', { singleton: false, version: '1.0.0', requiredVersion: '^1.0.0' }),
+      ],
+    });
+    const result = negotiate(manifest, host, contract);
+    expect(result.ok && result.value.ownCopies).toEqual(['constructor']);
+  });
+
   it('lists every issue, so one release fixes them all', () => {
     const manifest = manifestWith({
       exposes: [],

@@ -7,6 +7,8 @@ const MAX_TEXT = 256;
 const NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 /** A file inside the remote's folder: relative, no `..`, no scheme, no query. */
 const ASSET = /^(?!.*(?:^|\/)\.\.?(?:\/|$))[\w@.-]+(?:\/[\w@.-]+)*\.(?:js|mjs|css)$/;
+/** The entry: one file at the root of the remote's folder. */
+const ENTRY = /^[\w@-][\w@.-]*\.m?js$/;
 
 export interface SharedDeclaration {
   readonly name: string;
@@ -36,16 +38,25 @@ export interface FederationManifest {
 
 class Unreadable extends Error {}
 
+/** The reason this module wrote, or a generic one: `instanceof` itself may throw on a proxy. */
+function reasonOf(error: unknown): string {
+  try {
+    if (error instanceof Unreadable) return error.message;
+  } catch {
+    // A thrown value that is not ours.
+  }
+  return 'unreadable manifest';
+}
+
 function field(value: unknown, key: string, where: string): unknown {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw new Unreadable(`${where} is not an object`);
   }
   try {
     return (value as Record<string, unknown>)[key];
-  } catch (error) {
-    throw new Unreadable(
-      `reading ${where}.${key} threw: ${error instanceof Error ? error.message : 'a value'}`,
-    );
+  } catch {
+    // Never the message: it would go to a log, and it is the remote's text.
+    throw new Unreadable(`reading ${where}.${key} threw`);
   }
 }
 
@@ -105,7 +116,7 @@ export function readManifest(raw: unknown): Result<FederationManifest, string> {
         'buildVersion',
       ),
       remoteEntry: Object.freeze({
-        file: text(field(entry, 'name', 'remoteEntry'), 'remoteEntry name', ASSET),
+        file: text(field(entry, 'name', 'remoteEntry'), 'remoteEntry name', ENTRY),
         type: text(field(entry, 'type', 'remoteEntry'), 'remoteEntry type'),
       }),
       shared: list(field(raw, 'shared', 'manifest'), 'shared', (item, at) => {
@@ -138,7 +149,7 @@ export function readManifest(raw: unknown): Result<FederationManifest, string> {
   } catch (error) {
     return {
       ok: false,
-      error: error instanceof Unreadable ? error.message : 'unreadable manifest',
+      error: reasonOf(error),
     };
   }
 }

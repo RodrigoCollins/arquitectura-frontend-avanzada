@@ -66,7 +66,8 @@ export function negotiate(
     });
   }
   for (const { name, singleton, requiredVersion } of manifest.shared) {
-    const provided = host[name];
+    // Own keys only: `constructor` or `toString` are not modules the host provides.
+    const provided = Object.hasOwn(host, name) ? host[name] : undefined;
     const mustBeSingleton = contract.singletons.includes(name);
     if (mustBeSingleton && !singleton) {
       issues.push({
