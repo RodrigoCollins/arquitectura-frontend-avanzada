@@ -1,6 +1,8 @@
 import 'server-only';
-import { cacheLife, cacheTag } from 'next/cache';
-import { pageFederation, REMOTES, remoteTag } from '../remotes/remotes';
+import { cacheLife } from 'next/cache';
+import { tagScope } from '../cache/next-cache';
+import { tags } from '../cache/tags';
+import { pageFederation, REMOTES } from '../remotes/remotes';
 
 /**
  * Resolves a stored page through the federated registry: local blocks by the page builder's
@@ -12,7 +14,7 @@ import { pageFederation, REMOTES, remoteTag } from '../remotes/remotes';
 export async function resolveStoredBlocks(blocks: readonly unknown[]) {
   'use cache';
   cacheLife('max');
-  cacheTag(...REMOTES.map(({ name }) => remoteTag(name)));
+  tagScope('resolveStoredBlocks', ...REMOTES.map(({ name }) => tags.remote(name)));
   const { registry } = await pageFederation();
   return registry.resolvePage({ blocks });
 }

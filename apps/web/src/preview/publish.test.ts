@@ -57,7 +57,7 @@ describe('publishBlock', () => {
     expect(pending).toContain('grid-2');
     for (const id of pending) {
       const cached = pageEntryTags('home', await source.getPage('home', 'published'));
-      const expired: string[] = [];
+      const expired: (typeof cached)[number][] = [];
       const publish = publishBlockFunction({
         content: source,
         invalidate: (tag) => expired.push(tag),

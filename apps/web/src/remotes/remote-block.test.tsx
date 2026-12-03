@@ -8,10 +8,7 @@ import { pageFederation } from './remotes';
 
 vi.mock('next/cache', () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }));
 vi.mock('../page-builder/report-fallback', () => ({ reportFallback: vi.fn() }));
-vi.mock('./remotes', () => ({
-  pageFederation: vi.fn(),
-  remoteTag: (name: string) => `remote:${name}`,
-}));
+vi.mock('./remotes', () => ({ pageFederation: vi.fn() }));
 
 const federationWith = (view: (input: { props: unknown }) => React.ReactNode) =>
   vi.mocked(pageFederation).mockResolvedValue({

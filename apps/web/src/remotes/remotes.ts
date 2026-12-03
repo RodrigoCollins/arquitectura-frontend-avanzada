@@ -21,9 +21,6 @@ federateRegistry(
   REMOTES.map(({ name }) => ({ name, state: { status: 'unavailable', detail: 'not loaded yet' } })),
 );
 
-/** The cache tag of everything a remote rendered or resolved: `remote:reviews`. */
-export const remoteTag = (name: string) => `remote:${name}`;
-
 const folderOf = (name: string): string =>
   process.env[`AFA_REMOTE_${name.toUpperCase()}`] ??
   join(process.cwd(), '..', `${name}-remote`, 'dist');

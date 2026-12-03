@@ -1,6 +1,7 @@
 import 'server-only';
-import { cacheLife, cacheTag } from 'next/cache';
+import { cacheLife } from 'next/cache';
 import { draftMode } from 'next/headers';
+import { tagScope } from '../cache/next-cache';
 import { content } from '../content/content';
 import type { StoredPage } from '../content/content-source';
 import { pageEntryTags } from './page-tags';
@@ -17,6 +18,6 @@ export async function getPage(slug: string): Promise<StoredPage | null> {
   cacheLife('max');
   const { isEnabled } = await draftMode();
   const page = await content.getPage(slug, isEnabled ? 'draft' : 'published');
-  cacheTag(...pageEntryTags(slug, page));
+  tagScope('getPage', ...pageEntryTags(slug, page));
   return page;
 }

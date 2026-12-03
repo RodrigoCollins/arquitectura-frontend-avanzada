@@ -2,7 +2,6 @@ import { cacheLife, cacheTag } from 'next/cache';
 import { draftMode } from 'next/headers';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getPage } from './get-page';
-import { pageTag } from './page-tags';
 
 vi.mock('next/cache', () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }));
 vi.mock('next/headers', () => ({ draftMode: vi.fn() }));
@@ -18,7 +17,7 @@ describe('getPage', () => {
     const page = await getPage('home');
     expect(page?.blocks.length).toBeGreaterThan(0);
     expect(cacheTag).toHaveBeenCalledExactlyOnceWith(
-      pageTag('home'),
+      'page:home',
       ...(page?.blocks.map(({ id }) => `block:${id}`) ?? []),
     );
     expect(cacheLife).toHaveBeenCalledExactlyOnceWith('max');

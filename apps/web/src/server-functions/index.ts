@@ -1,6 +1,6 @@
 import 'server-only';
-import { updateTag } from 'next/cache';
 import { proposeBlockFunction } from '../ai/propose-block';
+import { expire } from '../cache/next-cache';
 import { quoteCartFunction } from '../cart/quote-cart';
 import { serverCartPricing, serverCartSync } from '../cart/server-cart';
 import { syncCartFunction } from '../cart/sync-cart';
@@ -14,9 +14,9 @@ import { publishBlockFunction } from '../preview/publish';
  * (`server-functions.contract.test.ts`); the list and each policy are pinned there.
  */
 export const serverFunctions = {
-  // A Server Action is the only place `updateTag` runs: the editor's next read waits for the
-  // published block instead of being served the stale one.
-  publishBlock: publishBlockFunction({ content, invalidate: updateTag }),
+  // Expired now (`updateTag`, INVALIDATIONS): the editor's next read waits for the published block
+  // instead of being served the stale one. Only a Server Action may do that.
+  publishBlock: publishBlockFunction({ content, invalidate: (tag) => expire('publishBlock', tag) }),
   // Server-only: no `'use server'` export calls it. The agent loop (chapter 12) runs it with the
   // request's session, so a model's tool call meets the same contract as a form post.
   proposeBlock: proposeBlockFunction(appRegistry),

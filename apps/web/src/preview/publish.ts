@@ -1,8 +1,8 @@
-import { blockTag } from '@afa/registry';
 import { defineServerFunction, fail, ok } from '@afa/server-functions';
 import { z } from 'zod';
+import type { ExpiresOf } from '../cache/invalidations';
+import { type TagOf, tags } from '../cache/tags';
 import type { ContentSource } from '../content/content-source';
-import { pageTag } from '../page-builder/page-tags';
 import { draftEditor } from '../server-functions/policies';
 
 /** Slugs and block ids are kebab-case, at most 64 characters (AGENTS.md, "Cache tags"). */
@@ -15,8 +15,8 @@ export const publishBlockInput = z.object({ slug: kebab, id: kebab });
 
 export interface PublishDependencies {
   readonly content: ContentSource;
-  /** Expires one cache tag now (`updateTag` in a Next.js Server Action). */
-  readonly invalidate: (tag: string) => void;
+  /** Expires one cache tag of the families `publishBlock` may expire (`expire` in `next-cache.ts`). */
+  readonly invalidate: (tag: TagOf<ExpiresOf<'publishBlock'>>) => void;
 }
 
 /**
@@ -35,9 +35,11 @@ export function publishBlockFunction({ content, invalidate }: PublishDependencie
       const published = await content.getPage(slug, 'published');
       const isNew = !(published?.blocks.some((block) => block.id === id) ?? false);
       if (!(await content.publishBlock(slug, id))) return fail({ code: 'UNKNOWN_BLOCK' });
-      const tags: readonly string[] = isNew ? [blockTag(id), pageTag(slug)] : [blockTag(id)];
-      for (const tag of tags) invalidate(tag);
-      return ok(tags);
+      const expired: readonly TagOf<ExpiresOf<'publishBlock'>>[] = isNew
+        ? [tags.block(id), tags.page(slug)]
+        : [tags.block(id)];
+      for (const tag of expired) invalidate(tag);
+      return ok(expired);
     },
   });
 }

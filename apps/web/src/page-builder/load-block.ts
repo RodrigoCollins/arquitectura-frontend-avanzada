@@ -1,6 +1,9 @@
 import 'server-only';
-import { blockTag, type CacheLifeProfile, loadPlanOf } from '@afa/registry';
-import { cacheLife, cacheTag } from 'next/cache';
+import { type CacheLifeProfile, loadPlanOf } from '@afa/registry';
+import { cacheLife } from 'next/cache';
+import { tagScope } from '../cache/next-cache';
+import { CACHE_SCOPES } from '../cache/scopes';
+import { cacheTagOf, tags } from '../cache/tags';
 import { type AppBlock, type AppRegistry, appRegistry, loadContext } from './registry';
 
 /**
@@ -51,10 +54,13 @@ export async function loadBlockData(id: string, block: AppBlock): Promise<unknow
   );
   if (plan === null) {
     cacheLife('max');
-    cacheTag(blockTag(id));
+    tagScope('loadBlockData', tags.block(id));
     return null;
   }
   applyLife(plan.life);
-  cacheTag(...plan.tags);
+  // The block's own tags come from its code, not from the types: a tag of a family this scope does
+  // not declare throws here, and the slot renders a fallback instead of an entry nothing expires.
+  const { families } = CACHE_SCOPES.loadBlockData;
+  tagScope('loadBlockData', ...plan.tags.map((tag) => cacheTagOf(tag, families)));
   return plan.run(loadContext);
 }

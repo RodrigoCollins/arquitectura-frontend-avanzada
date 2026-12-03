@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { cacheScopesIn, namedImportsOf } from '../../../../tooling/cache-scopes';
+import { cacheScopesIn, firstArgumentsOf, namedImportsOf } from '../../../../tooling/cache-scopes';
 import { filesUnder, importsOf, resolveImport } from '../../../../tooling/client-boundary';
+import { INVALIDATIONS } from './invalidations';
 import { CACHE_SCOPES, type CacheScope, VISITOR_STATE, visitorWordsIn } from './scopes';
 
 const repo = join(import.meta.dirname, '..', '..', '..', '..');
@@ -12,6 +13,14 @@ const read = (file: string) => readFileSync(file, 'utf8');
 const found = filesUnder(src).flatMap((file) =>
   cacheScopesIn(read(file), file).map((site) => ({ file: relative(repo, file), ...site })),
 );
+/** What expires or tags an entry in Next.js 16: only `next-cache.ts` may call it. */
+const TAG_APIS = ['cacheTag', 'updateTag', 'revalidateTag', 'revalidatePath', 'refresh', '*'];
+const NEXT_CACHE = 'apps/web/src/cache/next-cache.ts';
+const modules = filesUnder(src).map((file) => ({
+  file: relative(repo, file),
+  source: read(file),
+}));
+
 const declared: (CacheScope & { readonly name: string })[] = Object.entries(CACHE_SCOPES).map(
   ([name, scope]) => ({ name, ...scope }),
 );
@@ -77,4 +86,41 @@ describe('cache contract', () => {
       ).toEqual({ modules: [], headers: [] });
     },
   );
+
+  it('hands tags to Next.js from one module, apps/web/src/cache/next-cache.ts', () => {
+    expect(
+      modules.flatMap(({ file, source }) =>
+        file === NEXT_CACHE
+          ? []
+          : namedImportsOf(source, 'next/cache', file)
+              .filter((name) => TAG_APIS.includes(name))
+              .map((name) => `${file}: ${name}`),
+      ),
+      'Tag a scope with tagScope and expire a tag with expire, from apps/web/src/cache/next-cache.ts: a tag spelled anywhere else is one no table declares (AGENTS.md, "Cache tags")',
+    ).toEqual([]);
+  });
+
+  it('tags each scope from its own module, by its declared name', () => {
+    const scopes: Readonly<Record<string, { readonly file: string }>> = CACHE_SCOPES;
+    expect(
+      modules.flatMap(({ file, source }) =>
+        firstArgumentsOf(source, 'tagScope', file)
+          .filter((name) => name === null || scopes[name]?.file !== file)
+          .map((name) => `${file}: tagScope(${JSON.stringify(name)})`),
+      ),
+      'Forgotten: step 1 of "Adding a cache scope". A scope tags its own entry: call tagScope with the literal name of the scope this module declares',
+    ).toEqual([]);
+  });
+
+  it('expires each mutation from the module its row names', () => {
+    const mutations: Readonly<Record<string, { readonly file: string }>> = INVALIDATIONS;
+    expect(
+      modules.flatMap(({ file, source }) =>
+        firstArgumentsOf(source, 'expire', file)
+          .filter((name) => name === null || mutations[name]?.file !== file)
+          .map((name) => `${file}: expire(${JSON.stringify(name)})`),
+      ),
+      'Forgotten: step 4 of "Adding a cache scope". A mutation expires its tags from the module its row of INVALIDATIONS names, with its literal name',
+    ).toEqual([]);
+  });
 });

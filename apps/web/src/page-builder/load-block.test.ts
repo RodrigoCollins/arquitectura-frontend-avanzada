@@ -1,8 +1,14 @@
+import { loadPlanOf } from '@afa/registry';
 import { cacheLife, cacheTag } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { UndeclaredTagError } from '../cache/tags';
 import { loadBlockData } from './load-block';
 
 vi.mock('next/cache', () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }));
+vi.mock('@afa/registry', async (actual) => {
+  const registry = await actual<typeof import('@afa/registry')>();
+  return { ...registry, loadPlanOf: vi.fn(registry.loadPlanOf) };
+});
 
 const grid = {
   type: 'product-grid' as const,
@@ -34,5 +40,15 @@ describe('loadBlockData', () => {
     const hero = { type: 'hero' as const, version: 1 as const, props: { title: 'Sale' } };
     await expect(loadBlockData('hero-1', hero)).resolves.toBeNull();
     expect(cacheTag).toHaveBeenCalledExactlyOnceWith('block:hero-1');
+  });
+
+  it('refuses a tag of a family the scope does not declare: no entry nothing could expire', async () => {
+    vi.mocked(loadPlanOf).mockReturnValueOnce({
+      tags: ['block:grid-1', 'price:KETTLE-1'],
+      life: 'hours',
+      run: async () => ({ products: [] }),
+    });
+    await expect(loadBlockData('grid-1', grid)).rejects.toThrow(UndeclaredTagError);
+    expect(cacheTag).not.toHaveBeenCalled();
   });
 });

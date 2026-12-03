@@ -1,9 +1,11 @@
 import { FALLBACK_TYPE, type FallbackBlock } from '@afa/registry';
-import { cacheLife, cacheTag } from 'next/cache';
+import { cacheLife } from 'next/cache';
+import { tagScope } from '../cache/next-cache';
+import { tags } from '../cache/tags';
 import { FallbackView } from '../page-builder/fallback-view';
 import { reportFallback } from '../page-builder/report-fallback';
 import { kindOf } from './kind-of';
-import { pageFederation, remoteTag } from './remotes';
+import { pageFederation } from './remotes';
 
 /**
  * One remote block's markup, from the remote's own view. Cached and tagged `remote:<name>`, so a
@@ -31,7 +33,7 @@ export async function RemoteBlockView({
 }) {
   'use cache';
   cacheLife('max');
-  cacheTag(remoteTag(remote));
+  tagScope('RemoteBlockView', tags.remote(remote));
   const { views } = await pageFederation();
   try {
     const View = views.get(type);
