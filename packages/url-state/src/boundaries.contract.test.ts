@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { importsOf } from '../../../tooling/client-boundary';
@@ -42,19 +42,16 @@ describe('url-state core boundaries', () => {
     ).toEqual([]);
   });
 
-  it.skipIf(!existsSync(join(srcDir, 'testing')))(
-    'keeps vitest and fast-check in testing/, out of the core',
-    () => {
-      const testing = join(srcDir, 'testing');
-      for (const file of readdirSync(testing)) {
-        const offending = importsOf(readFileSync(join(testing, file), 'utf8'))
-          .map(({ specifier }) => specifier)
-          .filter(
-            (specifier) =>
-              !specifier.startsWith('.') && !['vitest', 'fast-check'].includes(specifier),
-          );
-        expect(offending, file).toEqual([]);
-      }
-    },
-  );
+  it('keeps vitest and fast-check in testing/, out of the core', () => {
+    const testing = join(srcDir, 'testing');
+    for (const file of readdirSync(testing)) {
+      const offending = importsOf(readFileSync(join(testing, file), 'utf8'))
+        .map(({ specifier }) => specifier)
+        .filter(
+          (specifier) =>
+            !specifier.startsWith('.') && !['vitest', 'fast-check'].includes(specifier),
+        );
+      expect(offending, file).toEqual([]);
+    }
+  });
 });
