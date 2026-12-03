@@ -50,6 +50,14 @@ describe('bundleClient', () => {
     expect(sizes).toEqual([...sizes].sort((a, b) => b - a));
   });
 
+  it('counts a module an island loads lazily: every chunk the route can ship', async () => {
+    const { code, modules } = await bundleClient([at('lazy-island.tsx')], repo);
+    expect(code).toContain('HEAVY_MARKER');
+    expect(modules.map(({ file }) => file)).toContain(
+      'tooling/__fixtures__/route-bundle/heavy.tsx',
+    );
+  });
+
   it('carries the data a client module imports: the text and the URLs of the JSON', async () => {
     const { code, modules } = await bundleClient([at('data-island.tsx')], repo);
     expect(code).toContain('Enamel mug');

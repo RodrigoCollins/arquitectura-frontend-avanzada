@@ -30,7 +30,7 @@ describe('route budgets', () => {
     expect(
       routes.map(({ route }) => route),
       'Forgotten: step 3 of "Adding a route". Give the route a budget in ROUTE_BUDGETS of apps/web/src/route-budgets.contract.test.ts',
-    ).toEqual(Object.keys(ROUTE_BUDGETS));
+    ).toEqual(Object.keys(ROUTE_BUDGETS).sort());
   });
 
   it.each(cases)('%s ships at most its budget of client code', (route, { bundle }) => {
