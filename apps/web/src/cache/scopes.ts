@@ -12,7 +12,11 @@ export interface CacheScope {
   readonly file: string;
   /** `use cache` is shared by every visitor; `use cache: private` would be one visitor's. */
   readonly directive: 'use cache' | 'use cache: remote' | 'use cache: private';
-  /** The parameter names, in order: the cache key. A component's are its destructured props. */
+  /**
+   * The parameter names, in order: the cache key. A component's are the props it destructures,
+   * but Next.js keys on the whole props object it is passed: a prop it never reads still splits
+   * entries (`RemoteBlockView` is passed `version` too).
+   */
   readonly key: readonly string[];
   /** The tag families its entries carry. */
   readonly families: readonly TagFamily[];
