@@ -556,3 +556,49 @@ p.outline {
     animation: none;
   }
 }
+
+/* The checkout (chapter 11): the browser's lines, priced by the server. */
+.checkout {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 40rem;
+}
+
+.checkout__lines,
+.checkout__rollbacks {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.checkout__line {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  border-bottom: var(--size-rule) solid var(--color-ink-muted);
+}
+
+.checkout__line button {
+  padding: var(--space-1) var(--space-3);
+  border: var(--size-rule) solid var(--color-ink);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.checkout__line output,
+.checkout__cents,
+.checkout__note,
+.checkout__rollbacks {
+  font: var(--text-tag) / var(--leading-meta) var(--face-mono);
+}
+
+.checkout__note,
+.checkout__rollbacks {
+  color: var(--color-ink-muted);
+}

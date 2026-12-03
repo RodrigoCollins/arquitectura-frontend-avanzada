@@ -42,6 +42,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <nav className="shell__nav" aria-label="Pages">
               <a href="/">home: 4 plugins</a>
               <a href="/care">care: 2 plugins</a>
+              <a href="/cart">cart</a>
             </nav>
           </div>
           <BrowserCart>{children}</BrowserCart>

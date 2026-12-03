@@ -49,7 +49,7 @@ const shipped = (path: string) => route(path).graph.client.map((file) => relativ
 
 describe('plugin bundle proof', () => {
   it('finds the routes', () => {
-    expect(routes.map(({ route }) => route)).toEqual(['/', '/care']);
+    expect(routes.map(({ route }) => route)).toEqual(['/', '/care', '/cart']);
   });
 
   it.each(routes.map((entry) => [entry.route, entry] as const))(

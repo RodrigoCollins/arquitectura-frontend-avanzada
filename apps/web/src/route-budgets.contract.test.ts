@@ -15,6 +15,8 @@ const ROUTE_BUDGETS: Readonly<Record<string, number>> = {
   // adds about 5.4 KB on each route, / from 19,156 B to 24,529 B; about 4 KB of room is left.
   '/': 28_672,
   '/care': 28_672,
+  // The checkout: no workspace URL, no plugins; the cart sync and its island.
+  '/cart': 20_480,
 };
 
 /** The origins a client bundle may name. None: links come from the server, as props. */
