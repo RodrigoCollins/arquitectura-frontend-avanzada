@@ -141,13 +141,18 @@ export function browserCartSync({
   const clientId = newId();
   const prefix = `afa.sync.${cartId}.`;
   const outboxKey = `${prefix}${clientId}`;
-  /** The outboxes of the tabs before this one: adopted now, removed once this one is written. */
-  const adopted: string[] = [];
+  /**
+   * The outboxes of the tabs before this one, with the text read now: adopted, and removed once
+   * this one is written, but only if unchanged. A tab still open may have written again since, and
+   * its newer record holds changes this tab never adopted.
+   */
+  const adopted: { readonly key: string; readonly text: string }[] = [];
   try {
     const store = storage();
     for (let index = 0; index < store.length && adopted.length < MAX_ADOPTED; index += 1) {
       const key = store.key(index);
-      if (key?.startsWith(prefix)) adopted.push(key);
+      const text = key?.startsWith(prefix) ? store.getItem(key) : null;
+      if (key && text !== null) adopted.push({ key, text });
     }
   } catch {
     // A blocked storage has no outbox to adopt.
@@ -164,9 +169,9 @@ export function browserCartSync({
       store: {
         read: () =>
           mergeOutboxes(
-            adopted.map((key) => {
+            adopted.map(({ text }) => {
               try {
-                return JSON.parse(read(key) ?? 'null');
+                return JSON.parse(text);
               } catch {
                 return null;
               }
@@ -174,11 +179,13 @@ export function browserCartSync({
           ),
         write: (saved) => {
           if (!write(outboxKey, JSON.stringify(saved))) return;
-          // Its pending entries are in this outbox now. A tab still open writes its own again; a
-          // push of the same mutation from both is a duplicate on the server, never a second add.
-          for (const key of adopted.splice(0)) {
+          // Their pending entries are in this outbox now; a push of the same mutation from two tabs
+          // is a duplicate on the server, never a second add. A record that changed since it was
+          // read stays: the next tab adopts it. (Two tabs can still interleave between the read
+          // and the removal: one engine per browser, behind a Web Lock, closes that.)
+          for (const { key, text } of adopted.splice(0)) {
             try {
-              storage().removeItem(key);
+              if (storage().getItem(key) === text) storage().removeItem(key);
             } catch {
               // Left behind: the next tab adopts it again, and the server dedupes.
             }
