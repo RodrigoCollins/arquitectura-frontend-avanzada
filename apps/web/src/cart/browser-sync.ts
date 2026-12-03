@@ -75,9 +75,10 @@ function mergeOutboxes(records: readonly unknown[]): unknown {
 type Mutated = ReturnType<CartSync['mutate']>;
 
 /**
- * The user's interactions with the cart, each one a span. A push carries mutations of several
- * interactions, so it cannot be the child of one: it starts its own trace and links each
- * interaction whose mutation it carries (OpenTelemetry's links, for a batch).
+ * The user's interactions with the cart, each one a span. A push belongs to the interaction of
+ * the oldest mutation it carries: it continues that trace (a retry too, so one trace shows every
+ * attempt) and links the other interactions of its batch (OpenTelemetry's links, for a batch).
+ * The interaction's sampling decision is the push's and the server's: a trace is whole or absent.
  */
 export interface Interactions {
   /** Runs `mutate` as the interaction `name` (`cart.add`) and remembers what it queued. */
@@ -93,7 +94,7 @@ function interactionsOf(tracer: Tracer) {
     run(name, mutate) {
       const span = tracer.startSpan(`interaction ${name}`);
       const result = mutate();
-      if (result.ok && span.context.sampled) {
+      if (result.ok) {
         contexts.set(keyOf(result.value), span.context);
         for (const key of contexts.keys()) {
           if (contexts.size <= LIMITS.maxPending) break;
@@ -107,8 +108,13 @@ function interactionsOf(tracer: Tracer) {
   };
   return {
     interactions,
-    linksOf: (mutations: readonly Mutation<unknown>[]) =>
-      mutations.flatMap((mutation) => contexts.get(keyOf(mutation)) ?? []),
+    /** The interaction a push continues (its oldest), and the others it links. */
+    of: (mutations: readonly Mutation<unknown>[]) => {
+      const [parent = null, ...others] = mutations.flatMap(
+        (mutation) => contexts.get(keyOf(mutation)) ?? [],
+      );
+      return { parent, links: others.filter(({ traceId }) => traceId !== parent?.traceId) };
+    },
     settled: (mutations: readonly Mutation<unknown>[]) => {
       for (const mutation of mutations) contexts.delete(keyOf(mutation));
     },
@@ -133,7 +139,7 @@ function transportOf(
   return async (mutations) => {
     const span = tracer.startSpan('sync.push', {
       kind: 'client',
-      links: traced.linksOf(mutations),
+      ...traced.of(mutations),
       attributes: { 'afa.sync.batch': mutations.length },
     });
     let answer: SyncCartAnswer;

@@ -59,7 +59,7 @@ const newId = () => {
 };
 
 describe('the cart trace: one interaction, from the click to the receiver', () => {
-  it('links the push to the click it carries, and the server function continues the push', async () => {
+  it('continues the click in the push that carries it, and the push in the server function', async () => {
     const browser = tracerWith();
     const server = tracedServer();
     const clock = fakeClock();
@@ -89,7 +89,9 @@ describe('the cart trace: one interaction, from the click to the receiver', () =
       name: 'sync.push',
       kind: 'client',
       status: 'ok',
-      links: [{ traceId: click?.traceId, spanId: click?.spanId }],
+      traceId: click?.traceId,
+      parentSpanId: click?.spanId,
+      links: [],
       attributes: { 'afa.sync.batch': 1, 'afa.outcome': 'ok' },
     });
     expect(server.memory.spans()).toMatchObject([
@@ -104,6 +106,75 @@ describe('the cart trace: one interaction, from the click to the receiver', () =
     const text = JSON.stringify([...browser.memory.spans(), ...server.memory.spans()]);
     expect(text).not.toContain(sync.cartId);
     expect(text).not.toContain(sync.clientId);
+  });
+
+  it('puts a retried push in the trace of its oldest interaction and links the others', async () => {
+    const browser = tracerWith();
+    const server = tracedServer();
+    const clock = fakeClock();
+    let calls = 0;
+    const flaky = (request: unknown, trace?: unknown) => {
+      calls += 1;
+      return calls === 1
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : server.push(request, trace);
+    };
+    const sync = browserCartSync({
+      storage: () => memoryStorage(),
+      syncCart: flaky,
+      clock,
+      random: () => 0.5,
+      newId,
+      tracer: browser.tracer,
+    });
+    const port = cartPortOf(sync.engine, sync.interactions);
+    await port.add('MUG-2');
+    await clock.advance(1);
+    // The first push failed; a second click waits in the outbox, and the retry carries both.
+    await port.add('PAN-3');
+    await clock.advance(1_000);
+    await browser.tracer.flush();
+    const [first, failed, second, retry] = browser.memory.spans();
+    expect(failed).toMatchObject({
+      name: 'sync.push',
+      status: 'error',
+      traceId: first?.traceId,
+      parentSpanId: first?.spanId,
+    });
+    expect(retry).toMatchObject({
+      name: 'sync.push',
+      status: 'ok',
+      traceId: first?.traceId,
+      parentSpanId: first?.spanId,
+      links: [{ traceId: second?.traceId, spanId: second?.spanId }],
+      attributes: { 'afa.sync.batch': 2 },
+    });
+  });
+
+  it('decides once per interaction: an unsampled click sends an unsampled push, and the server records nothing', async () => {
+    const browser = tracerWith(memoryExporter(), 0);
+    const server = tracedServer();
+    const clock = fakeClock();
+    const seen: unknown[] = [];
+    const push = (request: unknown, trace?: unknown) => {
+      seen.push(trace);
+      return server.push(request, trace);
+    };
+    const sync = browserCartSync({
+      storage: () => memoryStorage(),
+      syncCart: push,
+      clock,
+      random: () => 0.5,
+      newId,
+      tracer: browser.tracer,
+    });
+    await cartPortOf(sync.engine, sync.interactions).add('MUG-2');
+    await clock.advance(1);
+    await browser.tracer.flush();
+    await server.tracer.flush();
+    expect(seen[0]).toMatch(/^00-[0-9a-f]{32}-[0-9a-f]{16}-00$/);
+    expect(browser.memory.spans()).toEqual([]);
+    expect(server.memory.spans()).toEqual([]);
   });
 
   it('marks a push that did not get through as an error, by the class of what failed', async () => {
