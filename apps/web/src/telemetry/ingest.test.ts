@@ -15,7 +15,7 @@ const span: SpanRecord = {
   attributes: { 'afa.sync.batch': 1 },
   events: [],
   links: [],
-  dropped: 0,
+  dropped: { attributes: 0, events: 0, links: 0 },
 };
 
 const post = (body: BodyInit, headers: Record<string, string> = {}) =>
@@ -41,7 +41,11 @@ describe('ingestTelemetry', () => {
     expect(response.status).toBe(204);
     expect(sink).toHaveBeenCalledWith([
       span,
-      { ...forged, attributes: { 'afa.sync.batch': 1 }, dropped: 1 },
+      {
+        ...forged,
+        attributes: { 'afa.sync.batch': 1 },
+        dropped: { attributes: 1, events: 0, links: 0 },
+      },
     ]);
   });
 

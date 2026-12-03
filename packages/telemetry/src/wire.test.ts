@@ -14,9 +14,9 @@ const valid: SpanRecord = {
   endMs: 1_040,
   status: 'ok',
   attributes: { 'afa.sync.batch': 2 },
-  events: [{ name: 'sync.reset', atMs: 1_039, attributes: {} }],
+  events: [{ name: 'sync.reset', atMs: 1_039, attributes: {}, dropped: 0 }],
   links: [{ traceId: 'c'.repeat(32), spanId: 'd'.repeat(16) }],
-  dropped: 0,
+  dropped: { attributes: 0, events: 0, links: 0 },
 };
 
 describe('spansFrom', () => {
@@ -43,13 +43,14 @@ describe('spansFrom', () => {
       {
         ...valid,
         attributes: { 'afa.sync.batch': 2, 'user.email': 'ana@example.com' },
-        events: [{ name: 'sync.reset', atMs: 1_039, attributes: { cartId: 'c-1' } }],
+        events: [{ name: 'sync.reset', atMs: 1_039, attributes: { cartId: 'c-1' }, dropped: 0 }],
       },
     ];
     const { spans } = spansFrom(sent);
     expect(spans[0]?.attributes).toEqual({ 'afa.sync.batch': 2 });
     expect(spans[0]?.events[0]?.attributes).toEqual({});
-    expect(spans[0]?.dropped).toBe(2);
+    expect(spans[0]?.dropped).toEqual({ attributes: 1, events: 0, links: 0 });
+    expect(spans[0]?.events[0]?.dropped).toBe(1);
   });
 
   it.each([
@@ -61,8 +62,9 @@ describe('spansFrom', () => {
     ['an end before the start', { endMs: 999 }],
     ['a span longer than an hour', { endMs: 1_000 + 3_600_001 }],
     ['a time that is not a number', { startMs: '1000' }],
+    ['a count of losses that is not one', { dropped: 3 }],
     ['too many events', { events: Array.from({ length: 17 }, () => valid.events[0]) }],
-    ['a bad event', { events: [{ name: 'Reset!', atMs: 1, attributes: {} }] }],
+    ['a bad event', { events: [{ name: 'Reset!', atMs: 1, attributes: {}, dropped: 0 }] }],
   ])('rejects a span with %s, alone', (_, change) => {
     expect(spansFrom([valid, { ...valid, ...change }])).toEqual({ spans: [valid], rejected: 1 });
   });

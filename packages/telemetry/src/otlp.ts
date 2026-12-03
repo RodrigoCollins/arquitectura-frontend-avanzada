@@ -45,14 +45,16 @@ export function toOtlp(
               startTimeUnixNano: nanos(span.startMs),
               endTimeUnixNano: nanos(span.endMs),
               attributes: keyValues(span.attributes),
-              // The tracer counts every loss of a span together: attributes, events and links.
-              droppedAttributesCount: span.dropped,
+              droppedAttributesCount: span.dropped.attributes,
               events: span.events.map((event) => ({
                 timeUnixNano: nanos(event.atMs),
                 name: event.name,
                 attributes: keyValues(event.attributes),
+                droppedAttributesCount: event.dropped,
               })),
+              droppedEventsCount: span.dropped.events,
               links: span.links.map(({ traceId, spanId }) => ({ traceId, spanId })),
+              droppedLinksCount: span.dropped.links,
               status: { code: STATUS[span.status] },
             })),
           },

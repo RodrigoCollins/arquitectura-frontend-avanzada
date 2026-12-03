@@ -15,7 +15,7 @@ const span = (n: number): SpanRecord => ({
   attributes: { 'afa.outcome': 'ok' },
   events: [],
   links: [],
-  dropped: 0,
+  dropped: { attributes: 0, events: 0, links: 0 },
 });
 
 describe('beaconExporter', () => {

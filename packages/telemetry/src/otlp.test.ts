@@ -12,9 +12,16 @@ const span: SpanRecord = {
   endMs: 1_764_000_000_012,
   status: 'error',
   attributes: { 'afa.fn': 'syncCart', 'afa.sync.batch': 3 },
-  events: [{ name: 'incident', atMs: 1_764_000_000_011, attributes: { 'afa.error_id': 'e-1' } }],
+  events: [
+    {
+      name: 'incident',
+      atMs: 1_764_000_000_011,
+      attributes: { 'afa.error_id': 'e-1' },
+      dropped: 0,
+    },
+  ],
   links: [{ traceId: 'c'.repeat(32), spanId: 'd'.repeat(16) }],
-  dropped: 2,
+  dropped: { attributes: 2, events: 1, links: 0 },
 };
 
 describe('toOtlp', () => {
@@ -45,9 +52,12 @@ describe('toOtlp', () => {
                       timeUnixNano: '1764000000011000000',
                       name: 'incident',
                       attributes: [{ key: 'afa.error_id', value: { stringValue: 'e-1' } }],
+                      droppedAttributesCount: 0,
                     },
                   ],
+                  droppedEventsCount: 1,
                   links: [{ traceId: 'c'.repeat(32), spanId: 'd'.repeat(16) }],
+                  droppedLinksCount: 0,
                   status: { code: 2 },
                 },
               ],

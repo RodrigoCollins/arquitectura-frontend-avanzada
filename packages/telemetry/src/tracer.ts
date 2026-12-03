@@ -21,6 +21,15 @@ export type SpanEvent = {
   readonly name: string;
   readonly atMs: number;
   readonly attributes: Attributes;
+  /** Attributes of the event left out: off the list or malformed. */
+  readonly dropped: number;
+};
+
+/** What a span left out, by kind, as OTLP counts it: off the list, malformed or over a limit. */
+export type Dropped = {
+  readonly attributes: number;
+  readonly events: number;
+  readonly links: number;
 };
 
 /** A span as the exporter receives it: plain data, every field checked. */
@@ -37,8 +46,7 @@ export type SpanRecord = {
   readonly events: readonly SpanEvent[];
   /** Other traces this one continues: the interactions a batched request carries. */
   readonly links: readonly { readonly traceId: string; readonly spanId: string }[];
-  /** Attributes, events and links left out: off the list, malformed or over a limit. */
-  readonly dropped: number;
+  readonly dropped: Dropped;
 };
 
 /** Where finished spans go. It may throw or reject: the batch is lost, never the app. */
@@ -139,7 +147,8 @@ export function createTracer(config: TracerConfig): Tracer {
 
   const now = (): number | null => {
     const time = attempt(() => clock.now(), Number.NaN);
-    return Number.isFinite(time) ? time : null;
+    // Whole milliseconds: OTLP's times are integers, and a fraction would not be one.
+    return Number.isFinite(time) && time >= 0 ? Math.floor(time) : null;
   };
   const traceId = (): string | null => {
     const id = attempt(() => ids.traceId(), null);
@@ -202,19 +211,21 @@ export function createTracer(config: TracerConfig): Tracer {
     if (!context.sampled) return { context, setAttributes() {}, addEvent() {}, end() {} };
 
     let attributes: Attributes = {};
-    let lost = 0;
+    let lostAttributes = 0;
+    let lostEvents = 0;
     const events: SpanEvent[] = [];
     let ended = false;
     const add = (raw: unknown) => {
       const redacted = redactAttributes(raw);
       attributes = { ...attributes, ...redacted.attributes };
-      lost += redacted.dropped;
+      lostAttributes += redacted.dropped;
     };
     add(options.attributes);
-    const links = (options.links ?? []).filter(
-      ({ traceId: t, spanId: s }) => isTraceId(t) && isSpanId(s),
-    );
-    lost += (options.links?.length ?? 0) - Math.min(links.length, limits.maxLinks);
+    const given = options.links ?? [];
+    const links = given
+      .filter(({ traceId: t, spanId: s }) => isTraceId(t) && isSpanId(s))
+      .slice(0, limits.maxLinks)
+      .map(({ traceId: t, spanId: s }) => ({ traceId: t, spanId: s }));
 
     return {
       context,
@@ -225,12 +236,16 @@ export function createTracer(config: TracerConfig): Tracer {
         const atMs = now();
         if (ended || atMs === null) return;
         if (!EVENT_NAME.test(eventName) || events.length >= limits.maxEvents) {
-          lost += 1;
+          lostEvents += 1;
           return;
         }
         const redacted = redactAttributes(raw);
-        lost += redacted.dropped;
-        events.push({ name: eventName, atMs, attributes: redacted.attributes });
+        events.push({
+          name: eventName,
+          atMs,
+          attributes: redacted.attributes,
+          dropped: redacted.dropped,
+        });
       },
       end(status = 'unset') {
         if (ended) return;
@@ -247,10 +262,12 @@ export function createTracer(config: TracerConfig): Tracer {
           status,
           attributes,
           events,
-          links: links
-            .slice(0, limits.maxLinks)
-            .map(({ traceId: t, spanId: s }) => ({ traceId: t, spanId: s })),
-          dropped: lost,
+          links,
+          dropped: {
+            attributes: lostAttributes,
+            events: lostEvents,
+            links: given.length - links.length,
+          },
         });
       },
     };
@@ -264,7 +281,7 @@ export function createTracer(config: TracerConfig): Tracer {
       const id = spanId();
       const atMs = now();
       if (trace === null || id === null || atMs === null) return;
-      const { attributes, dropped: lost } = redactAttributes(options.attributes);
+      const redacted = redactAttributes(options.attributes);
       enqueue({
         traceId: trace,
         spanId: id,
@@ -274,10 +291,10 @@ export function createTracer(config: TracerConfig): Tracer {
         startMs: atMs,
         endMs: atMs,
         status: 'error',
-        attributes,
+        attributes: redacted.attributes,
         events: [],
         links: [],
-        dropped: lost,
+        dropped: { attributes: redacted.dropped, events: 0, links: 0 },
       });
     },
     flush,

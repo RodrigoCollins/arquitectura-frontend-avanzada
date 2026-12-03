@@ -15,7 +15,7 @@ const span: SpanRecord = {
   attributes: { 'afa.fn': 'syncCart', 'afa.outcome': 'ok' },
   events: [],
   links: [],
-  dropped: 0,
+  dropped: { attributes: 0, events: 0, links: 0 },
 };
 
 describe('consoleExporter', () => {

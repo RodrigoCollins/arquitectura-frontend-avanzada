@@ -38,9 +38,16 @@ describe('createTracer', () => {
         endMs: 1_000_012,
         status: 'error',
         attributes: { 'afa.fn': 'syncCart', 'afa.outcome': 'INTERNAL' },
-        events: [{ name: 'incident', atMs: 1_000_012, attributes: { 'afa.error_id': 'err-1' } }],
+        events: [
+          {
+            name: 'incident',
+            atMs: 1_000_012,
+            attributes: { 'afa.error_id': 'err-1' },
+            dropped: 0,
+          },
+        ],
         links: [],
-        dropped: 0,
+        dropped: { attributes: 0, events: 0, links: 0 },
       },
     ]);
   });
@@ -106,7 +113,7 @@ describe('createTracer', () => {
     expect(memory.spans()[0]).toMatchObject({
       attributes: { 'afa.fn': 'syncCart' },
       events: [],
-      dropped: 2,
+      dropped: { attributes: 1, events: 1, links: 0 },
     });
   });
 
@@ -144,7 +151,7 @@ describe('createTracer', () => {
     await tracer.flush();
     expect(memory.spans()[0]).toMatchObject({
       events: [{ name: 'tick' }, { name: 'tick' }],
-      dropped: 5,
+      dropped: { attributes: 0, events: 3, links: 2 },
     });
     expect(memory.spans()[0]?.links).toEqual([
       { traceId: links[0]?.traceId, spanId: links[0]?.spanId },
@@ -212,5 +219,12 @@ describe('createTracer', () => {
     tracer.record('fallback.block');
     await tracer.flush();
     expect(memory.spans()).toEqual([]);
+  });
+
+  it('keeps whole milliseconds: OTLP times are integers', async () => {
+    const { memory, tracer } = setup({ clock: { now: () => 1_000.7, after: () => () => {} } });
+    tracer.startSpan('a').end();
+    await tracer.flush();
+    expect(memory.spans()[0]).toMatchObject({ startMs: 1_000, endMs: 1_000 });
   });
 });

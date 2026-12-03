@@ -38,17 +38,32 @@ function spanFrom(raw: unknown): SpanRecord | null {
   }
   if (!Array.isArray(events) || events.length > TRACER_LIMITS.maxEvents) return null;
   if (!Array.isArray(links) || links.length > TRACER_LIMITS.maxLinks) return null;
-  if (!isTime(dropped)) return null;
+  if (typeof dropped !== 'object' || dropped === null) return null;
+  const {
+    attributes: lostAttributes,
+    events: lostEvents,
+    links: lostLinks,
+  } = dropped as Record<string, unknown>;
+  if (!isTime(lostAttributes) || !isTime(lostEvents) || !isTime(lostLinks)) return null;
 
-  let lost = dropped;
   const read: SpanEvent[] = [];
   for (const event of events) {
     if (typeof event !== 'object' || event === null) return null;
-    const { name: eventName, atMs, attributes: eventAttributes } = event as Record<string, unknown>;
+    const {
+      name: eventName,
+      atMs,
+      attributes: eventAttributes,
+      dropped: eventDropped,
+    } = event as Record<string, unknown>;
     if (typeof eventName !== 'string' || !EVENT_NAME.test(eventName) || !isTime(atMs)) return null;
+    if (!isTime(eventDropped)) return null;
     const redacted = redactAttributes(eventAttributes);
-    lost += redacted.dropped;
-    read.push({ name: eventName, atMs, attributes: redacted.attributes });
+    read.push({
+      name: eventName,
+      atMs,
+      attributes: redacted.attributes,
+      dropped: eventDropped + redacted.dropped,
+    });
   }
   const linked: { traceId: string; spanId: string }[] = [];
   for (const link of links) {
@@ -70,7 +85,11 @@ function spanFrom(raw: unknown): SpanRecord | null {
     attributes: redacted.attributes,
     events: read,
     links: linked,
-    dropped: lost + redacted.dropped,
+    dropped: {
+      attributes: lostAttributes + redacted.dropped,
+      events: lostEvents,
+      links: lostLinks,
+    },
   };
 }
 
