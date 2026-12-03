@@ -31,10 +31,15 @@ export const CART_TOOLS: readonly ToolDefinition[] = [
   },
 ];
 
-const KINDS = new Map([
-  ['cart_add', 'add'],
-  ['cart_set', 'set'],
-] as const);
+/** The tool of each kind: a kind without its tool is a type error here. */
+const TOOL_OF: Readonly<Record<CartMutation['kind'], string>> = {
+  add: 'cart_add',
+  set: 'cart_set',
+};
+// Its keys are the kinds of `TOOL_OF`'s own type, so the cast only names them.
+const KINDS = new Map(
+  Object.entries(TOOL_OF).map(([kind, name]) => [name, kind as CartMutation['kind']]),
+);
 
 /**
  * A model's tool call as a cart mutation. Its output is untrusted input: an unknown tool is
@@ -47,7 +52,7 @@ export function toolCallToMutation(call: {
   CartMutation,
   { readonly code: 'UNKNOWN_TOOL' } | { readonly code: 'INVALID_MUTATION' }
 > {
-  const kind = KINDS.get(call.name as 'cart_add');
+  const kind = KINDS.get(call.name);
   if (kind === undefined) return { ok: false, error: { code: 'UNKNOWN_TOOL' } };
   try {
     // Read the two fields once, guarded: a getter that throws is bad input, never an exception.
