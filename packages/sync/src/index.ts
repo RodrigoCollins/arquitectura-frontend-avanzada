@@ -1,4 +1,20 @@
 export {
+  type Clock,
+  createSyncEngine,
+  type EngineError,
+  LIMITS,
+  type Limits,
+  type Persistence,
+  pushMachine,
+  type Rejection,
+  type Saved,
+  type SyncEngine,
+  type SyncEngineConfig,
+  type SyncStatus,
+  type SyncView,
+  type Transport,
+} from './engine';
+export {
   defineMachine,
   type EventOf,
   type Machine,
