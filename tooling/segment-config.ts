@@ -4,6 +4,9 @@ type Node = { readonly type?: unknown; readonly [key: string]: unknown };
 
 /** A literal value of route segment config: a string, a boolean, a number; null for any other. */
 function literalValueOf(node: Node | null | undefined): string | boolean | number | null {
+  if (node?.type === 'TSAsExpression' || node?.type === 'TSSatisfiesExpression') {
+    return literalValueOf(node['expression'] as Node);
+  }
   if (node?.type === 'Literal') {
     const { value } = node;
     return typeof value === 'string' || typeof value === 'boolean' || typeof value === 'number'

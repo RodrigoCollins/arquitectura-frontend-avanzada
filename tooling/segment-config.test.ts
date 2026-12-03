@@ -27,3 +27,16 @@ describe('segmentConfigOf', () => {
     );
   });
 });
+
+describe('segmentConfigOf, with a type assertion', () => {
+  it('reads through `as const` and `satisfies`, which leave the value as written', () => {
+    const source = [
+      "export const ensureStatic = 'navigation' as const;",
+      'export const instant = true satisfies boolean;',
+    ].join('\n');
+    expect(segmentConfigOf(source, 'page.tsx')).toEqual({
+      ensureStatic: 'navigation',
+      instant: true,
+    });
+  });
+});
