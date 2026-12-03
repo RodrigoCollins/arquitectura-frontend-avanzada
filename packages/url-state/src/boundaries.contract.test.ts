@@ -24,6 +24,7 @@ coreBoundaryContract(
   {
     name: 'the URL contract suite',
     srcDir: join(srcDir, 'testing'),
+    withTests: true,
     why: 'the contract suite of testing/ imports vitest, fast-check and the core, nothing else',
     mayImport: ({ specifier }) =>
       ['vitest', 'fast-check'].includes(specifier) || /^\.\.\/[^.]/.test(specifier),

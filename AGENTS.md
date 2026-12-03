@@ -890,9 +890,11 @@ A new team's app. Follow "Adding a package" for the package itself (an app, laye
 
 Each core states its rule as data in its `boundaries.contract.test.ts`, and
 `coreBoundaryContract` (`tooling/core-boundary-contract.ts`) runs it over every module of every
-subfolder of its `src/` (tests, `testing/` and `__testing__/` apart; `blocks/` of the registry
-and `build.ts`/`cli.ts` of tokens outside by the rule). A relative import may move between
-folders but never leave the folder the rule covers.
+subfolder of its `src/` (tests apart, and `testing/` and `__testing__/` at the root of `src/`
+only: a `testing/` folder deeper down is code like any other; `blocks/` of the registry and
+`build.ts`/`cli.ts` of tokens outside by the rule). A rule over a `testing/` folder keeps its tests
+in (`withTests`). A relative import may move between folders but never leave the folder the rule
+covers.
 
 - Imports: relative only in `plugins`, `cart`, `federation`, `url-state`, `sync` and `agent`; relative and
   `import type` from `@standard-schema/spec` in `registry` and `server-functions`; relative and
@@ -909,8 +911,8 @@ folders but never leave the folder the rule covers.
   declares (a parameter `fetch`: a port) is not a global anywhere in that module, and the
   `Function` constructor reaches the global object unseen: both are pinned as blind spots in
   `core-boundary.test.ts`. The guard is there for mistakes; review is there for the rest.
-Forgotten: the package's `boundaries.contract.test.ts` fails, naming the file, the line and the
-import or the global.
+Forgotten: the package's `boundaries.contract.test.ts` fails, naming the file and the import, or
+the file, the line and the global.
 
 ## Workspace boundaries
 

@@ -24,9 +24,20 @@ const rule = (overrides: Partial<CoreRule> = {}): CoreRule => ({
 const names = (source: string) => runtimeGlobalsIn(source).map(({ name }) => name);
 
 describe('coreFilesOf', () => {
-  it('walks every folder of the core, and leaves out tests and test support', () => {
+  it('walks every folder of the core, and leaves out tests and the test support at its root', () => {
     expect(coreFilesOf(rule()).map(({ path }) => path)).toEqual([
       'adapters/deep.ts',
+      'adapters/testing/fake.ts',
+      'flat.ts',
+      'rule.ts',
+    ]);
+  });
+
+  it('keeps the tests in, for a rule over test support whose tests import what it does', () => {
+    expect(coreFilesOf(rule({ withTests: true })).map(({ path }) => path)).toEqual([
+      'adapters/deep.ts',
+      'adapters/testing/fake.ts',
+      'flat.test.ts',
       'flat.ts',
       'rule.ts',
     ]);
@@ -51,9 +62,20 @@ describe('importFindings', () => {
     expect(importFindings(files, rule())).toEqual([]);
   });
 
+  it('lets a module import the index of its own folder or of the folder above, inside the core', () => {
+    const files = [{ path: 'nested/b.ts', source: "import { a } from '..';\nimport { c } from '.';" }];
+    expect(importFindings(files, rule())).toEqual([]);
+  });
+
   it('names a relative import that leaves the core: the deep import no exports map stops', () => {
-    const files = [{ path: 'a.ts', source: "import { x } from '../../web/src/cart';" }];
-    expect(importFindings(files, rule())).toEqual(['a.ts imports ../../web/src/cart']);
+    const files = [
+      { path: 'a.ts', source: "import { x } from '../../web/src/cart';" },
+      { path: 'b.ts', source: "import { y } from '..';" },
+    ];
+    expect(importFindings(files, rule())).toEqual([
+      'a.ts imports ../../web/src/cart',
+      'b.ts imports ..',
+    ]);
   });
 
   it('counts dynamic import() and require() as imports', () => {

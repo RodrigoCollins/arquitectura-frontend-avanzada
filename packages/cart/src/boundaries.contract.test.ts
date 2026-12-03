@@ -21,6 +21,7 @@ coreBoundaryContract(
   {
     name: 'the cart contract suites',
     srcDir: join(srcDir, 'testing'),
+    withTests: true,
     why: 'the contract suites of testing/ import vitest and the core, nothing else',
     mayImport: ({ specifier }) => specifier === 'vitest' || /^\.\.\/[^.]/.test(specifier),
   },

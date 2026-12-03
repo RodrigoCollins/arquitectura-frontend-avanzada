@@ -18,6 +18,8 @@ export interface CoreRule {
   readonly why: string;
   /** Paths, relative to `srcDir`, that the rule leaves out (tests and test support always are). */
   readonly outside?: (path: string) => boolean;
+  /** True for a rule over test support (`src/testing/`): its tests must import what it does. */
+  readonly withTests?: boolean;
   /** An import that is neither relative inside the core nor allowed here is a finding. */
   readonly mayImport?: (imported: ImportOf) => boolean;
   /** True for a core that runs in every runtime: it names no global of one. */
@@ -32,8 +34,10 @@ export interface CoreFile {
   readonly source: string;
 }
 
-const isTestOrSupport = (path: string): boolean =>
-  /\.test(-d)?\.tsx?$/.test(path) || /(^|\/)(__testing__|testing)\//.test(path);
+const isTest = (path: string): boolean => /\.test(-d)?\.tsx?$/.test(path);
+
+/** The test support of the folder the rule covers, at its root: `testing/`, `__testing__/`. */
+const isSupport = (path: string): boolean => /^(__testing__|testing)\//.test(path);
 
 const walk = (dir: string, prefix: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -45,15 +49,22 @@ const walk = (dir: string, prefix: string): string[] =>
 /** Every module the rule covers, in every subfolder, sorted. */
 export function coreFilesOf(rule: CoreRule): CoreFile[] {
   return walk(rule.srcDir, '')
-    .filter((path) => !isTestOrSupport(path) && !(rule.outside?.(path) ?? false))
+    .filter(
+      (path) =>
+        !isSupport(path) &&
+        (rule.withTests === true || !isTest(path)) &&
+        !(rule.outside?.(path) ?? false),
+    )
     .sort()
     .map((path) => ({ path, source: readFileSync(join(rule.srcDir, path), 'utf8') }));
 }
 
 /** A relative import that resolves inside the core, from the folder of the module that holds it. */
-const staysInside = (path: string, specifier: string): boolean =>
-  /^\.\.?\//.test(specifier) &&
-  !posix.normalize(posix.join(posix.dirname(path), specifier)).startsWith('../');
+const staysInside = (path: string, specifier: string): boolean => {
+  if (!/^\.\.?(\/|$)/.test(specifier)) return false;
+  const target = posix.normalize(posix.join(posix.dirname(path), specifier));
+  return target !== '..' && !target.startsWith('../');
+};
 
 /** `<path> imports <specifier>`, for each import the rule does not allow. */
 export function importFindings(files: readonly CoreFile[], rule: CoreRule): string[] {

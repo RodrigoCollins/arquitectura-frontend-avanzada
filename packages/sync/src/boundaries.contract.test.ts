@@ -21,6 +21,7 @@ coreBoundaryContract(
   {
     name: 'the sync test support',
     srcDir: join(srcDir, 'testing'),
+    withTests: true,
     why: 'the clock and the network of testing/ import vitest and the core, nothing else',
     mayImport: ({ specifier }) => specifier === 'vitest' || /^\.\.\/[^.]/.test(specifier),
   },
