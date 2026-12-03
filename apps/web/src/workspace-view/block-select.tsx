@@ -14,6 +14,8 @@ export function BlockSelect({ id }: { id: string }) {
       className="block__select"
       aria-pressed={selected}
       aria-label={`Select block ${id}`}
+      // A full selection takes no more blocks; a selected one can always be cleared.
+      disabled={!selected && workspace.full}
       onClick={() => workspace.toggleBlock(id)}
     >
       {selected ? 'selected' : 'select'}

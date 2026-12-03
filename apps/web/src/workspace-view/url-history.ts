@@ -55,8 +55,13 @@ function writer(history: HistoryLike, href: () => string) {
  * entry, whoever made it (`pushState` and `replaceState` included, the router's too), and after
  * Back and Forward.
  */
-export function navigationUrlHistory(navigation: NavigationLike, history: HistoryLike): UrlHistory {
-  const href = () => navigation.currentEntry?.url ?? 'about:blank';
+export function navigationUrlHistory(
+  navigation: NavigationLike,
+  history: HistoryLike,
+  location: { readonly href: string },
+): UrlHistory {
+  // `currentEntry` is null in a document whose origin is opaque (a sandboxed preview iframe).
+  const href = () => navigation.currentEntry?.url ?? location.href;
   const write = writer(history, href);
   return {
     kind: 'navigation',
@@ -97,9 +102,13 @@ export function historyUrlHistory(window: WindowLike): UrlHistory {
   };
 }
 
-/** Feature detection, once: the Navigation API is Baseline only since January 2026. */
+/**
+ * Feature detection, once: the Navigation API is Baseline only since January 2026, and where
+ * it has no current entry (an opaque origin) it fires no `currententrychange` either.
+ */
 export function urlHistoryOf(window: WindowLike): UrlHistory {
-  return window.navigation === undefined
+  const { navigation } = window;
+  return navigation === undefined || navigation.currentEntry === null
     ? historyUrlHistory(window)
-    : navigationUrlHistory(window.navigation, window.history);
+    : navigationUrlHistory(navigation, window.history, window.location);
 }

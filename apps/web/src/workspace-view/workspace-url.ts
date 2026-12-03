@@ -71,7 +71,8 @@ const isId = (value: string) => ID.test(value) && value.length <= MAX_ID_LENGTH;
 
 /**
  * The state with panel `key` open; the same state for a key the URL cannot name. The route's
- * first panel is written as none: one view, one URL.
+ * first panel is written as none, so opening it gives the plain path. A panel the route does not
+ * have still shows the first one, under another URL: the codec cannot know a route's panels.
  */
 export function withPanel(
   state: WorkspaceState,

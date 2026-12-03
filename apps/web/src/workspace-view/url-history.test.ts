@@ -1,73 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import { fakeTab } from './__testing__/fake-tab';
 import {
   historyUrlHistory,
-  type NavigationLike,
   navigationUrlHistory,
   type UrlHistory,
   urlHistoryOf,
-  type WindowLike,
 } from './url-history';
-
-/**
- * A browser tab in memory: session history entries, `history.pushState` and `replaceState`, Back,
- * and, with `navigation`, the Navigation API's `currentEntry` and `currententrychange`, fired
- * after every same-document entry change as the HTML standard says (pushState and replaceState
- * included).
- */
-function fakeTab({ navigation }: { navigation: boolean }) {
-  const entries = ['https://shop.example/care?tab=notes#tips'];
-  let index = 0;
-  const current = () => entries[index] as string;
-  const win = new EventTarget();
-  const nav = new EventTarget();
-  const changed = () => nav.dispatchEvent(new Event('currententrychange'));
-  const commit = (url: string, push: boolean) => {
-    const next = new URL(url, current()).href;
-    if (push) {
-      entries.splice(index + 1);
-      entries.push(next);
-      index += 1;
-    } else {
-      entries[index] = next;
-    }
-    changed();
-  };
-  const tab: WindowLike = Object.assign(win, {
-    location: {
-      get href() {
-        return current();
-      },
-    },
-    history: {
-      pushState: (_: null, __: string, url: string) => commit(url, true),
-      replaceState: (_: null, __: string, url: string) => commit(url, false),
-    },
-    ...(navigation
-      ? {
-          // A getter, defined (Object.assign would copy the value it reads once).
-          navigation: Object.defineProperty(nav, 'currentEntry', {
-            get: () => ({ url: current() }),
-          }) as EventTarget & NavigationLike,
-        }
-      : {}),
-  });
-  return {
-    tab,
-    entries,
-    back() {
-      index -= 1;
-      changed();
-      win.dispatchEvent(new Event('popstate'));
-    },
-  };
-}
 
 const adapters = {
   navigationUrlHistory: () => {
     const fake = fakeTab({ navigation: true });
     const { navigation, history } = fake.tab;
     if (navigation === undefined) throw new Error('the fake has a navigation');
-    return { fake, urls: navigationUrlHistory(navigation, history) };
+    return { fake, urls: navigationUrlHistory(navigation, history, fake.tab.location) };
   },
   historyUrlHistory: () => {
     const fake = fakeTab({ navigation: false });
@@ -137,5 +82,22 @@ describe('urlHistoryOf', () => {
     const older = fakeTab({ navigation: false }).tab;
     expect(urlHistoryOf(modern).kind).toBe('navigation');
     expect(urlHistoryOf(older).kind).toBe('history');
+  });
+
+  it('takes the History API where the Navigation API has no current entry (an opaque origin)', () => {
+    const sandboxed = fakeTab({ navigation: true, currentEntry: false }).tab;
+    expect(urlHistoryOf(sandboxed).kind).toBe('history');
+  });
+});
+
+describe('navigationUrlHistory without a current entry', () => {
+  it('reads and writes the location, never a path of about:blank', () => {
+    const fake = fakeTab({ navigation: true, currentEntry: false });
+    const { navigation, history, location } = fake.tab;
+    if (navigation === undefined) throw new Error('the fake has a navigation');
+    const urls = navigationUrlHistory(navigation, history, location);
+    expect(urls.search()).toBe('?tab=notes');
+    urls.write('?v=2&select=grid-1', 'push');
+    expect(fake.entries[1]).toBe('https://shop.example/care?v=2&select=grid-1#tips');
   });
 });

@@ -1,27 +1,9 @@
 'use client';
 
 import { createContext, type ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
+import { canonicalize, controlOf, type WorkspaceControl } from './control';
 import { type UrlHistory, urlHistoryOf } from './url-history';
-import {
-  searchOf,
-  viewOf,
-  type WorkspaceState,
-  type WorkspaceView,
-  withBlockToggled,
-  withPanel,
-  workspaceUrl,
-} from './workspace-url';
-
-/** The view and the two changes the workspace makes to it. */
-export interface WorkspaceControl extends WorkspaceView {
-  /**
-   * Opens a panel through the URL; `first` is the route's first panel, written as none. `false`
-   * when the URL cannot name the panel: the caller keeps it.
-   */
-  showPanel(key: string, first: string | undefined): boolean;
-  /** Selects or clears a block, as a new history entry: Back undoes a selection. */
-  toggleBlock(id: string): void;
-}
+import { workspaceUrl } from './workspace-url';
 
 export const WorkspaceViewContext = createContext<WorkspaceControl | null>(null);
 
@@ -46,25 +28,21 @@ export function WorkspaceViewProvider({ children }: { children: ReactNode }) {
   // The server snapshot is the empty query, so hydration matches the static HTML, and React
   // renders again at once with the address bar's.
   const search = useSyncExternalStore(urls.subscribe, urls.search, () => '');
-  const { state, canonical } = workspaceUrl.decode(search);
 
-  // A link people shared may be old, reordered or partly invalid: the address bar shows what it
-  // means now, in place, with no new entry.
+  // After the effects of this commit, not during them: the Next.js router patches
+  // `history.replaceState` in an effect of its own, and a parent's effects run after its
+  // children's. A replace before the patch would leave the router's state off the entry.
   useEffect(() => {
-    if (searchOf(canonical) !== search) urls.write(searchOf(canonical), 'replace');
-  }, [urls, search, canonical]);
+    let live = true;
+    queueMicrotask(() => {
+      // Once per query the provider rendered; a newer one has its own turn.
+      if (live && urls.search() === search) canonicalize(urls);
+    });
+    return () => {
+      live = false;
+    };
+  }, [urls, search]);
 
-  const write = (next: WorkspaceState, mode: 'push' | 'replace') =>
-    urls.write(searchOf(workspaceUrl.encode(next)), mode);
-  const control: WorkspaceControl = {
-    ...viewOf(state),
-    showPanel(key, first) {
-      const next = withPanel(state, key, first);
-      if (next === state) return false;
-      write(next, 'replace');
-      return true;
-    },
-    toggleBlock: (id) => write(withBlockToggled(state, id), 'push'),
-  };
+  const control = controlOf(workspaceUrl.decode(search).state, urls);
   return <WorkspaceViewContext value={control}>{children}</WorkspaceViewContext>;
 }

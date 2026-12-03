@@ -835,13 +835,21 @@ built with `@afa/url-state`.
   unreserved characters only (`A-Z a-z 0-9 - . _ ~`), so nothing is ever escaped and the longest
   query is known at definition (`codec.maxLength`, 601 for the workspace URL).
 - Any query decodes, nothing throws. Over `MAX_INPUT_LENGTH` (2048) characters or `MAX_PARAMS`
-  (32) pieces, a malformed escape, a version that is unknown, repeated or from the future (a link
-  of a newer deployment, after a rollback): the defaults. An invalid or repeated field: its
-  default, the rest of the link is kept. An unknown parameter is dropped. Each is an issue; an
+  (32) pieces, empty ones included, or a version that is unknown, repeated or from the future (a
+  link of a newer deployment, after a rollback): the defaults. An invalid or repeated field: its
+  default, the rest of the link is kept. An unknown parameter, or a piece with a broken escape,
+  is dropped. A migration that throws or answers something that is not a state (a getter that
+  throws, a proxy, a sparse array) is `MIGRATION_FAILED` and the defaults. Each is an issue; an
   issue names a parameter only when it is a key of the version, never visitor text.
+- What it writes, it reads: `createUrlCodec` refuses a version with more fields than `MAX_PARAMS`
+  allows, a `maxLength` over `MAX_INPUT_LENGTH`, and a chain that does not count from 1. A kind's
+  pattern has no flags (the snapshot pins its source only) and is tested whole, as
+  `^(?:source)$`.
 - A link of an older version goes through the migrations to the latest. `decode` gives the
   canonical query, and `WorkspaceViewProvider` writes it back with `replace` when the address bar
-  holds another form of the same view.
+  holds another form of the same view (`canonicalize` in `control.ts`). That drops every
+  parameter of someone else (`utm_*`, `gclid`) from the address bar after hydration: analytics
+  that reads them must read them first, or the codec must declare them.
 - Defaults never change: the empty query is every version's defaults, so `defineUrlVersion`
   throws `DEFAULTS_DRIFT` at module load when a migration of the old defaults is not the new ones.
 - The address bar is a port (`UrlHistory`, `url-history.ts`), with two adapters chosen by feature
@@ -864,7 +872,9 @@ A shipped version is frozen. Strict TDD: write each test first and watch it fail
 `workspace-url.contract.test.ts` runs `urlContract` and names what you forgot.
 
 1. Keep every released version as it is, exported as `<name>V<n>`.
-   Forgotten (an edit): `Forgotten: version <n> is released and frozen`.
+   Forgotten (an edit): `Forgotten: a released version is frozen`, with the version. The
+   snapshot describes the fields, not the migration: an edited `up` of a released version is
+   caught only by the pinned links (step 4).
 2. Define version `n + 1` with `defineUrlVersion({ version, fields, migrate: { from, up } })`.
    `up` receives a state of version `n` and returns one of `n + 1`; the old defaults must become
    the new defaults. A key never comes back after a version drops it: a new meaning takes a new
@@ -1010,6 +1020,11 @@ Known gaps, left for later on purpose; do not work around them in a block:
 - URL: a browser test of the address bar (a link opens its view, Back undoes a selection, the
   canonical query replaces a reordered one, both adapters). The unit suite has no DOM: the
   adapters run their contract against an in-memory tab that follows the HTML standard.
+- URL: the canonical replace waits for a microtask after the effects of its commit, because the
+  Next.js 16.4.6 router patches `history.replaceState` in an effect of `Router`, a parent, whose
+  effects run after the provider's. A replace before the patch would leave the router's state
+  (`__NA`, its tree) off the entry, and a later Back to it would reload the page. Traced in the
+  router's source, not run in a browser: the browser test above should cover it.
 - URL: a panel the URL cannot name (not a plugin id) stays open in `PanelTabs`' own state, and
   Back to a link with another panel does not close it until the next choice.
 
