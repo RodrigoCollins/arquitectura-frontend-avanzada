@@ -30,11 +30,8 @@ const codec = createUrlCodec(v2);
 urlContract('a two-version codec', codec, {
   released: codec.describe(),
   links: [
-    { search: '', state: { panel: '', select: [] }, canonical: '' },
-    {
-      search: '?tab=notes&block=grid-1',
-      state: { panel: 'notes', select: ['grid-1'] },
-      canonical: 'v=2&panel=notes&select=grid-1',
-    },
+    { search: '', means: { panel: '', select: [] } },
+    { search: '?tab=notes&block=grid-1', means: { panel: 'notes', select: ['grid-1'] } },
+    { search: '?v=2&select=quote-1,grid-1', means: { panel: '', select: ['grid-1', 'quote-1'] } },
   ],
 });

@@ -15,17 +15,12 @@ export const RELEASED: readonly VersionDescription[] = [
   },
 ];
 
-/** Links as people shared them, with what each must keep meaning. Append only. */
+/**
+ * Links as people shared them, with the view each one opens (`viewOf`). Append only: the view
+ * of a pinned link never changes, whatever version the codec is in.
+ */
 export const LINKS: readonly PinnedLink[] = [
-  { search: '', state: { tab: 'outline', block: '' }, canonical: '' },
-  {
-    search: '?tab=notes&block=grid-1',
-    state: { tab: 'notes', block: 'grid-1' },
-    canonical: 'tab=notes&block=grid-1',
-  },
-  {
-    search: '?block=quote-2',
-    state: { tab: 'outline', block: 'quote-2' },
-    canonical: 'block=quote-2',
-  },
+  { search: '', means: { panel: '', selected: [] } },
+  { search: '?tab=notes&block=grid-1', means: { panel: 'notes', selected: ['grid-1'] } },
+  { search: '?block=quote-2', means: { panel: '', selected: ['quote-2'] } },
 ];

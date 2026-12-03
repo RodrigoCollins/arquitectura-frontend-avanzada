@@ -1,14 +1,16 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { formatQuery, type UrlCodec, type VersionDescription } from '../codec';
-import type { Fields } from '../version';
+import type { Fields, FieldsState } from '../version';
 import { queryOf, stateOf } from './arbitraries';
 
-/** A link as it was shared, and what it must keep meaning: the state and the canonical query. */
+/**
+ * A link as people shared it, and what it means: the state, or what the app shows for it (see
+ * `meaning`). Not its canonical query: that changes with every version, the meaning never does.
+ */
 export interface PinnedLink {
   readonly search: string;
-  readonly state: Readonly<Record<string, unknown>>;
-  readonly canonical: string;
+  readonly means: unknown;
 }
 
 /**
@@ -22,8 +24,14 @@ export function urlContract<F extends Fields>(
   pinned: {
     readonly released: readonly VersionDescription[];
     readonly links: readonly PinnedLink[];
+    /**
+     * What a state means to the app, in terms no version changes (the view it shows). The state
+     * itself by default; a codec with more than one version needs a meaning older links share.
+     */
+    readonly meaning?: (state: FieldsState<F>) => unknown;
   },
 ): void {
+  const meaning = pinned.meaning ?? ((state: FieldsState<F>) => state);
   const described = codec.describe();
   const latest = codec.versions[codec.versions.length - 1];
 
@@ -63,13 +71,13 @@ export function urlContract<F extends Fields>(
     });
 
     it.each(pinned.links.map((link) => [link.search, link] as const))(
-      'reads the pinned link %s as it always did',
+      'reads the pinned link "%s" with the meaning it always had, in any form it writes it',
       (_, link) => {
         const decoded = codec.decode(link.search);
-        expect({ state: decoded.state, canonical: decoded.canonical }).toEqual({
-          state: link.state,
-          canonical: link.canonical,
-        });
+        expect(meaning(decoded.state), 'the link').toEqual(link.means);
+        expect(meaning(codec.decode(decoded.canonical).state), 'its canonical form').toEqual(
+          link.means,
+        );
       },
     );
 
