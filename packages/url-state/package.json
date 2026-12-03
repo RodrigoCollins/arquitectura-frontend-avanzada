@@ -1,0 +1,14 @@
+{
+  "name": "@afa/url-state",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "devDependencies": {
+    "fast-check": "4.11.0"
+  },
+  "description": "The URL as a public contract: typed, versioned query codecs with migrations, canonical output and a released snapshot (chapter 10)."
+}
