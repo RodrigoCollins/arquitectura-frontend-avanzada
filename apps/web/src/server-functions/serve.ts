@@ -4,39 +4,40 @@ import {
   type Incident,
   type ResultOf,
   redactIncident,
-  type ServerRuntime,
 } from '@afa/server-functions';
+import { serverTracer } from '../telemetry/server-telemetry';
+import { tracedCall } from '../telemetry/traced-call';
 import type { EditorPrincipal } from './policies';
 import { draftModeSession } from './session';
 
 /**
- * Logs an internal failure on the server, with the id the client was given: its class and stack
- * frames, never its message (`redactIncident`; see "Security rules" in AGENTS.md).
+ * Logs an internal failure on the server, with the id the client was given and the trace it
+ * belongs to: its class and stack frames, never its message (`redactIncident`; see "Security
+ * rules" in AGENTS.md).
  */
-export function reportIncident(incident: Incident): void {
+export function reportIncident(incident: Incident, traceId: string | null = null): void {
   const { errorId, fn, stage } = incident;
+  const trace = traceId === null ? '' : `, trace ${traceId}`;
   console.error(
-    `[server-function] ${fn} failed at ${stage} (error ${errorId})`,
+    `[server-function] ${fn} failed at ${stage} (error ${errorId}${trace})`,
     redactIncident(incident),
   );
 }
 
-const runtime: ServerRuntime<EditorPrincipal> = {
-  session: draftModeSession,
-  report: reportIncident,
-};
+const runtime = { session: draftModeSession, report: reportIncident };
 
 /**
  * Runs a server function for a request: the only thing a `'use server'` export does. The input
- * stays `unknown`; the function's schema decides what it is.
+ * stays `unknown`; the function's schema decides what it is. `traceparent` is the caller's trace
+ * context, as untrusted as the input: the server function's span continues it when it reads as
+ * one (`tracedCall`).
  */
 export function serve<F extends AnyServerFunction<EditorPrincipal>>(
   fn: F,
   raw: unknown,
+  traceparent?: unknown,
 ): Promise<ResultOf<F>> {
-  // `F` is the very function called: its `call` answers `ResultOf<F>`, which the constraint
-  // widened to `unknown`; this narrows it back to the function's own types.
-  return fn.call(raw, runtime) as Promise<ResultOf<F>>;
+  return tracedCall(fn, raw, runtime, serverTracer, traceparent);
 }
 
 /**

@@ -39,7 +39,7 @@ export function serverExporter(
   fetch: typeof globalThis.fetch,
   log: (line: string) => void,
 ): Exporter {
-  const url = env.AFA_OTLP_TRACES_URL;
+  const url = env['AFA_OTLP_TRACES_URL'];
   return url !== undefined && /^https?:\/\//.test(url)
     ? otlpHttpExporter(url, fetch)
     : consoleExporter(log);

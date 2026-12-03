@@ -21,4 +21,15 @@ describe('reportIncident', () => {
     expect(logged).toContain('handler');
     expect(logged).not.toContain('hunter2');
   });
+
+  it('names the trace the incident belongs to, so support finds the request from the id', () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    reportIncident(
+      { errorId: 'err-9', fn: 'syncCart', stage: 'handler', error: new Error('x') },
+      '4bf92f3577b34da6a3ce929d0e0e4736',
+    );
+    expect(format(...(log.mock.calls[0] ?? []))).toContain(
+      'syncCart failed at handler (error err-9, trace 4bf92f3577b34da6a3ce929d0e0e4736)',
+    );
+  });
 });
