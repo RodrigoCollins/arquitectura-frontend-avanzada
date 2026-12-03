@@ -23,6 +23,7 @@ añade una pieza a este repositorio y no reemplaza lo anterior.
 | 10. La URL como contrato público | `packages/url-state` y la vista del workspace en `apps/web/src/workspace-view` | Disponible |
 | 11. Estado de servidor, UI optimista y sync engines | `packages/sync`, las mutaciones de `packages/cart` y el checkout de `apps/web` | Disponible |
 | 12. UI generativa: el registry como catálogo seguro para agentes | `packages/agent`, `packages/registry/src/generative.ts`, `apps/web/src/ai` y `apps/registry-mcp` | Disponible |
+| 13. Tests de arquitectura y de contrato | `tooling/guards.ts`, el contrato de núcleo compartido, las pruebas plantadas, los pacts del remote y Stryker | Disponible |
 
 El resto de los capítulos se suma en el mismo orden que el libro.
 
@@ -313,6 +314,23 @@ Un modelo propone bloques y el registry decide cuáles llegan a una página:
 Para cambiar un prompt o añadir un caso de evaluación, sigue "Changing a prompt" y "Adding an eval
 case" en `AGENTS.md`.
 
+## Capítulo 13: tests de arquitectura y de contrato
+
+Los tests de arquitectura que fueron llegando capítulo a capítulo pasan a ser un sistema:
+
+- `tooling/guards.ts` lista cada guarda con su tipo, la regla que protege, la sección de
+  `AGENTS.md` que la explica y el test que demuestra que puede fallar; `guards.contract.test.ts`
+  comprueba la lista, los mensajes `Forgotten:` contra los pasos de `AGENTS.md` y que ninguna
+  guarda se salte un test.
+- Los ocho núcleos declaran su frontera como datos y la comprueban con un solo contrato
+  (`tooling/core-boundary-contract.ts`), que recorre cada subcarpeta y lee el AST.
+- Los `*.planted.test.ts` corren las suites de contrato contra implementaciones con un bug
+  plantado, y `tooling/planted.test.ts` fija qué test falla con cada uno.
+- El remote de reseñas guarda el pact de cada consumidor (`apps/reviews-remote/consumers/`) y lo
+  verifica en cada release.
+- Los presupuestos por ruta tienen trinquete y `npm run mutation` pasa Stryker por el código de
+  las guardas.
+
 ## Cómo ejecutarlo
 
 Necesitas Node 24 (`.nvmrc`).
@@ -338,11 +356,11 @@ falla con un mensaje `Forgotten:` que nombra el paso olvidado. Los pasos están 
 `.github/copilot-instructions.md` y `.cursor/rules/agents.mdc` solo apuntan a ese archivo. Las
 skills `.claude/skills/add-block/`, `.claude/skills/add-plugin/`, `.claude/skills/add-token/`,
 `.claude/skills/add-server-function/`, `.claude/skills/add-cart-adapter/`,
-`.claude/skills/add-package/`, `.claude/skills/add-remote/`, `.claude/skills/change-url/` y
-`.claude/skills/change-prompt/` describen el camino para añadir un bloque, un plugin, un token,
-una server function, un adaptador del carrito, un paquete y un bloque de un remote, y para cambiar
-una URL o un prompt. `.mcp.json` arranca el servidor MCP del registry para los agentes que
-trabajan en el repositorio. El capítulo 16 del
+`.claude/skills/add-package/`, `.claude/skills/add-remote/`, `.claude/skills/change-url/`,
+`.claude/skills/change-prompt/` y `.claude/skills/add-guard/` describen el camino para añadir un
+bloque, un plugin, un token, una server function, un adaptador del carrito, un paquete, un bloque
+de un remote y una guarda, y para cambiar una URL o un prompt. `.mcp.json` arranca el servidor MCP
+del registry para los agentes que trabajan en el repositorio. El capítulo 16 del
 libro explica por qué está organizado así.
 
 ## Licencia
