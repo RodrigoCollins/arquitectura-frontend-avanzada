@@ -14,7 +14,7 @@ const coreFiles = readdirSync(srcDir).filter(
 
 /** Globals of one runtime: Node, the browser, a bundler. `crypto` and `fetch` too: a port asks. */
 const RUNTIME_GLOBAL =
-  /\b(?:process|window|document|localStorage|sessionStorage|navigator|globalThis|require|Buffer|fetch|crypto|setTimeout|Date\.now|Math\.random)\b/g;
+  /\b(?:process|window|self|document|localStorage|sessionStorage|navigator|globalThis|require|Buffer|fetch|crypto|performance|setTimeout|setInterval|queueMicrotask|structuredClone|Date\.now|new Date|Math\.random|import\()/g;
 const COMMENTS = /\/\*[\s\S]*?\*\/|(^|[^:])\/\/[^\n]*/g;
 
 describe('cart core boundaries', () => {

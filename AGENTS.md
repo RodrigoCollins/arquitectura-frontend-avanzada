@@ -714,6 +714,9 @@ Known gaps, left for later on purpose; do not work around them in a block:
   the cart); a real API checks a token through a port, as the `Session` of chapter 6.
 - Cart: a checkout. `quoteCart` has no `'use server'` export yet; chapter 11 calls it with
   `useOptimistic`.
+- Cart: a browser test of the island (a click, the count read back after a reload, the reason
+  when the storage is blocked). The unit suite has no DOM; the island's logic is in `cartPortOf`,
+  tested without one, and its markup through `renderToStaticMarkup`.
 - Cart: the edge worker is tested in Node with web-standard `Request` and `Response`; no
   deployment configuration ships with it.
 
