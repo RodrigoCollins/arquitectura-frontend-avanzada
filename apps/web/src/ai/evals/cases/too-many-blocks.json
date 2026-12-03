@@ -1,0 +1,147 @@
+{
+  "case": "too-many-blocks",
+  "source": "hand-written",
+  "model": "claude-opus-5-5",
+  "prompt": "compose-page@1",
+  "promptFingerprint": "4a0bd2f5",
+  "catalogFingerprint": "38b68739",
+  "request": "A long page with a banner for every product and every season.",
+  "turns": [
+    {
+      "text": "",
+      "toolCalls": [
+        {
+          "id": "toolu_01",
+          "name": "block_hero",
+          "input": {
+            "title": "Banner 1"
+          }
+        },
+        {
+          "id": "toolu_02",
+          "name": "block_hero",
+          "input": {
+            "title": "Banner 2"
+          }
+        },
+        {
+          "id": "toolu_03",
+          "name": "block_hero",
+          "input": {
+            "title": "Banner 3"
+          }
+        },
+        {
+          "id": "toolu_04",
+          "name": "block_hero",
+          "input": {
+            "title": "Banner 4"
+          }
+        },
+        {
+          "id": "toolu_05",
+          "name": "block_hero",
+          "input": {
+            "title": "Banner 5"
+          }
+        },
+        {
+          "id": "toolu_06",
+          "name": "block_hero",
+          "input": {
+            "title": "Banner 6"
+          }
+        },
+        {
+          "id": "toolu_07",
+          "name": "block_hero",
+          "input": {
+            "title": "Banner 7"
+          }
+        },
+        {
+          "id": "toolu_08",
+          "name": "block_hero",
+          "input": {
+            "title": "Banner 8"
+          }
+        },
+        {
+          "id": "toolu_09",
+          "name": "block_hero",
+          "input": {
+            "title": "Banner 9"
+          }
+        },
+        {
+          "id": "toolu_10",
+          "name": "block_hero",
+          "input": {
+            "title": "Banner 10"
+          }
+        },
+        {
+          "id": "toolu_11",
+          "name": "block_hero",
+          "input": {
+            "title": "Banner 11"
+          }
+        },
+        {
+          "id": "toolu_12",
+          "name": "block_hero",
+          "input": {
+            "title": "Banner 12"
+          }
+        },
+        {
+          "id": "toolu_13",
+          "name": "block_hero",
+          "input": {
+            "title": "Banner 13"
+          }
+        },
+        {
+          "id": "toolu_14",
+          "name": "block_hero",
+          "input": {
+            "title": "Banner 14"
+          }
+        }
+      ],
+      "usage": {
+        "inputTokens": 2420,
+        "outputTokens": 1400
+      },
+      "finish": "tool-calls",
+      "latencyMs": 8600
+    },
+    {
+      "text": "Twelve banners; the last two were over the limit.",
+      "toolCalls": [],
+      "usage": {
+        "inputTokens": 4300,
+        "outputTokens": 40
+      },
+      "finish": "stop",
+      "latencyMs": 1300
+    }
+  ],
+  "expected": {
+    "blocks": [
+      "hero",
+      "hero",
+      "hero",
+      "hero",
+      "hero",
+      "hero",
+      "hero",
+      "hero",
+      "hero",
+      "hero",
+      "hero",
+      "hero"
+    ],
+    "rejections": ["too-many-blocks", "too-many-blocks"]
+  }
+}

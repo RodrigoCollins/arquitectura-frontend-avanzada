@@ -23,7 +23,9 @@
     "tokens:codemod": "node packages/tokens/src/cli.ts codemod",
     "measure:cart": "node tooling/measure-cart-bundles.ts",
     "measure:routes": "node tooling/measure-route-bundles.ts",
-    "measure:remote": "node tooling/measure-remote.ts"
+    "measure:remote": "node tooling/measure-remote.ts",
+    "eval": "vitest run apps/web/src/ai/evals --silent=false",
+    "eval:live": "EVAL_LIVE=1 vitest run apps/web/src/ai/evals --silent=false"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",

@@ -1,0 +1,82 @@
+{
+  "case": "winter-sale-mugs",
+  "source": "hand-written",
+  "model": "claude-opus-5-5",
+  "prompt": "compose-page@1",
+  "promptFingerprint": "4a0bd2f5",
+  "catalogFingerprint": "38b68739",
+  "request": "A winter sale page for our enamel mugs, with a customer quote.",
+  "turns": [
+    {
+      "text": "",
+      "toolCalls": [
+        {
+          "id": "toolu_01",
+          "name": "catalog_search",
+          "input": {
+            "query": "mug"
+          }
+        }
+      ],
+      "usage": {
+        "inputTokens": 2410,
+        "outputTokens": 58
+      },
+      "finish": "tool-calls",
+      "latencyMs": 2100
+    },
+    {
+      "text": "",
+      "toolCalls": [
+        {
+          "id": "toolu_02",
+          "name": "block_hero",
+          "input": {
+            "title": "Winter sale: enamel mugs",
+            "subtitle": "Warm drinks, sturdy mugs, 20% off until Sunday."
+          }
+        },
+        {
+          "id": "toolu_03",
+          "name": "block_product-grid",
+          "input": {
+            "title": "Enamel mugs",
+            "productIds": ["MUG-2"],
+            "columns": 3
+          }
+        },
+        {
+          "id": "toolu_04",
+          "name": "block_testimonial",
+          "input": {
+            "quote": "The mug I reach for every morning.",
+            "author": {
+              "name": "Lucía",
+              "role": "Customer"
+            }
+          }
+        }
+      ],
+      "usage": {
+        "inputTokens": 2560,
+        "outputTokens": 410
+      },
+      "finish": "tool-calls",
+      "latencyMs": 5200
+    },
+    {
+      "text": "A hero, a grid of enamel mugs and a customer quote.",
+      "toolCalls": [],
+      "usage": {
+        "inputTokens": 3020,
+        "outputTokens": 36
+      },
+      "finish": "stop",
+      "latencyMs": 1400
+    }
+  ],
+  "expected": {
+    "blocks": ["hero", "product-grid", "testimonial"],
+    "rejections": []
+  }
+}

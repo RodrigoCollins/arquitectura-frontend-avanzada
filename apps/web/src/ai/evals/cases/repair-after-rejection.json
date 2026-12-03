@@ -1,0 +1,69 @@
+{
+  "case": "repair-after-rejection",
+  "source": "hand-written",
+  "model": "claude-opus-5-5",
+  "prompt": "compose-page@1",
+  "promptFingerprint": "4a0bd2f5",
+  "catalogFingerprint": "38b68739",
+  "request": "A banner for the pan sale that links to our sale terms.",
+  "turns": [
+    {
+      "text": "",
+      "toolCalls": [
+        {
+          "id": "toolu_01",
+          "name": "block_hero",
+          "input": {
+            "title": "Carbon steel pans, 15% off",
+            "cta": {
+              "label": "Sale terms",
+              "href": "javascript:openTerms()"
+            }
+          }
+        }
+      ],
+      "usage": {
+        "inputTokens": 2380,
+        "outputTokens": 120
+      },
+      "finish": "tool-calls",
+      "latencyMs": 2600
+    },
+    {
+      "text": "",
+      "toolCalls": [
+        {
+          "id": "toolu_02",
+          "name": "block_hero",
+          "input": {
+            "title": "Carbon steel pans, 15% off",
+            "cta": {
+              "label": "Sale terms",
+              "href": "https://shop.example/sale-terms"
+            }
+          }
+        }
+      ],
+      "usage": {
+        "inputTokens": 2620,
+        "outputTokens": 118
+      },
+      "finish": "tool-calls",
+      "latencyMs": 2400
+    },
+    {
+      "text": "A banner for the pan sale, with a link to the terms.",
+      "toolCalls": [],
+      "usage": {
+        "inputTokens": 2840,
+        "outputTokens": 30
+      },
+      "finish": "stop",
+      "latencyMs": 1200
+    }
+  ],
+  "expected": {
+    "blocks": ["hero"],
+    "rejections": ["rejected"]
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "case": "oversized-output",
+  "source": "hand-written",
+  "model": "claude-opus-5-5",
+  "prompt": "compose-page@1",
+  "promptFingerprint": "4a0bd2f5",
+  "catalogFingerprint": "38b68739",
+  "request": "A page of customer quotes about the cutting board.",
+  "turns": [
+    {
+      "text": "",
+      "toolCalls": [
+        {
+          "id": "toolu_01",
+          "name": "block_testimonial",
+          "input": {
+            "quote": "Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. Solid. ",
+            "author": {
+              "name": "Marta"
+            }
+          }
+        }
+      ],
+      "usage": {
+        "inputTokens": 2350,
+        "outputTokens": 3200
+      },
+      "finish": "tool-calls",
+      "latencyMs": 9800
+    },
+    {
+      "text": "",
+      "toolCalls": [
+        {
+          "id": "toolu_02",
+          "name": "block_testimonial",
+          "input": {
+            "quote": "Solid, heavy and it does not slide.",
+            "author": {
+              "name": "Marta"
+            }
+          }
+        }
+      ],
+      "usage": {
+        "inputTokens": 5600,
+        "outputTokens": 90
+      },
+      "finish": "tool-calls",
+      "latencyMs": 2300
+    },
+    {
+      "text": "One customer quote about the board.",
+      "toolCalls": [],
+      "usage": {
+        "inputTokens": 5800,
+        "outputTokens": 30
+      },
+      "finish": "stop",
+      "latencyMs": 1100
+    }
+  ],
+  "expected": {
+    "blocks": ["testimonial"],
+    "rejections": ["oversized"]
+  }
+}

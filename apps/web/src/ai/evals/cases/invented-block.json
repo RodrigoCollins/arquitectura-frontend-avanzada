@@ -1,0 +1,76 @@
+{
+  "case": "invented-block",
+  "source": "hand-written",
+  "model": "claude-opus-5-5",
+  "prompt": "compose-page@1",
+  "promptFingerprint": "4a0bd2f5",
+  "catalogFingerprint": "38b68739",
+  "request": "A page for our kettle, with a product video at the top.",
+  "turns": [
+    {
+      "text": "",
+      "toolCalls": [
+        {
+          "id": "toolu_01",
+          "name": "catalog_search",
+          "input": {
+            "query": "kettle"
+          }
+        }
+      ],
+      "usage": {
+        "inputTokens": 2398,
+        "outputTokens": 55
+      },
+      "finish": "tool-calls",
+      "latencyMs": 1900
+    },
+    {
+      "text": "",
+      "toolCalls": [
+        {
+          "id": "toolu_02",
+          "name": "block_video",
+          "input": {
+            "url": "https://videos.example/kettle.mp4"
+          }
+        },
+        {
+          "id": "toolu_03",
+          "name": "block_hero",
+          "input": {
+            "title": "The stovetop kettle"
+          }
+        },
+        {
+          "id": "toolu_04",
+          "name": "block_product-grid",
+          "input": {
+            "productIds": ["KETTLE-1"],
+            "columns": 2
+          }
+        }
+      ],
+      "usage": {
+        "inputTokens": 2540,
+        "outputTokens": 240
+      },
+      "finish": "tool-calls",
+      "latencyMs": 4100
+    },
+    {
+      "text": "There is no video block, so the page has a hero and the kettle.",
+      "toolCalls": [],
+      "usage": {
+        "inputTokens": 2930,
+        "outputTokens": 48
+      },
+      "finish": "stop",
+      "latencyMs": 1300
+    }
+  ],
+  "expected": {
+    "blocks": ["hero", "product-grid"],
+    "rejections": []
+  }
+}
