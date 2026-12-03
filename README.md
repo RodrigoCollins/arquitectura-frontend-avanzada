@@ -18,6 +18,7 @@ añade una pieza a este repositorio y no reemplaza lo anterior.
 | 5. El design system como API pública | `packages/tokens`, `packages/ui` y el estilo de `apps/web` | Disponible |
 | 6. La frontera servidor-cliente es una frontera de seguridad | `packages/server-functions`, las server functions de `apps/web` y los checks de `tooling/` | Disponible |
 | 7. Hexagonal en el frontend: un dominio, tres runtimes | `packages/cart`, `apps/cart-api`, `apps/web/src/cart` y `packages/cart-effect` | Disponible |
+| 8. Monorepos con límites reales | `tooling/architecture.ts`, el contrato del workspace y los presupuestos por ruta | Disponible |
 | 12. UI generativa | servidor MCP que expone el registry | Pendiente |
 
 El resto de los capítulos se suma en el mismo orden que el libro.
@@ -207,6 +208,29 @@ puertos, que corre igual en el servidor de Next.js, en el navegador y en un work
 Para añadir un adaptador, sigue "Adding a cart adapter" en `AGENTS.md` o la skill
 `.claude/skills/add-cart-adapter/`.
 
+## Capítulo 8: monorepos con límites reales
+
+Los límites entre paquetes dejan de ser una convención y pasan a ser un contrato que corre en
+`npm test`:
+
+- `tooling/architecture.ts` coloca cada paquete en una capa (`core`, `view`, `comparison`, `app`)
+  y dice qué capas puede importar cada una. `tooling/workspace.contract.test.ts` lee el workspace
+  entero y falla si un módulo importa un paquete que su `package.json` no declara (una dependencia
+  fantasma que solo resuelve el hoisting de npm), si importa otro paquete por una ruta y no por sus
+  `exports`, si un manifiesto declara un paquete del workspace que nadie importa, si hay un ciclo
+  o si un import va contra las capas.
+- `apps/web/src/route-budgets.contract.test.ts` empaqueta con Rolldown el código de cliente de cada
+  ruta (minificado para producción, sin el framework) y lo compara con un presupuesto de bytes por
+  ruta. Si se pasa, nombra los módulos más pesados. Además, falla si una isla importa un archivo de
+  datos JSON o si el bundle nombra una URL absoluta.
+- `npm run measure:routes` imprime los bytes de cada ruta.
+
+El contrato encontró dos dependencias fantasma reales: los bloques que exporta `@afa/registry`
+usaban zod, declarado solo en `devDependencies`, y `tooling/` usaba `effect` sin declararlo.
+
+Para añadir un paquete, sigue "Adding a package" en `AGENTS.md` o la skill
+`.claude/skills/add-package/`.
+
 ## Cómo ejecutarlo
 
 Necesitas Node 24 (`.nvmrc`).
@@ -231,8 +255,9 @@ falla con un mensaje `Forgotten:` que nombra el paso olvidado. Los pasos están 
 `AGENTS.md` es la única fuente de instrucciones para agentes de código. `CLAUDE.md`,
 `.github/copilot-instructions.md` y `.cursor/rules/agents.mdc` solo apuntan a ese archivo. Las
 skills `.claude/skills/add-block/`, `.claude/skills/add-plugin/`, `.claude/skills/add-token/`,
-`.claude/skills/add-server-function/` y `.claude/skills/add-cart-adapter/` describen el camino para
-añadir un bloque, un plugin, un token, una server function y un adaptador del carrito. El capítulo 16 del
+`.claude/skills/add-server-function/`, `.claude/skills/add-cart-adapter/` y
+`.claude/skills/add-package/` describen el camino para añadir un bloque, un plugin, un token, una
+server function, un adaptador del carrito y un paquete. El capítulo 16 del
 libro explica por qué está organizado así.
 
 ## Licencia
@@ -266,5 +291,7 @@ it, and contract tests that keep server variables out of client bundles. Chapter
 `@afa/cart`, a cart domain with ports and no runtime, run by three composition roots (a server
 function in Next.js, the browser over localStorage, an edge fetch handler over a key-value store),
 with a contract suite every adapter passes, and the same command written with Effect 4 layers
-for comparison. Run `npm ci && npm run verify` on Node 24. Agent instructions live in
+for comparison. Chapter 8 holds the workspace to a declared graph (declared dependencies, imports
+through `exports` only, no cycles, layers in `tooling/architecture.ts`) and each route's client
+code, bundled by Rolldown, to a byte budget. Run `npm ci && npm run verify` on Node 24. Agent instructions live in
 `AGENTS.md`. Code under the MIT license.
