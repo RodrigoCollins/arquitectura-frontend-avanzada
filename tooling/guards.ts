@@ -115,7 +115,7 @@ export const GUARDS: Readonly<Record<string, Guard>> = {
     kind: 'graph',
     protects: 'declared dependencies, exports only, no cycles, the layers of architecture.ts',
     section: 'Workspace boundaries',
-    proof: 'tooling/workspace-graph.test.ts',
+    proof: 'tooling/workspace-planted.test.ts',
   },
   'apps/web/src/plugins/bundle.contract.test.ts': {
     kind: 'graph',
