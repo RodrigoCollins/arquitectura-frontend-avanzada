@@ -48,7 +48,8 @@ export function cartCommands({ carts }: { readonly carts: CartRepository }): Car
 
   /**
    * Optimistic concurrency: load, change, save if nobody saved in between. A lost race applies
-   * the same change to the newer cart, so two runtimes adding to one cart both count.
+   * the same change to the newer cart, so two runtimes adding to one cart both count, as long as
+   * the adapter's save is atomic (see `CartRepository`).
    */
   const change = async (
     id: string,

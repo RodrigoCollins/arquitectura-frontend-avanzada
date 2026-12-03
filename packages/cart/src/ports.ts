@@ -11,7 +11,9 @@ export interface CartRepository {
   load(id: string): Promise<Cart | null>;
   /**
    * Stores `cart` if the stored version is still `cart.version` (0: nothing stored yet), and
-   * answers the stored cart at the next version. Otherwise it stores nothing: `conflict`.
+   * answers the stored cart at the next version. Otherwise it stores nothing: `conflict`. The
+   * guarantees of concurrency are the store's: in one JavaScript thread a check and a write with
+   * no `await` between them are atomic; across processes, only a conditional write is.
    */
   save(cart: Cart): Promise<SaveResult>;
 }

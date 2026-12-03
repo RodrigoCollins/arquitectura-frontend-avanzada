@@ -7,8 +7,10 @@ const keyOf = (id: string) => `cart:${id}`;
  * The edge runtime's adapter: one JSON record per cart in a key-value store. It passes the
  * repository contract, which checks one caller in sequence. Between its read of the version and
  * its write there is an `await`, and the store has no compare-and-swap: two saves of one cart in
- * flight at once can both succeed, and the later write wins. A store with a conditional write (a
- * database row with a version column, a single-writer object per cart) closes that window.
+ * flight at once can both succeed, and the later write wins. If the store is eventually
+ * consistent, as edge key-value stores often are, a read may not see a write made elsewhere a
+ * moment before, and two saves one after the other can lose the first. A store with a conditional
+ * write (a database row with a version column, a single-writer object per cart) closes both.
  */
 export function kvCartRepository(kv: KeyValueStore): CartRepository {
   const read = async (id: string): Promise<Cart | null> => {
