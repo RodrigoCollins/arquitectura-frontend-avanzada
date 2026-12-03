@@ -2,6 +2,7 @@ import type { CartLine } from '@afa/cart';
 import { createReceiver, memoryDocStore } from '@afa/sync';
 import { fakeClock } from '@afa/sync/testing';
 import { describe, expect, it, vi } from 'vitest';
+import { memoryStorage } from './__testing__/memory-storage';
 import {
   browserCartSync,
   CART_ID_KEY,
@@ -9,18 +10,6 @@ import {
   type SyncCartAnswer,
 } from './browser-sync';
 import { applyCartPayload, syncCartFunction } from './sync-cart';
-
-/** The part of `localStorage` the root uses, over a `Map`: no DOM in the unit suite. */
-function memoryStorage(): StorageLike & { readonly items: Map<string, string> } {
-  const items = new Map<string, string>();
-  return {
-    items,
-    getItem: (key) => items.get(key) ?? null,
-    setItem: (key, value) => {
-      items.set(key, value);
-    },
-  };
-}
 
 /** The server function of the app, called in-process the way the Server Action calls it. */
 function server() {
@@ -133,7 +122,7 @@ describe('browserCartSync: the browser composition root of the cart sync', () =>
     const storage = memoryStorage();
     const { cartId } = make(() => storage, server());
     storage.items.set(
-      `afa.sync.${cartId}`,
+      `afa.sync.${cartId}.old-tab`,
       JSON.stringify({
         schema: 1,
         confirmed: { version: 1, state: [{ sku: 'MUG-2', quantity: 1000 }] },
@@ -141,5 +130,84 @@ describe('browserCartSync: the browser composition root of the cart sync', () =>
       }),
     );
     expect(make(() => storage, server()).engine.view().state).toEqual([]);
+  });
+
+  it('keeps one outbox per tab: two tabs offline lose neither change, and a reload adopts both', async () => {
+    const storage = memoryStorage();
+    const clock = fakeClock();
+    const offline = vi.fn(async (): Promise<SyncCartAnswer> => {
+      throw new TypeError('Failed to fetch');
+    });
+    const tabA = make(() => storage, offline, clock);
+    const tabB = make(() => storage, offline, clock);
+    tabA.engine.mutate({ kind: 'add', sku: 'MUG-2', quantity: 1 });
+    tabB.engine.mutate({ kind: 'add', sku: 'PAN-3', quantity: 1 });
+    await clock.advance(1);
+    tabA.engine.stop();
+    tabB.engine.stop();
+
+    const push = server();
+    const reloaded = make(() => storage, push, clock);
+    expect(reloaded.engine.view().state).toEqual([
+      { sku: 'MUG-2', quantity: 1 },
+      { sku: 'PAN-3', quantity: 1 },
+    ]);
+    reloaded.engine.sync();
+    await clock.advance(1);
+    expect(reloaded.engine.view()).toMatchObject({
+      pending: [],
+      confirmed: {
+        state: [
+          { sku: 'MUG-2', quantity: 1 },
+          { sku: 'PAN-3', quantity: 1 },
+        ],
+      },
+    });
+    // It adopted the two outboxes: once its own is written, theirs are gone.
+    expect([...storage.items.keys()].filter((key) => key.startsWith('afa.sync.'))).toEqual([
+      `afa.sync.${reloaded.cartId}.${reloaded.clientId}`,
+    ]);
+  });
+
+  it('does not erase the outbox of another tab when it saves its own', async () => {
+    const storage = memoryStorage();
+    const clock = fakeClock();
+    const offline = vi.fn(async (): Promise<SyncCartAnswer> => {
+      throw new TypeError('Failed to fetch');
+    });
+    // Both tabs are open before either changes the cart.
+    const online = make(() => storage, server(), clock);
+    const waiting = make(() => storage, offline, clock);
+    waiting.engine.mutate({ kind: 'add', sku: 'PAN-3', quantity: 1 });
+    online.engine.mutate({ kind: 'add', sku: 'MUG-2', quantity: 1 });
+    await clock.advance(1);
+    expect(online.engine.view().pending).toEqual([]);
+    waiting.engine.stop();
+    const reloaded = make(() => storage, server(), clock);
+    expect(reloaded.engine.view().pending.map(({ payload }) => payload.sku)).toContain('PAN-3');
+  });
+
+  it('removes the outboxes it adopted only once its own is written', async () => {
+    const storage = memoryStorage();
+    const clock = fakeClock();
+    const offline = vi.fn(async (): Promise<SyncCartAnswer> => {
+      throw new TypeError('Failed to fetch');
+    });
+    const before = make(() => storage, offline, clock);
+    before.engine.mutate({ kind: 'add', sku: 'MUG-2', quantity: 1 });
+    before.engine.stop();
+    const left = `afa.sync.${before.cartId}.${before.clientId}`;
+    const full = {
+      ...storage,
+      get length() {
+        return storage.length;
+      },
+      setItem: () => {
+        throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+      },
+    };
+    const after = make(() => full, offline, clock);
+    after.engine.mutate({ kind: 'add', sku: 'PAN-3', quantity: 1 });
+    expect(storage.items.has(left)).toBe(true);
   });
 });

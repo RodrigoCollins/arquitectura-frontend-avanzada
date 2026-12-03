@@ -7,13 +7,23 @@ import {
   type MutationError,
   mutationFrom,
 } from '@afa/cart';
-import { type Clock, createSyncEngine, type SyncEngine, type Transport } from '@afa/sync';
+import {
+  type Clock,
+  createSyncEngine,
+  LIMITS,
+  SAVED_SCHEMA,
+  type SyncEngine,
+  type Transport,
+} from '@afa/sync';
 import type { syncCart } from '../app/actions';
 
 /** The part of the Web Storage API the root uses: `localStorage` has it, and so does a fake. */
 export interface StorageLike {
+  readonly length: number;
+  key(index: number): string | null;
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  removeItem(key: string): void;
 }
 
 /** What the `syncCart` Server Action answers. */
@@ -21,8 +31,43 @@ export type SyncCartAnswer = Awaited<ReturnType<typeof syncCart>>;
 
 export type CartSync = SyncEngine<readonly CartLine[], CartMutation, MutationError>;
 
-/** Where the browser keeps its cart id; the outbox lives under `afa.sync.<cart id>`. */
+/** Where the browser keeps its cart id; each tab's outbox lives under `afa.sync.<cart>.<client>`. */
 export const CART_ID_KEY = 'afa.cart.id';
+
+/** The outboxes of other tabs one tab adopts when it starts, at most. */
+const MAX_ADOPTED = 16;
+
+/**
+ * The outboxes left by other tabs of this cart, merged into one record: the newest confirmed
+ * state, and every pending entry once. Raw data: the engine reads it as untrusted.
+ */
+function mergeOutboxes(records: readonly unknown[]): unknown {
+  let confirmed: unknown = null;
+  let newest = -1;
+  const pending: unknown[] = [];
+  const seen = new Set<string>();
+  for (const record of records) {
+    try {
+      const { schema, confirmed: snapshot, pending: entries } = record as Record<string, unknown>;
+      if (schema !== SAVED_SCHEMA || !Array.isArray(entries)) continue;
+      const version = (snapshot as { version?: unknown } | null)?.version;
+      if (Number.isSafeInteger(version) && (version as number) > newest) {
+        newest = version as number;
+        confirmed = snapshot;
+      }
+      for (let index = 0; index < Math.min(entries.length, LIMITS.maxPending); index += 1) {
+        const { clientId, seq } = entries[index] as { clientId?: unknown; seq?: unknown };
+        const key = `${String(seq)}@${String(clientId)}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        pending.push(entries[index]);
+      }
+    } catch {
+      // A record someone edited into something unreadable is no outbox.
+    }
+  }
+  return { schema: SAVED_SCHEMA, confirmed, pending };
+}
 
 /**
  * The engine's transport over the Server Action. A code that retrying cannot change (the input,
@@ -80,11 +125,13 @@ export function browserCartSync({
       return null;
     }
   };
-  const write = (key: string, value: string) => {
+  const write = (key: string, value: string): boolean => {
     try {
       storage().setItem(key, value);
+      return true;
     } catch {
       // A blocked or full storage: the cart lives in memory until the page closes.
+      return false;
     }
   };
 
@@ -92,7 +139,19 @@ export function browserCartSync({
   const cartId = isCartId(stored) ? stored : newId();
   if (cartId !== stored) write(CART_ID_KEY, cartId);
   const clientId = newId();
-  const outboxKey = `afa.sync.${cartId}`;
+  const prefix = `afa.sync.${cartId}.`;
+  const outboxKey = `${prefix}${clientId}`;
+  /** The outboxes of the tabs before this one: adopted now, removed once this one is written. */
+  const adopted: string[] = [];
+  try {
+    const store = storage();
+    for (let index = 0; index < store.length && adopted.length < MAX_ADOPTED; index += 1) {
+      const key = store.key(index);
+      if (key?.startsWith(prefix)) adopted.push(key);
+    }
+  } catch {
+    // A blocked storage has no outbox to adopt.
+  }
 
   const engine = createSyncEngine<readonly CartLine[], CartMutation, MutationError>({
     clientId,
@@ -103,16 +162,28 @@ export function browserCartSync({
     random,
     persistence: {
       store: {
-        read: () => {
-          const text = read(outboxKey);
-          if (text === null) return null;
-          try {
-            return JSON.parse(text);
-          } catch {
-            return null;
+        read: () =>
+          mergeOutboxes(
+            adopted.map((key) => {
+              try {
+                return JSON.parse(read(key) ?? 'null');
+              } catch {
+                return null;
+              }
+            }),
+          ),
+        write: (saved) => {
+          if (!write(outboxKey, JSON.stringify(saved))) return;
+          // Its pending entries are in this outbox now. A tab still open writes its own again; a
+          // push of the same mutation from both is a duplicate on the server, never a second add.
+          for (const key of adopted.splice(0)) {
+            try {
+              storage().removeItem(key);
+            } catch {
+              // Left behind: the next tab adopts it again, and the server dedupes.
+            }
           }
         },
-        write: (saved) => write(outboxKey, JSON.stringify(saved)),
       },
       // Anyone with the devtools can edit the record: the domain reads it as untrusted data.
       decodeState: (raw) => {
