@@ -9,7 +9,12 @@
     "@modelcontextprotocol/client": "2.4.0"
   },
   "dependencies": {
+    "@afa/registry": "0.1.0",
     "@modelcontextprotocol/ext-apps": "2.0.4",
-    "@modelcontextprotocol/server": "2.4.0"
+    "@modelcontextprotocol/server": "2.4.0",
+    "vite": "8.4.0"
+  },
+  "scripts": {
+    "start": "node src/bin.ts"
   }
 }
