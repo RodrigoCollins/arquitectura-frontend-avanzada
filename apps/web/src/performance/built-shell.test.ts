@@ -17,6 +17,12 @@ describe('pendingBoundariesIn', () => {
       '<!--$--><p>done</p><!--/$--><script>self.__next_f.push([1,"<!--$?-->"])</script></body>';
     expect(pendingBoundariesIn(html)).toBe(1);
   });
+
+  it('counts a boundary that fell back to the client too: its content also arrives later', () => {
+    expect(pendingBoundariesIn('<!--$!--><template></template><div>Loading</div><!--/$-->')).toBe(
+      1,
+    );
+  });
 });
 
 describe('assetsIn', () => {
@@ -30,6 +36,20 @@ describe('assetsIn', () => {
       scripts: ['static/chunks/a.js'],
       legacyScripts: ['static/chunks/legacy.js'],
       stylesheets: ['static/chunks/s.css'],
+      unknown: [],
+    });
+  });
+
+  it('drops a query from a build file, and names a source outside the build it cannot measure', () => {
+    const html =
+      '<script src="/_next/static/chunks/a.js?dpl=abc" async=""></script>' +
+      '<script src="https://cdn.example/x.js" async=""></script>' +
+      '<link rel="stylesheet" href="/shop/_next/static/chunks/s.css"/>';
+    expect(assetsIn(html)).toEqual({
+      scripts: ['static/chunks/a.js'],
+      legacyScripts: [],
+      stylesheets: [],
+      unknown: ['https://cdn.example/x.js', '/shop/_next/static/chunks/s.css'],
     });
   });
 });
@@ -53,6 +73,7 @@ describe('readBuiltRoute', () => {
       cssBytes: 22,
       pendingBoundaries: 0,
       cacheTags: ['page:care', 'block:care-hero', 'price:KETTLE-1'],
+      unmeasured: [],
     });
   });
 });
@@ -80,6 +101,18 @@ describe('shellFindings', () => {
       ),
     ).toEqual([
       '/care: 2 Suspense boundaries wait in the static HTML: what they hold streams in later and shifts the page',
+    ]);
+  });
+
+  it('names an asset it could not measure, so a budget never passes on 0 B', () => {
+    expect(
+      shellFindings(
+        { ...built, unmeasured: ['https://cdn.example/x.js'] },
+        { htmlBytes: 1000, firstLoadJsBytes: 1000, cssBytes: 1000 },
+        () => true,
+      ),
+    ).toEqual([
+      '/care: loads https://cdn.example/x.js, which is not a file of the build: its bytes are not counted',
     ]);
   });
 });
