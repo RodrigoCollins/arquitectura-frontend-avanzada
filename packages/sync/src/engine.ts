@@ -321,6 +321,12 @@ export function createSyncEngine<S, P, E>(config: SyncEngineConfig<S, P, E>): Sy
     result: Awaited<ReturnType<Transport<S, P, E>>>,
   ) {
     if (inFlight !== token) return;
+    if (result.status === 'answered' && batch.length > 0) {
+      const sent = new Set(batch.map(keyOf));
+      // An answer that settles nothing it was sent is no progress: pushing again at once would
+      // loop as fast as the server answers. It counts as a failure, and the engine backs off.
+      if (!result.answer.outcomes.some((outcome) => sent.has(keyOf(outcome)))) return failed(token);
+    }
     failures = 0;
     if (result.status === 'refused') {
       const refused = new Set(batch.map(keyOf));

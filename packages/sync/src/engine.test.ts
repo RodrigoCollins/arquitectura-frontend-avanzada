@@ -254,6 +254,19 @@ describe('createSyncEngine: an unreliable network', () => {
     ]);
   });
 
+  it('backs off when an answer settles none of the batch, instead of pushing again at once', async () => {
+    const { clock, engine } = world();
+    const empty = vi.fn<Transport<number, Add, TooMany>>(async () => ({
+      status: 'answered',
+      answer: { snapshot: { version: 0, state: 0 }, outcomes: [] },
+    }));
+    const counter = engine('tab-1', empty);
+    counter.mutate({ by: 1 });
+    await clock.advance(100);
+    expect(empty).toHaveBeenCalledTimes(1);
+    expect(counter.view()).toMatchObject({ status: 'waiting', failures: 1, pending: [{ seq: 1 }] });
+  });
+
   it('drops a batch the server refuses outright, as a rejection, instead of retrying it forever', async () => {
     const { clock, engine } = world();
     const refusing: Transport<number, Add, TooMany> = async () => ({ status: 'refused' });
