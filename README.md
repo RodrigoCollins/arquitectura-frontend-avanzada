@@ -21,6 +21,7 @@ añade una pieza a este repositorio y no reemplaza lo anterior.
 | 8. Monorepos con límites reales | `tooling/architecture.ts`, el contrato del workspace y los presupuestos por ruta | Disponible |
 | 9. Microfrontends con contratos ejecutables | `packages/federation`, `apps/reviews-remote` y `apps/web/src/remotes` | Disponible |
 | 10. La URL como contrato público | `packages/url-state` y la vista del workspace en `apps/web/src/workspace-view` | Disponible |
+| 11. Estado de servidor, UI optimista y sync engines | `packages/sync`, las mutaciones de `packages/cart` y el checkout de `apps/web` | Disponible |
 | 12. UI generativa | servidor MCP que expone el registry | Pendiente |
 
 El resto de los capítulos se suma en el mismo orden que el libro.
@@ -271,6 +272,25 @@ enlace compartido se trata como una API pública:
 
 Para cambiar la URL sin romper enlaces, sigue "Changing a URL" en `AGENTS.md` o la skill
 `.claude/skills/change-url/`.
+
+## Capítulo 11: estado de servidor, UI optimista y sync engines
+
+El carrito del navegador deja de vivir solo en `localStorage` y se sincroniza con una copia en el
+servidor:
+
+- `@afa/sync` (`packages/sync`) es un núcleo sin framework: una máquina de estados tipada como
+  tabla (`defineMachine`), un receptor que aplica cada mutación una sola vez (`receive`,
+  `createReceiver`) y un motor local-first (`createSyncEngine`): una cola de mutaciones con clave
+  de idempotencia, un push en vuelo cada vez, reintentos con backoff y una vista optimista que se
+  deshace sola cuando el servidor rechaza un cambio.
+- `syncCart` es la server function que recibe la cola; `quoteCart` pone precio al checkout de
+  `/cart`, que usa `useOptimistic` para mostrar una estimación mientras el servidor responde.
+- Los tests corren sobre un reloj falso y una red simulada que se parte, pierde respuestas y
+  duplica peticiones; un test de propiedades comprueba que dos motores convergen con el servidor
+  sin aplicar nada dos veces.
+- `CART_TOOLS` expone el carrito a un modelo como herramientas: su edición entra en la misma cola.
+
+Para añadir un tipo de mutación, sigue "Adding a cart mutation kind" en `AGENTS.md`.
 
 ## Cómo ejecutarlo
 

@@ -43,6 +43,11 @@ book excerpts this code, so a change here is a change to the book: keep it small
   `priceListContract`). Framework-free and runtime-free: it imports nothing outside itself.
 - `packages/cart-effect` (`@afa/cart-effect`, chapter 7): the add command written with Effect 4
   services and layers, over the same adapters. A comparison: no app imports it.
+- `packages/sync` (`@afa/sync`, chapter 11): server state kept in step with a client, generic
+  over the state, the mutation and the error. `defineMachine` (a typed state machine as a table,
+  with `unreachableStates`), the receiver (`receive`, `createReceiver` over a `DocStore`,
+  `memoryDocStore`) and the local-first engine (`createSyncEngine`, `pushMachine`). Under
+  `@afa/sync/testing`, `fakeClock` and `simulatedNetwork`. Framework-free and runtime-free.
 - `apps/cart-api` (`@afa/cart-api`, chapter 7): the cart as an HTTP API for other clients, a
   web-standard fetch handler (`export default { fetch }`) over a key-value store. Its
   `tsconfig.json` has only the `webworker` and `es2024` libs and no Node types.
@@ -58,8 +63,8 @@ book excerpts this code, so a change here is a change to the book: keep it small
   (`cacheComponents: true`, `partialPrefetching: true`), React 19.3.1. The composition root of
   the page builder: content source, catalog, renderer, preview, the slots it declares
   (`src/plugin-host/`), its plugins (`src/plugins/<id>/`) and its remotes (`src/remotes/`). Two
-  routes: `/` and `/care`. The workspace view a link opens lives in the query
-  (`src/workspace-view/`, chapter 10).
+  routes: `/` and `/care`, and the checkout at `/cart` (chapter 11), which is not a page of the
+  builder. The workspace view a link opens lives in the query (`src/workspace-view/`, chapter 10).
 - `packages/url-state` (`@afa/url-state`, chapter 10): the URL as a public contract. Value kinds
   (`choice`, `token`, `tokenSet`) of unreserved characters only, versions with typed migrations
   (`defineUrlVersion`), and `createUrlCodec`: `decode` reads any query and never throws, `encode`
@@ -480,12 +485,16 @@ One domain, three runtimes. The domain and its ports live in `packages/cart`; ea
 one composition root that picks its adapters, and nothing else in that runtime builds the cart:
 
 - Next.js server: `apps/web/src/cart/server-cart.ts` (`cartPricing` over `catalogPriceList`, the
-  product grid's catalog port). The `quoteCart` server function (`quote-cart.ts`, `anyone()`)
-  prices a browser's lines with the server's prices; it is server-only until a checkout calls it.
-- Browser: `apps/web/src/cart/browser-cart.tsx` (`cartCommands` over
-  `webStorageCartRepository(() => window.localStorage)`), mounted once in the root layout. The
-  island reaches it through `CartContext` and `CartPort` of `@afa/blocks-react/cart`, a port the
-  island declares; `cartPortOf` (`cart-port.ts`) adapts the commands to it. The pages stay static.
+  product grid's catalog port, and `serverCartSync`, the sync receiver over a memory store). The
+  `quoteCart` server function (`quote-cart.ts`, `anyone()`) prices a browser's lines with the
+  server's prices; `syncCart` (`sync-cart.ts`, `anyone()`) receives the browser's outbox. Both are
+  exported Server Actions.
+- Browser: `apps/web/src/cart/browser-cart.tsx` builds the sync engine after hydration
+  (`browserCartSync` of `browser-sync.ts`: the outbox in `localStorage`, `syncCart` as transport),
+  mounted once in the root layout. The island reaches it through `CartContext` and `CartPort` of
+  `@afa/blocks-react/cart`, a port the island declares; `cartPortOf` (`cart-port.ts`) adapts the
+  engine to it. The checkout (`checkout.tsx`) reads the engine through `CartSyncContext`. The
+  pages stay static.
 - Edge: `apps/cart-api/src/worker.ts` (`cartCommands` and `cartPricing` over
   `kvCartRepository` and `kvPriceList`), behind `handleCartRequest` (`http.ts`).
 - Tests: the in-memory adapters of `@afa/cart`.
@@ -507,6 +516,50 @@ Rules:
   sequence; atomicity against concurrent writers is the store's (see "Planned").
 - An adapter translates between models: the cart never imports the grid's `Product`, the island
   never imports `@afa/cart`.
+
+## Sync and optimistic UI (chapter 11)
+
+Three kinds of state, each with one owner:
+
+- Server state: what the server answered last, at its version (`SyncView.confirmed`, the quote of
+  the checkout). The browser may estimate it, never decide it.
+- Client state: what only the browser has. The outbox (`SyncView.pending`: intents the server has
+  not answered) and the UI's own state (`useState`).
+- Derived state is computed, never stored: `SyncView.state` is the outbox applied over the
+  confirmed state; a rejected mutation leaves the outbox, so the view rolls back by itself.
+
+Rules:
+
+- A mutation is an intent (`add one`), not a state, keyed by `clientId` (one per engine, one per
+  tab, never reused) and `seq` (growing). The receiver applies a key once: a replay is
+  `duplicate`, also after a rejection. Numbers may skip, never go back.
+- The client and the server apply the same function (`applyMutation` of `@afa/cart`); the server
+  reads the payload as untrusted (`mutationFrom`) and rejects an unknown one alone, so one bad
+  mutation never poisons a batch.
+- One push in flight (`pushMachine`): answers cannot overtake each other, and each one replaces
+  the confirmed state. A failed push is retried with backoff and jitter, and the timeout doubles
+  per failure; a batch the server refuses outright (`INVALID_INPUT`, `UNAUTHENTICATED`,
+  `FORBIDDEN`) is dropped as `REFUSED`, never retried forever.
+- Everything is bounded: the outbox (`maxPending`), a push (`batchSize`, which is also the
+  `syncCart` schema's limit), the rejections kept, the client marks per doc (`MAX_CLIENTS`) and the
+  docs of `memoryDocStore`. Storage is read back as untrusted data.
+- `useOptimistic` is for server state the browser can only estimate (the quote); local-first
+  data goes through the engine, whose view is already optimistic. A request whose answer may
+  arrive after a newer one's goes through `latestOnly`.
+- Time is a port (`Clock`): tests drive `fakeClock` and `simulatedNetwork`, never real timers.
+
+## Adding a cart mutation kind
+
+Strict TDD: write each test first and watch it fail.
+
+1. Add the kind to `CartMutation` in `packages/cart/src/mutation.ts`, its case to
+   `applyMutation` and its reading to `mutationFrom`, with tests in `mutation.test.ts`.
+   Forgotten: the `never` in `applyMutation`'s `default` is a type error naming the kind.
+2. Bound its fields in `syncCartInput` (`apps/web/src/cart/sync-cart.ts`) if it adds any.
+   Forgotten: `sync-cart.test.ts` rejects the new payload as `INVALID_INPUT`.
+3. Give it a tool in `TOOL_OF` and `CART_TOOLS` (`apps/web/src/cart/cart-tools.ts`).
+   Forgotten: `TOOL_OF` is a `Record` keyed by kind, so a missing tool is a type error.
+4. Run `npm run verify`.
 
 ## Adding a cart adapter
 
@@ -627,7 +680,8 @@ forgot.
 `'use client'` marks a module and everything it imports as client code. Rules:
 
 - Only a block's or a plugin's interactive part is an island, and it receives plain data as props
-  (two strings for `AddToCart`, `ShareButton` and `PublishButton`), never a server module. A Server Component may
+  (two strings for `AddToCart`, `ShareButton` and `PublishButton`; none for `Checkout`), never a
+  server module. A Server Component may
   pass it rendered markup as a prop (`PanelTabs` receives each panel as `content`).
 - The browser runtime's composition root is a client module too: `BrowserCart`
   (`apps/web/src/cart/browser-cart.tsx`) builds the cart once and provides it through
@@ -736,7 +790,8 @@ and names no runtime global; `src/testing/` adds `vitest`. `apps/cart-api/src/*.
 may import only `@afa/cart` and relative modules. `packages/federation/src/*.ts` (outside tests)
 may import only relative modules. `packages/url-state/src/*.ts` (outside tests) may import only
 relative modules and names no runtime global (`location`, `history`, `navigation`,
-`URLSearchParams`...); `src/testing/` adds `vitest` and `fast-check`. Dynamic `import()` and
+`URLSearchParams`...); `src/testing/` adds `vitest` and `fast-check`. `packages/sync/src/*.ts` (outside tests) imports
+only relative modules and names no runtime global; its `src/testing/` runs in Node only. Dynamic `import()` and
 `require()` count as imports (`importsOf` of
 `tooling/client-boundary.ts`).
 Forgotten: each package's `boundaries.contract.test.ts` fails, naming the file and the import.
@@ -764,7 +819,7 @@ graph the modules write to the graph the repository declares (`loadWorkspace` an
   package: the manifests are the graph npm, the CI and a reader see.
 - No cycles between packages.
 - Layers. `tooling/architecture.ts` places each package in a layer (`LAYERS`) and says what each
-  layer may import (`MAY_DEPEND_ON`): `core` (registry, plugins, server-functions, tokens, cart, federation)
+  layer may import (`MAY_DEPEND_ON`): `core` (registry, plugins, server-functions, tokens, cart, federation, sync)
   imports no workspace package, `view` (blocks-react, ui) imports `core`, `comparison`
   (cart-effect) imports `core`, and `app` (web, cart-api, reviews-remote) imports `core` and `view`. Nothing
   imports an app or `@afa/cart-effect`. Type-only imports count: they couple the packages.
@@ -975,13 +1030,22 @@ Known gaps, left for later on purpose; do not work around them in a block:
 - Cart: atomic saves at the edge. A key-value store has no compare-and-swap, so two saves of one
   cart in flight at once can both succeed (`kvCartRepository`); a store with a conditional write
   (a database row with a version column, one single-writer object per cart) closes it.
-- Cart: tabs and islands in sync. Two tabs share `localStorage` with no lock, and two islands of
-  one SKU on a page keep their own count until a reload. A `storage` event listener, or the sync
-  engine of chapter 11, would keep them in step.
+- Sync: tabs. Each tab has its own engine and client id, so two tabs never reuse a key, but they
+  share one outbox record in `localStorage`, last writer wins: a tab that closes before its push
+  can leave its pending mutations out of the record. One engine per browser (a leader elected with
+  the Web Locks API, the others talking to it through `BroadcastChannel`) closes it.
+- Sync: islands. `AddToCart` shows the optimistic count when it is clicked and does not subscribe
+  to the engine, so a rollback shows in the checkout, not on the button.
+- Sync: the server copy lives in one process's memory (`memoryDocStore`, at most 1000 carts, the
+  least recently used forgotten). A shared store with a conditional write replaces it; a client
+  whose cart the server forgot sees it empty after its next pull.
+- Sync: no rate limit on `syncCart` or `quoteCart` (see "A rate limiter"), and a cart id is a
+  bearer capability, as at the edge.
+- Sync: a browser test of the checkout (`useOptimistic` showing the estimate, the rollback). The
+  unit suite has no DOM; the logic is in `checkout-state.ts` and the engine, tested without one.
+- Sync: `CART_TOOLS` has no transport for a model yet; the agent loop is chapter 12.
 - Cart: authorization at the edge. A cart id is a bearer capability (anyone who has it may change
   the cart); a real API checks a token through a port, as the `Session` of chapter 6.
-- Cart: a checkout. `quoteCart` has no `'use server'` export yet; chapter 11 calls it with
-  `useOptimistic`.
 - Cart: a browser test of the island (a click, the count read back after a reload, the reason
   when the storage is blocked). The unit suite has no DOM; the island's logic is in `cartPortOf`,
   tested without one, and its markup through `renderToStaticMarkup`.
