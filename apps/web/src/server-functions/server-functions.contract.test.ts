@@ -35,6 +35,7 @@ const SERVER_FUNCTIONS = {
   publishBlock: 'draft-editor',
   proposeBlock: 'draft-editor',
   quoteCart: 'public',
+  syncCart: 'public',
 };
 
 describe('server functions', () => {

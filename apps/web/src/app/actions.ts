@@ -13,3 +13,13 @@ import { fieldsOf, serve } from '../server-functions/serve';
 export async function publishBlock(_previous: unknown, formData: FormData) {
   return serve(serverFunctions.publishBlock, fieldsOf(formData));
 }
+
+/** Prices the browser's cart lines with the server's prices (the checkout's `quoteCart`). */
+export async function quoteCart(request: unknown) {
+  return serve(serverFunctions.quoteCart, request);
+}
+
+/** Pushes a batch of the browser's cart outbox, and pulls the cart (the sync engine's transport). */
+export async function syncCart(request: unknown) {
+  return serve(serverFunctions.syncCart, request);
+}
