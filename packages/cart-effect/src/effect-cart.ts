@@ -44,8 +44,8 @@ export const cartsFrom = (repository: CartRepository) =>
 
 /**
  * `cartCommands().add` of `@afa/cart`, written as an Effect: the same domain functions, the same
- * check of the cart the repository answers, the same optimistic retry. The service it needs is in its type (`Carts`), and a runtime runs it only
- * after it provides a layer for it.
+ * check of the cart the repository answers, the same optimistic retry. The service it needs is in
+ * its type (`Carts`), and a runtime runs it only after it provides a layer for it.
  */
 export const addToCart = (id: string, sku: string, quantity: number) =>
   Effect.gen(function* () {
