@@ -38,7 +38,10 @@ export interface Limits {
   readonly maxPending: number;
   /** Mutations per push. */
   readonly batchSize: number;
-  /** A push with no answer after this long failed. */
+  /**
+   * A push with no answer after this long failed. Each failure in a row doubles it, up to 16
+   * times: a fixed timeout shorter than the network's round trip would fail every retry forever.
+   */
   readonly timeoutMs: number;
   /** The first retry waits about this long, and each next one twice as long... */
   readonly baseDelayMs: number;
@@ -256,7 +259,7 @@ export function createSyncEngine<S, P, E>(config: SyncEngineConfig<S, P, E>): Sy
     const batch = pending.slice(0, limits.batchSize);
     const token = {};
     inFlight = token;
-    cancelTimer = clock.after(limits.timeoutMs, () => failed(token));
+    cancelTimer = clock.after(limits.timeoutMs * 2 ** Math.min(failures, 4), () => failed(token));
     Promise.resolve()
       .then(() => transport(batch))
       .then(

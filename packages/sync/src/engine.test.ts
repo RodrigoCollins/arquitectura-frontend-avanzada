@@ -182,6 +182,32 @@ describe('createSyncEngine: an unreliable network', () => {
     expect(counter.view()).toMatchObject({ confirmed: { version: 0 }, pending: [{ seq: 1 }] });
   });
 
+  it('waits longer after each timeout, so a network slower than the first one still gets through', async () => {
+    const clock = fakeClock();
+    const receiver = createReceiver({ store: memoryDocStore<number>(), initial: 0, apply: add });
+    const network = simulatedNetwork({
+      clock,
+      server: (mutations: readonly Mutation<Add>[]) => receiver.push('counter', mutations),
+      latency: () => 100,
+    });
+    const counter = createSyncEngine<number, Add, TooMany>({
+      clientId: 'tab-1',
+      initial: 0,
+      apply: add,
+      transport: async (mutations) => {
+        const answer = await network.send(mutations);
+        if (!answer.ok) throw new Error(answer.error.code);
+        return { status: 'answered', answer: answer.value };
+      },
+      clock,
+      random: () => 0.5,
+      limits: { timeoutMs: 150 },
+    });
+    counter.mutate({ by: 1 });
+    await drain(clock);
+    expect(counter.view()).toMatchObject({ pending: [], confirmed: { version: 1, state: 1 } });
+  });
+
   it('has one push in flight at a time: mutations made meanwhile go in the next one', async () => {
     const { clock, connect, engine } = world();
     const { transport } = connect();
