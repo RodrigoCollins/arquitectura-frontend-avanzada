@@ -88,18 +88,56 @@ export function undeclaredImports(workspace: Workspace): string[] {
   return findings;
 }
 
-/** Whether `exports` has `subpath` (`.`, `./testing`), directly or through a `*` pattern. */
-function exportsSubpath(exportsMap: Readonly<Record<string, string>>, subpath: string): boolean {
-  return Object.keys(exportsMap).some((key) => {
-    if (key === subpath) return true;
+/** The file `exports` maps `subpath` to (`.`, `./testing`), directly or by a `*` pattern; or null. */
+function exportedFile(
+  exportsMap: Readonly<Record<string, string>>,
+  subpath: string,
+): string | null {
+  for (const [key, target] of Object.entries(exportsMap)) {
+    if (key === subpath) return target;
     const [prefix, suffix, ...more] = key.split('*');
-    if (prefix === undefined || suffix === undefined || more.length > 0) return false;
-    return (
+    if (prefix === undefined || suffix === undefined || more.length > 0) continue;
+    if (
       subpath.length > prefix.length + suffix.length &&
       subpath.startsWith(prefix) &&
       subpath.endsWith(suffix)
-    );
-  });
+    ) {
+      return target.replace('*', subpath.slice(prefix.length, subpath.length - suffix.length));
+    }
+  }
+  return null;
+}
+
+/** The first file of a target: a path, or the `default` (else first) branch of its conditions. */
+function targetFile(target: unknown): string | null {
+  if (typeof target === 'string') return target;
+  if (typeof target !== 'object' || target === null) return null;
+  const conditions = target as Record<string, unknown>;
+  for (const value of [conditions['default'], ...Object.values(conditions)]) {
+    const file = targetFile(value);
+    if (file !== null) return file;
+  }
+  return null;
+}
+
+/**
+ * A manifest's `exports` as a map from subpath to file, whatever its form: a string (the `.`
+ * export), an object of conditions (`{ import, types }`, also the `.` export) or a map of
+ * subpaths whose targets may be conditions.
+ */
+export function exportsMapOf(exportsField: unknown): Record<string, string> {
+  if (exportsField === undefined || exportsField === null) return {};
+  const keys = typeof exportsField === 'object' ? Object.keys(exportsField) : [];
+  if (typeof exportsField === 'string' || !keys.some((key) => key.startsWith('.'))) {
+    const file = targetFile(exportsField);
+    return file === null ? {} : { '.': file };
+  }
+  const map: Record<string, string> = {};
+  for (const key of keys) {
+    const file = targetFile((exportsField as Record<string, unknown>)[key]);
+    if (file !== null) map[key] = file;
+  }
+  return map;
 }
 
 const insideOf = (dir: string, path: string) => dir === '' || path.startsWith(`${dir}/`);
@@ -108,7 +146,8 @@ const insideOf = (dir: string, path: string) => dir === '' || path.startsWith(`$
  * Every import that reaches into another package instead of through its `exports`: a subpath the
  * package does not export, or a relative path that leaves the importer's package. The second is
  * the one the `exports` map cannot stop, because a relative path never reads it. A test may reach
- * the repository's `tooling/`; the root may reach nothing inside a package.
+ * the repository's `tooling/`; the root may reach nothing inside a package. And a test-support
+ * export (`@afa/cart/testing`) is public for tests only: a module that ships may not import it.
  */
 export function privateImports(workspace: Workspace): string[] {
   const byName = new Map(workspace.packages.map((pkg) => [pkg.name, pkg]));
@@ -120,8 +159,13 @@ export function privateImports(workspace: Workspace): string[] {
         const target = byName.get(packageNameOf(specifier));
         if (target === undefined) continue;
         const subpath = `.${specifier.slice(target.name.length)}`;
-        if (!exportsSubpath(target.exports, subpath)) {
+        const exported = exportedFile(target.exports, subpath);
+        if (exported === null) {
           findings.push(`${file} imports ${specifier}: ${target.name} exports no "${subpath}"`);
+        } else if (!isTestFile(file) && pkg !== workspace.root && isTestFile(exported)) {
+          findings.push(
+            `${file} imports ${specifier}, test support of ${target.name}, from a module that ships`,
+          );
         }
         continue;
       }
@@ -251,7 +295,7 @@ function sourcesUnder(rootDir: string, dir: string): SourceFile[] {
 interface Manifest {
   readonly name: string;
   readonly workspaces?: readonly string[];
-  readonly exports?: Readonly<Record<string, string>>;
+  readonly exports?: unknown;
   readonly dependencies?: Readonly<Record<string, string>>;
   readonly peerDependencies?: Readonly<Record<string, string>>;
   readonly devDependencies?: Readonly<Record<string, string>>;
@@ -265,7 +309,7 @@ const packageOf = (manifest: Manifest, dir: string, files: SourceFile[]): Worksp
   dir,
   dependencies: Object.keys({ ...manifest.dependencies, ...manifest.peerDependencies }).sort(),
   devDependencies: Object.keys(manifest.devDependencies ?? {}).sort(),
-  exports: manifest.exports ?? {},
+  exports: exportsMapOf(manifest.exports),
   files,
 });
 

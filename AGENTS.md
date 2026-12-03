@@ -652,6 +652,8 @@ graph the modules write to the graph the repository declares (`loadWorkspace` an
   (`@afa/cart/testing`), never by a path. A subpath the package does not export, and a relative
   path that leaves the importer's package (`../../packages/cart/src/cart`), are findings: the
   second is the deep import no `exports` map stops. A test may reach the repository `tooling/`.
+  A test-support export (`@afa/cart/testing`, any file under `testing/` or `__testing__/`) is
+  imported by tests only: it imports `vitest`, which no shipping module may carry.
 - No stale manifest. A workspace package a manifest declares is imported by some module of the
   package: the manifests are the graph npm, the CI and a reader see.
 - No cycles between packages.

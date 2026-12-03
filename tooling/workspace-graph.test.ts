@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   dependencyCycles,
+  exportsMapOf,
   layerViolations,
   packageNameOf,
   privateImports,
@@ -128,7 +129,13 @@ describe('privateImports', () => {
     '@afa/cart',
     'packages/cart',
     { 'src/index.ts': '', 'src/cart.ts': '' },
-    { exports: { '.': './src/index.ts', './testing': './src/testing/index.ts' } },
+    {
+      exports: {
+        '.': './src/index.ts',
+        './money': './src/money.ts',
+        './testing': './src/testing/index.ts',
+      },
+    },
   );
   const registry = pkg(
     '@afa/registry',
@@ -144,7 +151,7 @@ describe('privateImports', () => {
       cart,
       registry,
       web(
-        "import { a } from '@afa/cart';\nimport { b } from '@afa/cart/testing';\nimport { hero } from '@afa/registry/blocks/hero';",
+        "import { a } from '@afa/cart';\nimport { b } from '@afa/cart/money';\nimport { hero } from '@afa/registry/blocks/hero';",
       ),
     ]);
     expect(privateImports(ws)).toEqual([]);
@@ -179,6 +186,17 @@ describe('privateImports', () => {
     ]);
     expect(privateImports(ws)).toEqual([
       'apps/web/src/page.test.ts imports ../../../packages/cart/src/cart, which resolves outside @afa/web (packages/cart/src/cart): import it through the exports of its package',
+    ]);
+  });
+
+  it('keeps test support out of shipping modules: a testing export is for tests', () => {
+    const ws = workspace([
+      cart,
+      web("import { cartRepositoryContract } from '@afa/cart/testing';"),
+      web("import { cartRepositoryContract } from '@afa/cart/testing';", 'src/cart.test.ts'),
+    ]);
+    expect(privateImports(ws)).toEqual([
+      'apps/web/src/page.ts imports @afa/cart/testing, test support of @afa/cart, from a module that ships',
     ]);
   });
 
@@ -276,5 +294,18 @@ describe('layerViolations', () => {
     expect(layerViolations(edges, layers, mayDependOn)).toEqual([
       'packages/new/src/a.ts: @afa/new has no layer',
     ]);
+  });
+});
+
+describe('exportsMapOf', () => {
+  it('reads every form of exports as a map from subpath to file', () => {
+    expect(exportsMapOf('./src/index.ts')).toEqual({ '.': './src/index.ts' });
+    expect(exportsMapOf({ import: './src/index.js', types: './src/index.d.ts' })).toEqual({
+      '.': './src/index.js',
+    });
+    expect(
+      exportsMapOf({ '.': './src/index.ts', './testing': { default: './src/testing/index.ts' } }),
+    ).toEqual({ '.': './src/index.ts', './testing': './src/testing/index.ts' });
+    expect(exportsMapOf(undefined)).toEqual({});
   });
 });
