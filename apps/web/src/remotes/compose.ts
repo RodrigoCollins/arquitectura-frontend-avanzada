@@ -14,13 +14,13 @@ export function admitRemoteViews(
   try {
     const views: unknown = (exported as { readonly views?: unknown }).views;
     if (typeof views !== 'object' || views === null) {
-      return { ok: false, error: `remote ${remote} exports no views` };
+      return { ok: false, error: `remote ${remote}: exports no views` };
     }
     const admitted = new Map<string, RemoteView>();
     for (const type of types) {
       const view: unknown = (views as Record<string, unknown>)[type];
       if (typeof view !== 'function') {
-        return { ok: false, error: `remote ${remote} has no view for "${type}"` };
+        return { ok: false, error: `remote ${remote}: no view for "${type}"` };
       }
       // A function of the remote's module: the host calls it with props, as a Server Component.
       admitted.set(type, view as RemoteView);
@@ -29,12 +29,12 @@ export function admitRemoteViews(
     if (extra !== undefined) {
       return {
         ok: false,
-        error: `remote ${remote} has a view for "${extra}", which it exposes no block of`,
+        error: `remote ${remote}: a view for "${extra}", which it exposes no block of`,
       };
     }
     return { ok: true, value: admitted };
   } catch {
-    return { ok: false, error: `remote ${remote} has views the host cannot read` };
+    return { ok: false, error: `remote ${remote}: its views cannot be read` };
   }
 }
 

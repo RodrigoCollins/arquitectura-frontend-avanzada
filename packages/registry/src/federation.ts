@@ -1,4 +1,9 @@
-import { type AnyBlockDefinition, defineBlock, FALLBACK_TYPE } from './define-block';
+import {
+  type AnyBlockDefinition,
+  BlockDefinitionError,
+  defineBlock,
+  FALLBACK_TYPE,
+} from './define-block';
 import {
   createRegistry,
   type FallbackBlock,
@@ -9,7 +14,7 @@ import {
 } from './registry';
 import type { Result } from './result';
 import type { ResolvedBlockOf } from './types';
-import { blocksOf, isRecord, messageOf, readField } from './untrusted';
+import { blocksOf, isRecord, readField } from './untrusted';
 
 /** At most this many block types per remote: a remote is a team's blocks, not a catalog. */
 export const MAX_REMOTE_BLOCKS = 32;
@@ -66,25 +71,80 @@ export function isRemoteBlock(block: { readonly type: string }): block is Remote
 
 class Refused extends Error {}
 
+/**
+ * The host's own words for a refusal: a `Refused` or a `BlockDefinitionError` (both written by the
+ * host from constants and the remote's type), never the message of anything else. `instanceof` is
+ * guarded too: a thrown proxy can throw from its prototype trap.
+ */
+function refusalOf(error: unknown): string {
+  try {
+    if (error instanceof Refused) return error.message;
+  } catch {
+    // Not one of ours.
+  }
+  return 'its definitions could not be read';
+}
+
 /** Reads the fields a definition has, each once, into a plain object it owns. */
 function fieldsOf(value: unknown, where: string): Record<string, unknown> {
   if (!isRecord(value)) throw new Refused(`${where} is not an object`);
   const fields: Record<string, unknown> = {};
   for (const key of ['type', 'version', 'schema', 'description', 'migrate', 'load', 'cache']) {
     const field = readField(value, key);
-    if (!field.ok) throw new Refused(`reading ${where} threw: ${field.error}`);
+    // Never the message: what a remote's getter throws may quote a token, and this goes to a log.
+    if (!field.ok) throw new Refused(`reading ${where} threw`);
     fields[key] = field.value;
   }
   return fields;
 }
 
-function isStandardSchema(schema: unknown): boolean {
-  if (!isRecord(schema)) return false;
+/**
+ * The host's own Standard Schema over the remote's: `validate` (and the JSON Schema converter the
+ * tool export reads, when there is one) read once and frozen, so a remote that swaps its
+ * `~standard` after admission validates nothing differently. `null` when it is not a Standard
+ * Schema (v1).
+ */
+function schemaOf(schema: unknown): AnyBlockDefinition['schema'] | null {
+  if (!isRecord(schema)) return null;
   const standard = readField(schema, '~standard');
-  if (!standard.ok || !isRecord(standard.value)) return false;
-  const validate = readField(standard.value, 'validate');
-  const version = readField(standard.value, 'version');
-  return validate.ok && typeof validate.value === 'function' && version.ok && version.value === 1;
+  if (!standard.ok || !isRecord(standard.value)) return null;
+  const props = standard.value;
+  const [version, vendor, validate, jsonSchema] = [
+    'version',
+    'vendor',
+    'validate',
+    'jsonSchema',
+  ].map((key) => readField(props, key));
+  if (
+    !version?.ok ||
+    version.value !== 1 ||
+    !validate?.ok ||
+    typeof validate.value !== 'function'
+  ) {
+    return null;
+  }
+  const check = validate.value;
+  const converter = jsonSchema?.ok && isRecord(jsonSchema.value) ? jsonSchema.value : null;
+  const convert = (key: 'input' | 'output') => {
+    const field = converter === null ? null : readField(converter, key);
+    return field?.ok && typeof field.value === 'function' ? field.value : null;
+  };
+  const [toInput, toOutput] = [convert('input'), convert('output')];
+  return {
+    '~standard': Object.freeze({
+      version: 1,
+      vendor: vendor?.ok && typeof vendor.value === 'string' ? vendor.value : 'remote',
+      validate: (value: unknown) => Reflect.apply(check, props, [value]),
+      ...(toInput !== null && toOutput !== null
+        ? {
+            jsonSchema: Object.freeze({
+              input: (options: unknown) => Reflect.apply(toInput, converter, [options]),
+              output: (options: unknown) => Reflect.apply(toOutput, converter, [options]),
+            }),
+          }
+        : {}),
+    }),
+  } as AnyBlockDefinition['schema'];
 }
 
 /**
@@ -100,7 +160,8 @@ function copyOf(remote: string, value: unknown, where: string, depth = 0): AnyBl
       `${where} has type ${JSON.stringify(type)}, outside its namespace ${remote}-*`,
     );
   }
-  if (!isStandardSchema(schema)) throw new Refused(`"${type}" has no Standard Schema (v1)`);
+  const standard = schemaOf(schema);
+  if (standard === null) throw new Refused(`"${type}" has no Standard Schema (v1)`);
   if (typeof description !== 'string' || description.trim() === '') {
     throw new Refused(`"${type}" has no description: the model reads it as the tool description`);
   }
@@ -123,12 +184,15 @@ function copyOf(remote: string, value: unknown, where: string, depth = 0): AnyBl
     return defineBlock({
       type,
       version: version as number,
-      schema: schema as never,
+      schema: standard as never,
       description,
       ...(from === undefined ? {} : { migrate: from as never }),
     });
   } catch (error) {
-    throw new Refused(messageOf(error));
+    // `defineBlock` writes its messages from constants and the type it was given.
+    throw new Refused(
+      error instanceof BlockDefinitionError ? error.message : 'is not a valid definition',
+    );
   }
 }
 
@@ -169,8 +233,20 @@ export function admitRemoteBlocks(
     }
     return { ok: true, value: Object.freeze(definitions) };
   } catch (error) {
-    return { ok: false, error: `remote ${remote} ${messageOf(error)}` };
+    return { ok: false, error: `remote ${remote}: ${refusalOf(error)}` };
   }
+}
+
+/** JSON-shaped data: null, booleans, finite numbers, strings, arrays and plain objects of them. */
+function isPlainData(value: unknown, depth = 0): boolean {
+  if (depth > 64) return false;
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return true;
+  if (typeof value === 'number') return Number.isFinite(value);
+  if (Array.isArray(value)) return value.every((item) => isPlainData(item, depth + 1));
+  if (typeof value !== 'object') return false;
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) return false;
+  return Object.values(value).every((item) => isPlainData(item, depth + 1));
 }
 
 /** The type of untrusted input, read once, or `null` when it has none to route by. */
@@ -203,10 +279,14 @@ export function federateRegistry<D extends AnyBlockDefinition>(
       throw new RegistryDefinitionError('DUPLICATE_REMOTE', `"${name}" is registered twice.`);
     }
     const namespace = namespaceOf(name);
-    const inside = [
-      ...remotes.filter((other) => other.name !== name).map((other) => namespaceOf(other.name)),
-      ...local.types,
-    ].find((other) => other.startsWith(namespace) || namespace.startsWith(other));
+    // Another namespace overlaps when either holds the other; a local type, when it is inside this
+    // one (`review` is not inside `reviews-*`).
+    const inside =
+      remotes
+        .filter((other) => other.name !== name)
+        .map((other) => namespaceOf(other.name))
+        .find((other) => other.startsWith(namespace) || namespace.startsWith(other)) ??
+      local.types.find((type) => type.startsWith(namespace));
     if (inside !== undefined) {
       throw new RegistryDefinitionError(
         'NAMESPACE_TAKEN',
@@ -242,6 +322,12 @@ export function federateRegistry<D extends AnyBlockDefinition>(
     }
     const result = await route.registry.resolveBlock(raw);
     if (!result.ok) return result;
+    // A resolved block crosses a cache and the RSC boundary: a remote schema that transforms into
+    // a Date or a class breaks that for this block only, not for the page.
+    if (!isPlainData(result.value.props)) {
+      const detail = 'its schema answered props that are not plain data';
+      return fallback(raw, { kind: 'remote-unavailable', type, remote: route.name, detail });
+    }
     const value: RemoteBlock = Object.freeze({ remote: route.name, ...result.value });
     return { ok: true, value, migratedFrom: result.migratedFrom };
   };

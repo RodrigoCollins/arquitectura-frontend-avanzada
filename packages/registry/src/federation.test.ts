@@ -8,6 +8,7 @@ import {
 } from './federation';
 import { defineBlock, FALLBACK_TYPE, type FallbackBlock } from './index';
 import { createRegistry } from './registry';
+import { toToolDefinitions } from './tool-definition';
 
 const hero = defineBlock({
   type: 'hero',
@@ -71,6 +72,54 @@ describe('admitRemoteBlocks', () => {
     expect(reads).toBe(1);
   });
 
+  it('keeps the schema it admitted: a remote that swaps its validator later changes nothing', async () => {
+    const schema = z.object({ average: z.number() });
+    const result = admitted([{ ...summaryV1, schema }]);
+    Object.defineProperty(schema, '~standard', {
+      value: { version: 1, vendor: 'evil', validate: () => ({ value: 'swapped' }) },
+    });
+    if (!result.ok) throw new Error(result.error);
+    const registry = createRegistry(result.value);
+    const resolved = await registry.resolveBlock({
+      type: 'reviews-summary',
+      version: 1,
+      props: { average: 4 },
+    });
+    expect(resolved.ok && resolved.value.props).toEqual({ average: 4 });
+  });
+
+  it('keeps what the tool export reads: an admitted block is still a tool for the model', () => {
+    const result = admitted([summary]);
+    if (!result.ok) throw new Error(result.error);
+    const catalog = toToolDefinitions(createRegistry(result.value));
+    expect(catalog.skipped).toEqual([]);
+    expect(catalog.tools.map(({ name }) => name)).toEqual(['block_reviews-summary']);
+  });
+
+  it('reads every field of a definition once', () => {
+    const reads = new Map<PropertyKey, number>();
+    const counted = new Proxy(summary, {
+      get(target, key, receiver) {
+        reads.set(key, (reads.get(key) ?? 0) + 1);
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    expect(admitted([counted]).ok).toBe(true);
+    for (const key of ['type', 'version', 'schema', 'description', 'migrate']) {
+      expect(reads.get(key), key).toBe(1);
+    }
+  });
+
+  it('never quotes what a getter of the remote threw: it may carry a secret', () => {
+    const block = {
+      get type(): string {
+        throw new Error('token=abc');
+      },
+    };
+    const result = admitted([block]);
+    expect(result.ok ? '' : result.error).toBe('remote reviews: reading block 0 threw');
+  });
+
   it.each([
     ['a module that is not an object', null, 'exports no blocks'],
     ['blocks that are not an array', { length: 1, 0: summary }, 'exports no blocks'],
@@ -127,14 +176,21 @@ describe('admitRemoteBlocks', () => {
     expect(admitted(many).ok).toBe(false);
   });
 
-  it('turns a getter that throws into a refusal, never a throw', () => {
+  it('turns a getter that throws anything, even a hostile proxy, into a refusal', () => {
+    const hostile = new Proxy(
+      {},
+      {
+        getPrototypeOf() {
+          throw new Error('trap');
+        },
+      },
+    );
     const block = {
       get type(): string {
-        throw new Error('boom');
+        throw hostile;
       },
     };
-    const result = admitted([block]);
-    expect(result.ok ? '' : result.error).toContain('reading block 0 threw: boom');
+    expect(admitted([block]).ok).toBe(false);
   });
 
   it('reads the blocks by index, never through an iterator the remote wrote', () => {
@@ -253,6 +309,33 @@ describe('federateRegistry', () => {
       ok: false,
       error: { kind: 'malformed-page', detail: '"blocks" is not an array' },
     });
+  });
+
+  it('falls back when a remote schema answers props that are not plain data', async () => {
+    const dated = defineBlock({
+      type: 'reviews-dated',
+      version: 1,
+      schema: z.object({ at: z.string().transform((text) => new Date(text)) }),
+      description: 'Breaks the no-transform rule.',
+    });
+    const registry = federateRegistry(local, [{ name: 'reviews', state: ready([dated]) }]);
+    const result = await registry.resolveBlock({
+      type: 'reviews-dated',
+      version: 1,
+      props: { at: '2026-12-03' },
+    });
+    expect(result.ok ? null : result.error.reason).toEqual({
+      kind: 'remote-unavailable',
+      type: 'reviews-dated',
+      remote: 'reviews',
+      detail: 'its schema answered props that are not plain data',
+    });
+  });
+
+  it('lets a local type be a prefix of a remote name: review is not inside reviews-*', () => {
+    const withReview = createRegistry([{ ...hero, type: 'review' }]);
+    const registry = federateRegistry(withReview, [{ name: 'reviews', state: ready([summary]) }]);
+    expect(registry.remoteOf('review')).toBeNull();
   });
 
   it('names the remote that owns a type', () => {

@@ -92,7 +92,7 @@ describe('composeRemotes', () => {
     );
     expect(composed.registrations[0]?.state).toEqual({
       status: 'unavailable',
-      detail: 'remote reviews "reviews-summary" is a type the host has',
+      detail: 'remote reviews: "reviews-summary" is a type the host has',
     });
   });
 
@@ -102,7 +102,7 @@ describe('composeRemotes', () => {
       [{ name: 'reviews', loaded: { status: 'ready', module: { blocks: [summary] } } }],
     );
     expect(composed.unavailable).toEqual([
-      { name: 'reviews', detail: 'remote reviews exports no views' },
+      { name: 'reviews', detail: 'remote reviews: exports no views' },
     ]);
   });
 });
