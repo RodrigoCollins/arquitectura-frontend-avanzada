@@ -1,5 +1,6 @@
 import {
   addItem,
+  type Cart,
   type CartError,
   type CartLine,
   cartOf,
@@ -28,10 +29,20 @@ export function applyMutation(
 ): Result<readonly CartLine[], CartError> {
   // The id and the version are the sync's business, not the rule's.
   const cart = cartOf('lines', 0, lines);
-  const changed =
-    mutation.kind === 'add'
-      ? addItem(cart, mutation.sku, mutation.quantity)
-      : setQuantity(cart, mutation.sku, mutation.quantity);
+  let changed: Result<Cart, CartError>;
+  switch (mutation.kind) {
+    case 'add':
+      changed = addItem(cart, mutation.sku, mutation.quantity);
+      break;
+    case 'set':
+      changed = setQuantity(cart, mutation.sku, mutation.quantity);
+      break;
+    default: {
+      // A new kind without its case is a type error here, not a silent `set`.
+      const unknown: never = mutation;
+      throw new TypeError(`applyMutation: unknown kind ${(unknown as { kind: string }).kind}`);
+    }
+  }
   return changed.ok ? { ok: true, value: changed.value.lines } : changed;
 }
 
