@@ -8,3 +8,5 @@ dist/
 !.env.example
 .next/
 next-env.d.ts
+.stryker-tmp/
+reports/

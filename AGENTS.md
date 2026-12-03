@@ -122,6 +122,10 @@ Run from the repository root:
   money (about `BUDGETS.composePage` per case). `EVAL_RECORD=1 npm run eval:live` writes each
   live run as `<case>.live.json`, next to its case; run `npm run lint:fix` after it.
 - `npm start -w @afa/registry-mcp`: the registry's MCP server on stdio (what `.mcp.json` runs).
+- `npm run mutation`: Stryker 10 over the guards' own code (`stryker.config.mjs`: the core
+  boundary, the workspace graph, the guard inventory, the budget ratchet, the pact verifier),
+  about a minute and a half. Prints each surviving mutant and the score per file. Not part of
+  `verify`.
 - `npm run build`: `vite build` of `apps/reviews-remote` (into its `dist/`), then `next build` of
   `apps/web`, which loads that folder while it prerenders. It fails on a Cache Components error
   (uncached data outside Suspense) and on a type error; a remote that does not load does not fail
@@ -1086,6 +1090,11 @@ Rules:
   `*.planted.test.ts` files: implementations with one bug each, run by `tooling/planted.test.ts`
   in a child Vitest (`tooling/planted.vitest.config.ts`; the root config leaves them out), which
   pins which tests each bug fails. A bug the suite does not catch is pinned too, with the reason.
+- A guard's own code is mutation tested (`npm run mutation`): a surviving mutant is a way to
+  break the guard that no test notices. Kill it with a planted case, or delete the code it
+  mutated if no input can tell the difference (an equivalent mutant), or leave it named in the
+  change. The `*.planted.test.ts` runs happen in a child process, which Stryker's mutants do not
+  reach: they prove the suites, not the guards' code.
 - A guard that is wrong is fixed, never skipped: a false positive becomes a planted case that
   must stay quiet; a rule that changed is an edit of the rule's data (`LAYERS`, a `CoreRule`,
   `ROUTE_BUDGETS`) in its own commit with the reason.
@@ -1147,6 +1156,16 @@ Known gaps, left for later on purpose; do not work around them in a block:
 - A structured logger and an error tracker for incidents. `reportIncident` writes the redacted
   incident to `console.error`; the classes of an error's `cause` chain are not logged yet, and a
   thrown value that is not an Error (or an Error from another realm) is logged by its type only.
+- Mutation testing: `tooling/workspace-graph.ts` (chapter 8) keeps 77 surviving mutants; the
+  ones chapter 13 met were killed in `core-boundary.ts` and `guard-inventory.ts`, whose remaining
+  survivors are equivalent mutants (a default no caller passes, a check repeated by its caller).
+  `consumerPactContract` is reported as not covered: Stryker counts no test for code that runs
+  while Vitest collects the tests. Stryker 10.1.1 calls `ts.parseConfigFileTextToJson`, which
+  TypeScript 7 does not ship; `stryker.config.mjs` names a tsconfig that does not exist so the
+  step is skipped.
+- Guards with no proof yet (`proof: null` in `tooling/guards.ts`): the registration contracts of
+  blocks, plugins and cart adapters, the cache tag limits, the token snapshot, the price list
+  suite and the Module Federation characterization.
 - Next.js 16.5.0 is published (2026-12-02); the repository stays on 16.4.6, which no advisory
   lists as affected, until the slice that upgrades it.
 
