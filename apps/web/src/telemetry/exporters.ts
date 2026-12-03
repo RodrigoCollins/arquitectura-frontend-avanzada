@@ -45,6 +45,12 @@ export function serverExporter(
     : consoleExporter(log);
 }
 
+/**
+ * The server's share of new traces in production. At least the browser's: a trace the browser
+ * sampled is sampled by the same function of its id here, so a lower rate would cut it.
+ */
+export const SERVER_SAMPLE_RATE = 0.1;
+
 /** A sample rate from the environment: a number in [0, 1], or the fallback. */
 export function sampleRateOf(raw: string | undefined, fallback: number): number {
   if (raw === undefined || raw.trim() === '') return fallback;

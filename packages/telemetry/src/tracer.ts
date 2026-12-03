@@ -92,6 +92,13 @@ export interface Span {
 export type SpanOptions = {
   /** The span this one continues: the caller's, read from a `traceparent`. `null`: a new trace. */
   readonly parent?: SpanContext | null;
+  /**
+   * The parent came from another process (a `traceparent` a caller sent): its sampled flag is a
+   * claim. The span is sampled only if the flag says so and this tracer's rate agrees on the trace
+   * id. Every tier samples by the same function of the id, so an honest caller whose rate is at
+   * most this one is always agreed with, and a forged flag is not.
+   */
+  readonly remote?: boolean;
   readonly kind?: SpanKind;
   readonly attributes?: Attributes;
   readonly links?: readonly SpanContext[];
@@ -206,7 +213,10 @@ export function createTracer(config: TracerConfig): Tracer {
     const context: SpanContext = {
       traceId: newTrace,
       spanId: id,
-      sampled: parent === null ? sampledBy(newTrace, sampleRate) : parent.sampled,
+      sampled:
+        parent === null
+          ? sampledBy(newTrace, sampleRate)
+          : parent.sampled && (options.remote !== true || sampledBy(newTrace, sampleRate)),
     };
     if (!context.sampled) return { context, setAttributes() {}, addEvent() {}, end() {} };
 

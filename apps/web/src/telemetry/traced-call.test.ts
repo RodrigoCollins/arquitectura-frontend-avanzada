@@ -50,6 +50,23 @@ describe('tracedCall', () => {
     ]);
   });
 
+  it('records a caller trace only when the server rate agrees: a sampled flag is a claim', async () => {
+    const memory = memoryExporter();
+    const tracer = createTracer({
+      exporter: memory.exporter,
+      clock: manualClock(),
+      ids: sequentialIds(),
+      sampleRate: 0.1,
+    });
+    const { runtime } = setup();
+    const forced = { traceId: `${'a'.repeat(24)}ffffffff`, spanId: 'b'.repeat(16), sampled: true };
+    const honest = { traceId: `${'a'.repeat(24)}00000001`, spanId: 'b'.repeat(16), sampled: true };
+    await tracedCall(echo, { n: 1 }, runtime, tracer, formatTraceparent(forced));
+    await tracedCall(echo, { n: 1 }, runtime, tracer, formatTraceparent(honest));
+    await tracer.flush();
+    expect(memory.spans().map(({ traceId }) => traceId)).toEqual([honest.traceId]);
+  });
+
   it('starts a new trace for a traceparent it cannot read: the header is the caller input', async () => {
     const { memory, tracer, runtime } = setup();
     await tracedCall(

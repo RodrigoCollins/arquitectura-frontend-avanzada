@@ -1,6 +1,6 @@
 import 'server-only';
 import { type Clock, createTracer, type SpanRecord } from '@afa/telemetry';
-import { sampleRateOf, serverExporter } from './exporters';
+import { SERVER_SAMPLE_RATE, sampleRateOf, serverExporter } from './exporters';
 import { randomIds } from './random-ids';
 
 /**
@@ -26,7 +26,7 @@ export const serverTracer = createTracer({
   ids: randomIds((bytes) => crypto.getRandomValues(bytes)),
   sampleRate: sampleRateOf(
     process.env['AFA_TRACE_SAMPLE_RATE'],
-    process.env.NODE_ENV === 'production' ? 0.1 : 1,
+    process.env.NODE_ENV === 'production' ? SERVER_SAMPLE_RATE : 1,
   ),
 });
 

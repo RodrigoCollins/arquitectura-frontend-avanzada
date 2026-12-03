@@ -63,6 +63,21 @@ describe('createTracer', () => {
     ).toEqual([{ name: 'child', traceId: 'a'.repeat(32), parentSpanId: 'b'.repeat(16) }]);
   });
 
+  it('decides again for a remote parent: its flag is a claim, the trace id is checked against the rate', () => {
+    const { tracer } = setup({ sampleRate: 0.1 });
+    // The low 32 bits of the trace id decide: 0x00000001 is under one in ten, 0xffffffff is not.
+    const honest = { traceId: `${'a'.repeat(24)}00000001`, spanId: 'b'.repeat(16), sampled: true };
+    const forced = { traceId: `${'a'.repeat(24)}ffffffff`, spanId: 'b'.repeat(16), sampled: true };
+    expect(tracer.startSpan('a', { parent: honest, remote: true }).context.sampled).toBe(true);
+    expect(tracer.startSpan('a', { parent: forced, remote: true }).context.sampled).toBe(false);
+    expect(
+      tracer.startSpan('a', { parent: { ...honest, sampled: false }, remote: true }).context
+        .sampled,
+    ).toBe(false);
+    // A parent of this process is trusted: its decision was this tracer's.
+    expect(tracer.startSpan('a', { parent: forced }).context.sampled).toBe(true);
+  });
+
   it('samples a new trace by its id: the same id, the same decision, in every service', () => {
     const { tracer } = setup({
       sampleRate: 0.5,

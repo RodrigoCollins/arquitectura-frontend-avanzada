@@ -3,6 +3,7 @@ import { manualClock, memoryExporter, sequentialIds } from '@afa/telemetry/testi
 import { describe, expect, it } from 'vitest';
 import { MAX_BEACON_BYTES } from './beacon';
 import { BROWSER_SAMPLE_RATE } from './browser-telemetry';
+import { SERVER_SAMPLE_RATE } from './exporters';
 
 /**
  * The cost of the telemetry, pinned. A trace is paid for three times: in the visitor's bandwidth,
@@ -36,6 +37,10 @@ const worstAttributes = Object.fromEntries(
 describe('telemetry budget', () => {
   it('samples the browser at most at the pinned rate', () => {
     expect(BROWSER_SAMPLE_RATE).toBeLessThanOrEqual(TELEMETRY_BUDGET.sampleRate);
+  });
+
+  it('samples the server at least at the browser rate, so it never cuts a trace the browser kept', () => {
+    expect(SERVER_SAMPLE_RATE).toBeGreaterThanOrEqual(BROWSER_SAMPLE_RATE);
   });
 
   it('makes no span larger than a beacon, whatever is set on it', async () => {
