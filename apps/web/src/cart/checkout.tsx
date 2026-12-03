@@ -1,6 +1,6 @@
 'use client';
 
-import type { CartLine } from '@afa/cart';
+import { type CartLine, MAX_QUANTITY } from '@afa/cart';
 import {
   use,
   useEffect,
@@ -42,7 +42,9 @@ export function Checkout() {
     () => engine?.view() ?? null,
     () => null,
   );
-  const lines = view?.state ?? NO_LINES;
+  // Keyed by content: a sync answer brings the same lines in a new array, and must not reprice.
+  const linesKey = JSON.stringify(view?.state ?? NO_LINES);
+  const lines = useMemo(() => JSON.parse(linesKey) as readonly CartLine[], [linesKey]);
 
   const [confirmed, setConfirmed] = useState<CheckoutQuote>(EMPTY_QUOTE);
   const [shown, showEstimate] = useOptimistic(confirmed, estimate);
@@ -93,6 +95,7 @@ export function Checkout() {
               <button
                 type="button"
                 aria-label={`One more ${line?.name ?? sku}`}
+                disabled={quantity >= MAX_QUANTITY}
                 onClick={() => set(sku, quantity + 1)}
               >
                 +
