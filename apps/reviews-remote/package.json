@@ -1,0 +1,25 @@
+{
+  "name": "@afa/reviews-remote",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@afa/registry": "0.1.0",
+    "react": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@afa/federation": "0.1.0",
+    "@module-federation/vite": "1.25.2",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "fast-check": "4.11.0",
+    "react-dom": "19.3.1",
+    "vite": "8.4.0"
+  },
+  "description": "Another team's blocks, deployed on their own: a Module Federation 2 remote that contributes reviews-* blocks to the page builder's registry (chapter 9)."
+}

@@ -21,6 +21,8 @@ export const LAYERS: Readonly<Record<string, Layer>> = {
   // Composition roots: they pick the adapters and wire the rest. Nothing imports an app.
   '@afa/web': 'app',
   '@afa/cart-api': 'app',
+  // A remote is an app another team deploys: the host loads it at run time, never imports it.
+  '@afa/reviews-remote': 'app',
 };
 
 export const MAY_DEPEND_ON: Readonly<Record<Layer, readonly Layer[]>> = {
