@@ -322,7 +322,7 @@ Los tests de arquitectura que fueron llegando capítulo a capítulo pasan a ser 
   `AGENTS.md` que la explica y el test que demuestra que puede fallar; `guards.contract.test.ts`
   comprueba la lista, los mensajes `Forgotten:` contra los pasos de `AGENTS.md` y que ninguna
   guarda se salte un test.
-- Los ocho núcleos declaran su frontera como datos y la comprueban con un solo contrato
+- Los nueve núcleos y el worker de edge declaran su frontera como datos y la comprueban con un solo contrato
   (`tooling/core-boundary-contract.ts`), que recorre cada subcarpeta y lee el AST.
 - Los `*.planted.test.ts` corren las suites de contrato contra implementaciones con un bug
   plantado, y `tooling/planted.test.ts` fija qué test falla con cada uno.

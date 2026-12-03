@@ -6,7 +6,8 @@ import { type ImportOf, importsOf } from './client-boundary.ts';
 /**
  * The boundary of a core package, as data: what its modules may import and whether they may name
  * a global of one runtime. Every `boundaries.contract.test.ts` states its rule here and runs it
- * through `coreBoundaryContract`, so the eight cores share one walk, one parser and one message.
+ * through `coreBoundaryContract`, so the nine cores and the edge worker share one walk, one
+ * parser and one message.
  */
 export interface CoreRule {
   /** What a failure calls it: "the sync core". */
