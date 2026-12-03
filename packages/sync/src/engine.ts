@@ -1,5 +1,12 @@
 import { defineMachine, type StateOf } from './machine';
-import type { Mutation, Outcome, PushAnswer, Result, Snapshot } from './protocol';
+import {
+  isMutationKey,
+  type Mutation,
+  type Outcome,
+  type PushAnswer,
+  type Result,
+  type Snapshot,
+} from './protocol';
 
 /** Time as a port: the browser passes `Date.now` and `setTimeout`, a test a fake it drives. */
 export interface Clock {
@@ -21,8 +28,12 @@ export type Transport<S, P, E> = (mutations: readonly Mutation<P>[]) => Promise<
     }
 >;
 
+/** The shape of `Saved`. A new shape gets a new number, and a record of another reads as none. */
+export const SAVED_SCHEMA = 1;
+
 /** What the engine keeps between page loads. */
 export type Saved<S, P> = {
+  readonly schema: typeof SAVED_SCHEMA;
   readonly confirmed: Snapshot<S>;
   readonly pending: readonly Mutation<P>[];
 };
@@ -131,43 +142,55 @@ export interface SyncEngine<S, P, E> {
   stop(): void;
 }
 
-const isKey = (clientId: unknown, seq: unknown) =>
-  typeof clientId === 'string' &&
-  clientId.length > 0 &&
-  clientId.length <= 64 &&
-  Number.isSafeInteger(seq) &&
-  (seq as number) >= 1;
+/** A guarded read: a getter or a proxy trap that throws reads as `null`. */
+function guarded<T>(read: () => T | null): T | null {
+  try {
+    return read();
+  } catch {
+    return null;
+  }
+}
 
-/** What an earlier engine saved, or `null`: every read is guarded, a throwing getter included. */
+/**
+ * What an earlier engine saved. A record of another schema is none; inside one, each part is
+ * read on its own and dropped alone: a confirmed state it cannot read is the initial one, and a
+ * pending entry it cannot read (a kind this version no longer knows) leaves the others in place.
+ */
 function savedFrom<S, P>(
   raw: unknown,
   decodeState: (raw: unknown) => S | null,
   decodePayload: (raw: unknown) => P | null,
   maxPending: number,
-): Saved<S, P> | null {
-  try {
+): { readonly confirmed: Snapshot<S> | null; readonly pending: readonly Mutation<P>[] } | null {
+  const record = guarded(() => {
     if (typeof raw !== 'object' || raw === null) return null;
-    const { confirmed, pending } = raw as { confirmed?: unknown; pending?: unknown };
-    if (typeof confirmed !== 'object' || confirmed === null) return null;
-    const { version, state: rawState } = confirmed as { version?: unknown; state?: unknown };
+    const { schema, confirmed, pending } = raw as Record<string, unknown>;
+    return schema === SAVED_SCHEMA && Array.isArray(pending) ? { confirmed, pending } : null;
+  });
+  if (record === null) return null;
+  const confirmed = guarded(() => {
+    const { version, state: rawState } = record.confirmed as Record<string, unknown>;
     const state = decodeState(rawState);
     if (!Number.isSafeInteger(version) || (version as number) < 0 || state === null) return null;
-    if (!Array.isArray(pending) || pending.length > maxPending) return null;
-    const mutations: Mutation<P>[] = [];
-    for (let index = 0; index < pending.length; index += 1) {
+    return { version: version as number, state };
+  });
+  const pending: Mutation<P>[] = [];
+  const length = guarded(() => Math.min(record.pending.length, maxPending)) ?? 0;
+  for (let index = 0; index < length; index += 1) {
+    const mutation = guarded(() => {
       const {
         clientId,
         seq,
         payload: rawPayload,
-      } = (pending[index] ?? {}) as Record<string, unknown>;
+      } = record.pending[index] as Record<string, unknown>;
       const payload = decodePayload(rawPayload);
-      if (!isKey(clientId, seq) || payload === null) return null;
-      mutations.push({ clientId: clientId as string, seq: seq as number, payload });
-    }
-    return { confirmed: { version: version as number, state }, pending: mutations };
-  } catch {
-    return null;
+      return isMutationKey(clientId, seq) && payload !== null
+        ? { clientId: clientId as string, seq: seq as number, payload }
+        : null;
+    });
+    if (mutation !== null) pending.push(mutation);
   }
+  return { confirmed, pending };
 }
 
 const keyOf = ({ clientId, seq }: { clientId: string; seq: number }) => `${seq}@${clientId}`;
@@ -233,7 +256,7 @@ export function createSyncEngine<S, P, E>(config: SyncEngineConfig<S, P, E>): Sy
 
   const persist = () => {
     try {
-      persistence?.store.write({ confirmed, pending });
+      persistence?.store.write({ schema: SAVED_SCHEMA, confirmed, pending });
     } catch {
       // A full or blocked storage: the outbox still works in memory until the page closes.
     }

@@ -7,6 +7,7 @@ export {
   type Persistence,
   pushMachine,
   type Rejection,
+  SAVED_SCHEMA,
   type Saved,
   type SyncEngine,
   type SyncEngineConfig,
@@ -23,7 +24,15 @@ export {
   unreachableStates,
 } from './machine';
 export { DEFAULT_CAPACITY, memoryDocStore } from './memory-doc-store';
-export type { Mutation, Outcome, PushAnswer, Result, Snapshot } from './protocol';
+export {
+  isClientId,
+  isMutationKey,
+  type Mutation,
+  type Outcome,
+  type PushAnswer,
+  type Result,
+  type Snapshot,
+} from './protocol';
 export {
   type ClientMark,
   createReceiver,
