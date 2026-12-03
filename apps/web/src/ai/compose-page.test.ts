@@ -164,6 +164,29 @@ describe('composePageWithAgent: a model fills a draft page, through the registry
 });
 
 describe('observe: one eval case as numbers', () => {
+  it('checks conformance with each block’s own schema, not by asking the registry again', async () => {
+    const { model, clock } = scripted([
+      turn([call('b1', 'block_hero', { title: 'Sale' })]),
+      turn([]),
+    ]);
+    const composed = await compose(model, clock);
+    // A draft a broken admission let through: the hero has no title.
+    const broken = {
+      ...composed,
+      draft: {
+        ...composed.draft,
+        page: { blocks: [...composed.draft.page.blocks, { type: 'hero', version: 1, props: {} }] },
+      },
+    } as typeof composed;
+    // And a registry whose resolution was broken the same way: it accepts anything.
+    const lax = {
+      ...exampleRegistry,
+      resolveBlock: async (raw: unknown) => ({ ok: true, value: raw, migratedFrom: null }),
+    } as unknown as typeof exampleRegistry;
+    const observed = await observe('broken', 'hand-written', broken, lax);
+    expect(observed).toMatchObject({ admitted: 2, conforming: 1 });
+  });
+
   it('counts block calls, invented tools, admitted and conforming blocks, latency and cost', async () => {
     const { model, clock } = scripted([
       turn([

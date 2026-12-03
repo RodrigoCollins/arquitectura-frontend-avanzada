@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   type AgentRun,
   type Budget,
@@ -139,10 +140,17 @@ export async function observe<D extends AnyBlockDefinition>(
   const blockCalls = calls.filter(
     (call) => call.name.startsWith('block_') || !offered.has(call.name),
   );
+  // Each block against its own definition's schema, directly: a check that asked the registry
+  // again would pass with the very bug it is meant to catch.
   let conforming = 0;
   for (const block of draft.page.blocks) {
-    const again = await registry.resolveBlock(block);
-    if (again.ok && JSON.stringify(again.value) === JSON.stringify(block)) conforming += 1;
+    const definition = registry.definitions.find(
+      ({ type, version }) => type === block.type && version === block.version,
+    );
+    const checked = definition && (await definition.schema['~standard'].validate(block.props));
+    if (checked && checked.issues === undefined && isDeepStrictEqual(checked.value, block.props)) {
+      conforming += 1;
+    }
   }
   return {
     case: name,

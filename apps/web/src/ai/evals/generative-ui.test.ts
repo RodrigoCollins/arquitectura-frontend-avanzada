@@ -24,7 +24,8 @@ import {
  * The generative UI evals. In CI each case replays its recording: no network, no key, the same
  * numbers every run, so what is tested is the system around the model (the catalog, the limits,
  * the loop, the budget). `EVAL_LIVE=1` runs the same cases against the live model, and
- * `EVAL_RECORD=1` writes each live run back as its recording.
+ * `EVAL_RECORD=1` writes each live run of a hand-written case as `<case>.live.json`, a recorded
+ * case that joins the suite.
  */
 const LIVE = process.env['EVAL_LIVE'] === '1';
 const RECORD = LIVE && process.env['EVAL_RECORD'] === '1';
@@ -67,17 +68,20 @@ describe(`generative UI evals (${LIVE ? 'live' : 'replayed'})`, () => {
           evalCase.expected.rejections,
         );
       }
-      if (RECORD && recorder) {
+      if (RECORD && recorder && evalCase.source === 'hand-written') {
+        // A recording joins the suite next to the case it ran, never over it: the hand-written
+        // cases keep the adversarial turns a well-behaved model would never write.
         const { expected: _, ...recording } = evalCase;
         const recorded: EvalCase = {
           ...recording,
           ...current,
+          case: `${evalCase.case}.live`,
           source: 'recorded',
           model: recorder.id,
           turns: recorder.turns,
         };
         writeFileSync(
-          join(CASES_DIR, `${evalCase.case}.json`),
+          join(CASES_DIR, `${evalCase.case}.live.json`),
           `${JSON.stringify(recorded, null, 2)}\n`,
         );
       }

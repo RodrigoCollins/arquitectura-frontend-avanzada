@@ -74,6 +74,14 @@ describe('scoreEval: the generative UI evals as numbers with a threshold each', 
   it('reads no cases as a failure, never as a perfect score', () => {
     expect(scoreEval([], thresholds).failures).toEqual(['no eval cases ran']);
   });
+
+  it('fails a suite that tests nothing adversarial: no invented call is no evidence', () => {
+    const report = scoreEval([observation({ invented: 0, inventedRejected: 0 })], thresholds);
+    expect(report.failures).toEqual([
+      'no case calls a tool the catalog does not offer: the adversarial cases are missing',
+    ]);
+    expect(Number.isNaN(report.metrics.inventedRejectedRate)).toBe(true);
+  });
 });
 
 describe('percentile: nearest rank', () => {

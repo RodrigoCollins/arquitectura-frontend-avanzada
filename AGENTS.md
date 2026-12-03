@@ -119,8 +119,8 @@ Run from the repository root:
 - `npm run eval`: the generative UI evals (`apps/web/src/ai/evals`), replayed from their
   recordings, with the report printed. They also run in `npm test`. `npm run eval:live` runs the
   same cases against the live model; it needs `ANTHROPIC_API_KEY` in the environment and costs
-  money (at most `BUDGETS.composePage` per case). `EVAL_RECORD=1 npm run eval:live` writes each
-  live run back as the case's recording; run `npm run lint:fix` after it.
+  money (about `BUDGETS.composePage` per case). `EVAL_RECORD=1 npm run eval:live` writes each
+  live run as `<case>.live.json`, next to its case; run `npm run lint:fix` after it.
 - `npm start -w @afa/registry-mcp`: the registry's MCP server on stdio (what `.mcp.json` runs).
 - `npm run build`: `vite build` of `apps/reviews-remote` (into its `dist/`), then `next build` of
   `apps/web`, which loads that folder while it prerenders. It fails on a Cache Components error
@@ -631,8 +631,10 @@ A model proposes; the registry decides. The pieces, from the inside out:
 
 1. Add `apps/web/src/ai/evals/cases/<case>.json`: the request, the model, the prompt and catalog
    fingerprints, and the turns. A hand-written case says `"source": "hand-written"` and lists the
-   blocks and rejections the draft must end with in `expected`; a recorded one is written by
-   `EVAL_RECORD=1 npm run eval:live` and has no `expected`.
+   blocks and rejections the draft must end with in `expected`. `EVAL_RECORD=1 npm run eval:live`
+   writes each live run of a hand-written case next to it, as `<case>.live.json` (`"source":
+   "recorded"`, no `expected`); a recording never replaces a hand-written case, whose adversarial
+   turns a well-behaved model would never write.
 2. Run `npm run eval`. A case whose fingerprints are not the current ones fails, naming them.
 3. Change `EVAL_THRESHOLDS` (`eval-case.ts`) only on purpose, in its own commit, with the
    report before and after.
@@ -1036,8 +1038,12 @@ Known gaps, left for later on purpose; do not work around them in a block:
   screen shows its draft; the evals and the MCP server are its only callers. A server function
   with the draft-editor policy, a per-editor rate limit and a spend limit per day would expose it.
 - Generative UI: the eval cases are hand-written in the format the recorder writes, not recorded
-  from a live model (no key in this environment). `npm run eval:live` and `EVAL_RECORD=1` are
-  untested against the live provider; the first live run should record every case.
+  from a live model (no key in this environment), so the latency and cost the replayed evals
+  check are numbers a person wrote. `npm run eval:live` and `EVAL_RECORD=1` are untested against
+  the live provider; the first live run should add a `.live.json` for every case.
+- MCP: the server keeps no state between calls, so `maxBlocks` and `maxCalls` (limits of a draft)
+  do not apply over MCP: each call is admitted alone. It writes nothing, so a host that calls a
+  block tool a thousand times gets a thousand validated blocks back and nothing else.
 - Generative UI: `.env.example` does not list `ANTHROPIC_API_KEY` yet; the live evals read it
   from the environment.
 - Generative UI: no prompt caching, no streaming (`generateText` per step) and no traces of the

@@ -64,10 +64,11 @@ export function scoreEval(
     cases: observations.length,
     recorded: observations.filter((item) => item.source === 'recorded').length,
     validBlockRate: ratio(sum(observations, 'admitted'), sum(observations, 'blockCalls')),
-    inventedRejectedRate: ratio(
-      sum(observations, 'inventedRejected'),
-      sum(observations, 'invented'),
-    ),
+    // No invented call is no evidence, not a perfect score.
+    inventedRejectedRate:
+      sum(observations, 'invented') === 0
+        ? Number.NaN
+        : sum(observations, 'inventedRejected') / sum(observations, 'invented'),
     conformanceRate: ratio(sum(observations, 'conforming'), sum(observations, 'admitted')),
     latencyP95Ms:
       observations.length === 0
@@ -85,7 +86,11 @@ export function scoreEval(
       `valid-block rate ${metrics.validBlockRate.toFixed(3)} is under ${thresholds.minValidBlockRate}`,
     );
   }
-  if (metrics.inventedRejectedRate < thresholds.minInventedRejectedRate) {
+  if (Number.isNaN(metrics.inventedRejectedRate)) {
+    failures.push(
+      'no case calls a tool the catalog does not offer: the adversarial cases are missing',
+    );
+  } else if (metrics.inventedRejectedRate < thresholds.minInventedRejectedRate) {
     failures.push(
       `invented-block rejection ${metrics.inventedRejectedRate.toFixed(3)} is under ${thresholds.minInventedRejectedRate}`,
     );
