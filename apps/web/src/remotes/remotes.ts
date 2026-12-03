@@ -2,7 +2,7 @@ import 'server-only';
 import { join } from 'node:path';
 import { type FederatedRegistry, federateRegistry } from '@afa/registry';
 import { type AppRegistry, appRegistry } from '../page-builder/registry';
-import { reportFallback } from '../page-builder/report-fallback';
+import { reportFallback, reportRemoteUnavailable } from '../page-builder/report-fallback';
 import { composeRemotes, type RemoteView } from './compose';
 import { blocksContract, hostShared } from './host-shared';
 import { loadRemote } from './load-remote';
@@ -44,9 +44,7 @@ async function compose(): Promise<PageFederation> {
     })),
   );
   const { registrations, views, unavailable } = composeRemotes(appRegistry.types, loaded);
-  for (const { name, detail } of unavailable) {
-    console.warn('[remote-unavailable]', name, detail);
-  }
+  for (const { name, detail } of unavailable) reportRemoteUnavailable(name, detail);
   return {
     registry: federateRegistry(appRegistry, registrations, { onFallback: reportFallback }),
     views,

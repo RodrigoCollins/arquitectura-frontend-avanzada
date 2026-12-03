@@ -1,7 +1,10 @@
+import { FALLBACK_TYPE } from '@afa/registry';
 import { ATTRIBUTES, formatTraceparent, isAttributeValue, type SpanRecord } from '@afa/telemetry';
 import type { MemoryExporter } from '@afa/telemetry/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { syncCart } from '../app/actions';
+import { reportFallback, reportRemoteUnavailable } from '../page-builder/report-fallback';
+import { pluginFallbackReporter } from '../plugin-host/report-plugin-fallback';
 import { serverFunctions } from '../server-functions';
 import { serve } from '../server-functions/serve';
 import * as telemetry from './server-telemetry';
@@ -95,5 +98,32 @@ describe('telemetry contract', () => {
     const text = JSON.stringify(spans);
     for (const secret of [CART_ID, CLIENT_ID, 'ana@example.com', 'MUG-2'])
       expect(text).not.toContain(secret);
+  });
+
+  it('records every fallback the app reports: a block, a remote, a plugin', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    reportFallback({
+      type: FALLBACK_TYPE,
+      reason: { kind: 'unknown-type', type: 'heroo' },
+      raw: { email: 'ana@example.com' },
+    });
+    reportRemoteUnavailable('reviews', 'ENOENT');
+    pluginFallbackReporter(serverTracer)({
+      plugin: 'share',
+      slot: 'page.actions',
+      stage: 'render',
+      message: 'token=abc',
+    });
+    const spans = await exported();
+    expect(
+      spans.map(({ name, status }) => [name, status]),
+      'Forgotten: a fallback reporter records its event (apps/web/src/telemetry/fallback-events.ts)',
+    ).toEqual([
+      ['fallback.block', 'error'],
+      ['fallback.remote', 'error'],
+      ['fallback.plugin', 'error'],
+    ]);
+    expectOnlyListedFields(spans);
+    expect(JSON.stringify(spans)).not.toMatch(/ana@example\.com|token=abc/);
   });
 });
