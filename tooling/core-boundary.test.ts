@@ -171,6 +171,28 @@ describe('runtimeGlobalsIn', () => {
     ).toEqual(['fetch', 'crypto', 'setTimeout', 'process']);
   });
 
+  it('names a global read in TypeScript code that runs: an enum, a namespace, a parameter property, export =', () => {
+    const source = [
+      'enum Stamp { At = Date.now() }',
+      "namespace Net { export const get = () => fetch('/'); }",
+      'class Timer { constructor(private later = setTimeout) {} }',
+      'export = crypto;',
+    ].join('\n');
+    expect(runtimeGlobalsIn(source)).toEqual([
+      { name: 'Date.now', line: 1 },
+      { name: 'fetch', line: 2 },
+      { name: 'setTimeout', line: 3 },
+      { name: 'crypto', line: 4 },
+    ]);
+  });
+
+  it('names an ambient declaration of a global, and still names its reads: declare is not a port', () => {
+    expect(names("declare const localStorage: Storage;\nlocalStorage.getItem('cart');")).toEqual([
+      'declare localStorage',
+      'localStorage',
+    ]);
+  });
+
   it("stays quiet on a re-export from another module: it names that module's export", () => {
     expect(names("export { fetch, window as view } from './net';")).toEqual([]);
   });

@@ -102,13 +102,28 @@ const IMPURE_MEMBERS: Readonly<Record<string, readonly string[]>> = {
   Math: ['random'],
 };
 
-/** TypeScript nodes that hold a value; every other `TS*` node is a type, erased at build. */
-const TS_VALUES = new Set([
-  'TSAsExpression',
-  'TSSatisfiesExpression',
-  'TSNonNullExpression',
-  'TSInstantiationExpression',
+/**
+ * What TypeScript erases at build: these declarations, and the keys that hold a type anywhere
+ * (`x: T`, `(): T`, `<T>`, `f<T>()`, `as T`, `implements I`). Everything else runs: an enum, a
+ * namespace, a parameter property and `export =` are walked like any other code.
+ */
+const TYPE_ONLY = new Set([
+  'TSTypeAliasDeclaration',
+  'TSInterfaceDeclaration',
+  'TSDeclareFunction',
+  'TSIndexSignature',
 ]);
+const TYPE_KEYS = [
+  'typeAnnotation',
+  'returnType',
+  'typeParameters',
+  'typeArguments',
+  'superTypeArguments',
+  'implements',
+];
+
+/** `declare const x`, `declare module`, `declare global`: a claim about the runtime, no code. */
+const isAmbient = (node: Node): boolean => node['declare'] === true;
 
 type Node = { readonly type?: unknown; readonly start?: unknown; readonly [key: string]: unknown };
 
@@ -153,6 +168,7 @@ function declaredNames(program: unknown): Set<string> {
     }
     const node = nodeAt(value);
     if (node === null) return;
+    if (isAmbient(node)) return;
     switch (node.type) {
       case 'FunctionDeclaration':
       case 'FunctionExpression':
@@ -162,6 +178,8 @@ function declaredNames(program: unknown): Set<string> {
         break;
       case 'VariableDeclarator':
       case 'ClassDeclaration':
+      case 'TSEnumDeclaration':
+      case 'TSModuleDeclaration':
         bind(node['id']);
         break;
       case 'CatchClause':
@@ -215,10 +233,26 @@ export function runtimeGlobalsIn(
     const node = nodeAt(value);
     if (node === null) return;
     const type = String(node.type);
-    if (type.startsWith('TS') && !TS_VALUES.has(type)) return;
+    if (TYPE_ONLY.has(type)) return;
     /** The keys of this node that hold names, not reads. */
     let names: readonly string[] = [];
     switch (type) {
+      case 'VariableDeclaration':
+        if (!isAmbient(node)) break;
+        // `declare const localStorage` says the global exists here: that is what the rule forbids.
+        for (const declarator of node['declarations'] as unknown[]) {
+          const name = nameOf(nodeAt(declarator)?.['id']);
+          if (name !== null && banned.has(name)) at(node, `declare ${name}`);
+        }
+        return;
+      case 'TSModuleDeclaration':
+        if (isAmbient(node)) return;
+        names = ['id'];
+        break;
+      case 'TSEnumDeclaration':
+      case 'TSEnumMember':
+        names = ['id'];
+        break;
       case 'Identifier': {
         const name = nameOf(node);
         if (isGlobal(name) && banned.has(name)) at(node, name);
@@ -283,7 +317,9 @@ export function runtimeGlobalsIn(
         names = ['label'];
         break;
     }
-    for (const key of Object.keys(node)) if (!names.includes(key)) visit(node[key]);
+    for (const key of Object.keys(node)) {
+      if (!names.includes(key) && !TYPE_KEYS.includes(key)) visit(node[key]);
+    }
   };
   visit(program);
   // The walk visits the keys of each node in source order, so `found` already is.

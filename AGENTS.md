@@ -903,7 +903,9 @@ folders but never leave the folder the rule covers.
   model, the clock and the tools are arguments) name no global of one runtime (`process`, `window`, `localStorage`, `fetch`, `crypto`, `setTimeout`,
   `globalThis`, `Date.now`, `new Date()`, `Math.random`, `import()`...; `url-state` adds `URL` and
   `URLSearchParams`). `runtimeGlobalsIn` (`tooling/core-boundary.ts`) reads the Oxc AST, so a
-  string, a comment, a property (`port.fetch`), a key and a type are not reads. A name the module
+  string, a comment, a property (`port.fetch`), a key and a type are not reads; an enum, a
+  namespace, a parameter property and `export =` are code, and are read. `declare const
+  localStorage` is a finding: an ambient declaration claims the global exists. A name the module
   declares (a parameter `fetch`: a port) is not a global anywhere in that module, and the
   `Function` constructor reaches the global object unseen: both are pinned as blind spots in
   `core-boundary.test.ts`. The guard is there for mistakes; review is there for the rest.
