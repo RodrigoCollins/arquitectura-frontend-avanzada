@@ -1007,7 +1007,7 @@ graph the modules write to the graph the repository declares (`loadWorkspace` an
   package: the manifests are the graph npm, the CI and a reader see.
 - No cycles between packages.
 - Layers. `tooling/architecture.ts` places each package in a layer (`LAYERS`) and says what each
-  layer may import (`MAY_DEPEND_ON`): `core` (registry, plugins, server-functions, tokens, cart, federation, sync, agent)
+  layer may import (`MAY_DEPEND_ON`): `core` (registry, plugins, server-functions, tokens, cart, federation, sync, agent, telemetry)
   imports no workspace package, `view` (blocks-react, ui) imports `core`, `comparison`
   (cart-effect) imports `core`, and `app` (web, cart-api, reviews-remote, registry-mcp) imports `core` and `view`. Nothing
   imports an app or `@afa/cart-effect`. Type-only imports count: they couple the packages.
