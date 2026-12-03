@@ -26,8 +26,15 @@ export type LoadedRemote =
 const importEntry = (url: string): Promise<unknown> =>
   import(/* webpackIgnore: true */ /* turbopackIgnore: true */ url);
 
-/** The class of a thrown value, never its message: a message may quote a token or a host. */
-const kindOf = (error: unknown) => (error instanceof Error ? error.name : typeof error);
+/**
+ * The class of a thrown value, or a system error's code (`ENOENT`), never its message: a message
+ * may quote a token, a host or a path.
+ */
+const kindOf = (error: unknown): string => {
+  if (!(error instanceof Error)) return typeof error;
+  const code = (error as { readonly code?: unknown }).code;
+  return typeof code === 'string' && /^E[A-Z]+$/.test(code) ? code : error.name;
+};
 
 class Unavailable extends Error {}
 

@@ -1,0 +1,60 @@
+import 'server-only';
+import { join } from 'node:path';
+import { type FederatedRegistry, federateRegistry } from '@afa/registry';
+import { type AppRegistry, appRegistry } from '../page-builder/registry';
+import { reportFallback } from '../page-builder/report-fallback';
+import { composeRemotes, type RemoteView } from './compose';
+import { blocksContract, hostShared } from './host-shared';
+import { loadRemote } from './load-remote';
+
+/**
+ * The remotes of the page builder. Each is deployed to a folder of its own: a release is a
+ * folder, written once, never changed. `AFA_REMOTE_<NAME>` names it; without it, the folder the
+ * monorepo builds the remote into, next to this app.
+ */
+export const REMOTES = [{ name: 'reviews' }] as const;
+
+/** The cache tag of everything a remote rendered or resolved: `remote:reviews`. */
+export const remoteTag = (name: string) => `remote:${name}`;
+
+const folderOf = (name: string): string =>
+  process.env[`AFA_REMOTE_${name.toUpperCase()}`] ??
+  join(process.cwd(), '..', `${name}-remote`, 'dist');
+
+/** How long a request waits for a remote before the page renders without it. */
+const TIMEOUT_MS = 5_000;
+
+export interface PageFederation {
+  readonly registry: FederatedRegistry<AppRegistry['definitions'][number]>;
+  readonly views: ReadonlyMap<string, RemoteView>;
+}
+
+let composition: Promise<PageFederation> | undefined;
+
+async function compose(): Promise<PageFederation> {
+  const host = { shared: hostShared, contract: blocksContract, timeoutMs: TIMEOUT_MS };
+  const loaded = await Promise.all(
+    REMOTES.map(async ({ name }) => ({
+      name,
+      loaded: await loadRemote(name, folderOf(name), host),
+    })),
+  );
+  const { registrations, views, unavailable } = composeRemotes(appRegistry.types, loaded);
+  for (const { name, detail } of unavailable) {
+    console.warn('[remote-unavailable]', name, detail);
+  }
+  return {
+    registry: federateRegistry(appRegistry, registrations, { onFallback: reportFallback }),
+    views,
+  };
+}
+
+/**
+ * The composition root of the remotes: once per server process, the registry of the page builder
+ * federated with every remote it could load and admit, and their views. A remote that failed
+ * stays out until the process restarts (see "Planned" in AGENTS.md).
+ */
+export function pageFederation(): Promise<PageFederation> {
+  composition ??= compose();
+  return composition;
+}

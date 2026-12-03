@@ -66,7 +66,7 @@ describe('loadRemote', () => {
     const loaded = await loadRemote('reviews', join(scratch, 'missing'), host);
     expect(loaded).toEqual({
       status: 'unavailable',
-      detail: 'its mf-manifest.json cannot be read (Error)',
+      detail: 'its mf-manifest.json cannot be read (ENOENT)',
     });
   });
 

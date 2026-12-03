@@ -1,9 +1,10 @@
 import { viewOf } from '@afa/blocks-react';
 import type { PluginHost } from '@afa/plugins';
-import { FALLBACK_TYPE, type FallbackBlock } from '@afa/registry';
+import { FALLBACK_TYPE, type FallbackBlock, isRemoteBlock, type RemoteBlock } from '@afa/registry';
 import { unstable_rethrow } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { type SlotItem, slotItems } from '../plugin-host/slot-items';
+import { RemoteBlockView } from '../remotes/remote-block';
 import { FallbackView } from './fallback-view';
 import { loadBlockData } from './load-block';
 import { type AppBlock, appViews, hasLoader } from './registry';
@@ -63,7 +64,7 @@ export async function BlockSlot({
   showFallbacks,
 }: {
   id: string;
-  block: AppBlock | FallbackBlock;
+  block: AppBlock | RemoteBlock | FallbackBlock;
   /** The block as stored, before resolution: the `raw` of a fallback made here. */
   raw: unknown;
   slug: string;
@@ -80,6 +81,18 @@ export async function BlockSlot({
         <FallbackView id={id} fallback={fallback} />
       </BlockFrame>
     ) : null;
+  // A remote block first: its type is any string, so only `remote` tells it from a fallback.
+  if (isRemoteBlock(block)) {
+    return (
+      <BlockFrame
+        id={id}
+        tag={`${block.type}@${block.version}`}
+        toolbar={await toolbarOf(block.type)}
+      >
+        <RemoteBlockView id={id} {...block} raw={raw} showFallbacks={showFallbacks} />
+      </BlockFrame>
+    );
+  }
   if (block.type === FALLBACK_TYPE) return fallbackOf(block);
   const tag = `${block.type}@${block.version}`;
   const View = viewOf(appViews, block.type);

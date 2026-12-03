@@ -63,6 +63,41 @@
           }
         },
         {
+          "id": "reviews-1",
+          "published": {
+            "type": "reviews-summary",
+            "version": 1,
+            "props": {
+              "title": "What cooks say",
+              "average": 4.6,
+              "count": 128,
+              "highlights": [
+                {
+                  "quote": "Heats evenly from the first egg to the last pancake.",
+                  "author": "Noor Haddad"
+                },
+                { "quote": "Still flat after ten years on a gas hob.", "author": "Tomás Reyes" }
+              ]
+            }
+          },
+          "draft": {
+            "type": "reviews-summary",
+            "version": 1,
+            "props": {
+              "title": "What cooks say",
+              "average": 4.6,
+              "count": 128,
+              "highlights": [
+                {
+                  "quote": "Heats evenly from the first egg to the last pancake.",
+                  "author": "Noor Haddad"
+                },
+                { "quote": "Still flat after ten years on a gas hob.", "author": "Tomás Reyes" }
+              ]
+            }
+          }
+        },
+        {
           "id": "promo-1",
           "published": { "type": "carousel", "version": 1, "props": { "slides": 3 } },
           "draft": { "type": "carousel", "version": 1, "props": { "slides": 3 } }

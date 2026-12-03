@@ -11,6 +11,14 @@ vi.mock('next/cache', () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }));
 vi.mock('next/navigation', () => ({ unstable_rethrow: vi.fn() }));
 vi.mock('./load-block', { spy: true });
 vi.mock('./report-fallback', { spy: true });
+// The remote's view renders in its own cached Server Component; here, a stub that says what it got.
+vi.mock('../remotes/remote-block', () => ({
+  RemoteBlockView: ({ remote, type, props }: { remote: string; type: string; props: unknown }) => (
+    <output>
+      {remote}/{type} {JSON.stringify(props)}
+    </output>
+  ),
+}));
 
 type SlotProps = Parameters<typeof BlockSlot>[0];
 type Defaulted = 'raw' | 'slug' | 'preview' | 'plugins';
@@ -97,6 +105,18 @@ describe('BlockSlot', () => {
     expect(loadBlockData).toHaveBeenCalledOnce();
     expect(html).toContain('data-columns="2"');
     expect(html).toContain('aria-label="Add');
+  });
+
+  it('frames a remote block like a local one, and renders it through the remote’s view', async () => {
+    const html = await render({
+      id: 'reviews-1',
+      block: { remote: 'reviews', type: 'reviews-summary', version: 1, props: { average: 4.6 } },
+      showFallbacks: false,
+    });
+    expect(html).toMatch(/^<section class="block" aria-label="Block reviews-1">/);
+    expect(html).toContain('reviews-summary@1 · block:reviews-1');
+    expect(html).toContain('<output>reviews/reviews-summary {&quot;average&quot;:4.6}</output>');
+    expect(loadBlockData).not.toHaveBeenCalled();
   });
 
   it('shows a fallback as an accessible note in development', async () => {

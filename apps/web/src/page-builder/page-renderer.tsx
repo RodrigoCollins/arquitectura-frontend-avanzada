@@ -7,12 +7,13 @@ import { isPreview } from '../preview/is-preview';
 import { BlockSlot } from './block-slot';
 import { getPage } from './get-page';
 import { planPage } from './plan-page';
-import { appRegistry } from './registry';
+import { resolveStoredBlocks } from './resolve-page';
 
 const SHOW_FALLBACKS = process.env.NODE_ENV !== 'production';
 
 /**
- * Renders a stored page: resolves it through the registry (validation, migration, fallback),
+ * Renders a stored page: resolves it through the registry federated with its remotes
+ * (validation, migration, fallback),
  * then gives every block its own Suspense boundary (the block renders its own frame). Blocks load
  * in parallel; each streams in as soon as its own data is ready, or comes from the cache with the
  * static shell. The page's plugins fill three slots: the header's actions, each block's toolbar
@@ -31,7 +32,7 @@ export async function PageRenderer({
   const page = await getPage(slug);
   if (page === null) notFound();
   const [resolved, preview] = await Promise.all([
-    appRegistry.resolvePage({ blocks: page.blocks.map(({ block }) => block) }),
+    resolveStoredBlocks(page.blocks.map(({ block }) => block)),
     isPreview(),
   ]);
   // The adapter always returns an array of blocks, so a malformed page cannot happen here.
