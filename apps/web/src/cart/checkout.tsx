@@ -32,8 +32,9 @@ const money = (cents: number, currency: string | null) =>
 /**
  * The checkout: the browser's lines (client state, from the sync engine) priced by the server
  * (server state, from `quoteCart`). While the server prices a change, `useOptimistic` shows the
- * browser's estimate; when the request ends, React drops it and shows the confirmed quote, or the
- * last one with the reason it could not be updated. Changes the server rolled back are listed.
+ * browser's estimate; when the request ends, React drops it and shows what `settleQuote` kept:
+ * the server's quote, or the reason it failed beside a quote still marked as an estimate. Changes
+ * the server rolled back are listed.
  */
 export function Checkout() {
   const engine = use(CartSyncContext);
