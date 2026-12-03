@@ -18,4 +18,12 @@ export {
 export { memoryCartRepository } from './memory-cart-repository';
 export type { CartRepository, PriceList, SaveResult } from './ports';
 export { type Price, type Quote, type QuotedLine, type QuoteError, quote } from './pricing';
+export {
+  type CartCommands,
+  type CartPricing,
+  type CommandError,
+  cartCommands,
+  cartPricing,
+  MAX_ATTEMPTS,
+} from './service';
 export { staticPriceList } from './static-price-list';
