@@ -17,6 +17,7 @@ añade una pieza a este repositorio y no reemplaza lo anterior.
 | 4. Slots y plugins | `packages/plugins`, los plugins de `apps/web` y la prueba de bundle | Disponible |
 | 5. El design system como API pública | `packages/tokens`, `packages/ui` y el estilo de `apps/web` | Disponible |
 | 6. La frontera servidor-cliente es una frontera de seguridad | `packages/server-functions`, las server functions de `apps/web` y los checks de `tooling/` | Disponible |
+| 7. Hexagonal en el frontend: un dominio, tres runtimes | `packages/cart`, `apps/cart-api`, `apps/web/src/cart` y `packages/cart-effect` | Disponible |
 | 12. UI generativa | servidor MCP que expone el registry | Pendiente |
 
 El resto de los capítulos se suma en el mismo orden que el libro.
@@ -181,6 +182,31 @@ en la deserialización del protocolo de RSC. Las fuentes de cada dato están en
 Para añadir una server function, sigue "Adding a server function" en `AGENTS.md` o la skill
 `.claude/skills/add-server-function/`.
 
+## Capítulo 7: hexagonal en el frontend, un dominio y tres runtimes
+
+El carrito de la grilla de productos deja de ser un contador de la isla y pasa a ser un dominio con
+puertos, que corre igual en el servidor de Next.js, en el navegador y en un worker de edge:
+
+- `@afa/cart` (`packages/cart`) no importa nada ni nombra ningún global de un runtime: ni
+  `process`, ni `window`, ni `fetch`, ni `Date.now`. Tiene el dominio (líneas, límites, precios en
+  céntimos enteros), dos puertos (`CartRepository` y `PriceList`) y los casos de uso sobre ellos
+  (`cartCommands` y `cartPricing`). Los errores del dominio son valores; un puerto que falla
+  rechaza, y cada runtime decide cómo informarlo.
+- Cada runtime tiene una raíz de composición que elige sus adaptadores. En el servidor,
+  `quoteCart` (una server function pública) pone precio a un carrito con el catálogo de la grilla.
+  En el navegador, el carrito vive en `localStorage` y llega a la isla por contexto, a través de un
+  puerto que declara la propia isla; las páginas siguen siendo estáticas. En el edge,
+  `apps/cart-api` es un `fetch` estándar sobre un almacén clave-valor, con un `tsconfig.json` sin
+  tipos de Node.
+- Cada adaptador pasa la suite de contrato de su puerto (`@afa/cart/testing`), y un test deriva de
+  los fuentes la lista de adaptadores y falla si alguno no la ejecuta.
+- `@afa/cart-effect` escribe el mismo caso de uso con servicios y layers de Effect 4, para
+  comparar: los errores de infraestructura pasan a estar en el tipo, y el bundle mínimo pasa de
+  unos 2 KB a unos 41 KB (`npm run measure:cart`).
+
+Para añadir un adaptador, sigue "Adding a cart adapter" en `AGENTS.md` o la skill
+`.claude/skills/add-cart-adapter/`.
+
 ## Cómo ejecutarlo
 
 Necesitas Node 24 (`.nvmrc`).
@@ -204,9 +230,9 @@ falla con un mensaje `Forgotten:` que nombra el paso olvidado. Los pasos están 
 
 `AGENTS.md` es la única fuente de instrucciones para agentes de código. `CLAUDE.md`,
 `.github/copilot-instructions.md` y `.cursor/rules/agents.mdc` solo apuntan a ese archivo. Las
-skills `.claude/skills/add-block/`, `.claude/skills/add-plugin/`, `.claude/skills/add-token/` y
-`.claude/skills/add-server-function/` describen el camino para añadir un bloque, un plugin, un
-token y una server function. El capítulo 16 del
+skills `.claude/skills/add-block/`, `.claude/skills/add-plugin/`, `.claude/skills/add-token/`,
+`.claude/skills/add-server-function/` y `.claude/skills/add-cart-adapter/` describen el camino para
+añadir un bloque, un plugin, un token, una server function y un adaptador del carrito. El capítulo 16 del
 libro explica por qué está organizado así.
 
 ## Licencia
@@ -236,5 +262,9 @@ placed by CSS anchor positioning with no JavaScript. Chapter 6 adds `@afa/server
 server functions as public endpoints with a contract (Standard Schema validation, an
 authorization policy through a session port, a typed Result that never throws, an error id
 instead of an internal message), the preview's publish action and an LLM tool call migrated to
-it, and contract tests that keep server variables out of client bundles. Run `npm ci && npm run verify` on Node 24. Agent instructions live in
+it, and contract tests that keep server variables out of client bundles. Chapter 7 adds
+`@afa/cart`, a cart domain with ports and no runtime, run by three composition roots (a server
+function in Next.js, the browser over localStorage, an edge fetch handler over a key-value store),
+with a contract suite every adapter passes, and the same command written with Effect 4 layers
+for comparison. Run `npm ci && npm run verify` on Node 24. Agent instructions live in
 `AGENTS.md`. Code under the MIT license.

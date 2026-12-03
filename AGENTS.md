@@ -35,7 +35,18 @@ book excerpts this code, so a change here is a change to the book: keep it small
   `definePolicy`, `anyone`, `ok`/`fail`, `isPlainData`, and `redactIncident` with
   `SafeMessageError` for the server log. Server functions as public endpoints
   with a contract. Framework-free: only `import type` from `@standard-schema/spec`.
-- `apps/web` (`@afa/web`, chapters 3 to 6): Next.js 16.4.6 App Router with Cache Components
+- `packages/cart` (`@afa/cart`, chapter 7): the cart as a hexagonal core. The domain (`cart.ts`,
+  `pricing.ts`: lines, limits, quotes in integer cents), its ports (`ports.ts`: `CartRepository`,
+  `PriceList`), the use cases over the ports (`service.ts`: `cartCommands`, `cartPricing`), two
+  adapters that run anywhere (`memoryCartRepository`, `staticPriceList`) and, under
+  `@afa/cart/testing`, the contract suite of each port (`cartRepositoryContract`,
+  `priceListContract`). Framework-free and runtime-free: it imports nothing outside itself.
+- `packages/cart-effect` (`@afa/cart-effect`, chapter 7): the add command written with Effect 4
+  services and layers, over the same adapters. A comparison: no app imports it.
+- `apps/cart-api` (`@afa/cart-api`, chapter 7): the cart as an HTTP API for other clients, a
+  web-standard fetch handler (`export default { fetch }`) over a key-value store. Its
+  `tsconfig.json` has only the `webworker` and `es2024` libs and no Node types.
+- `apps/web` (`@afa/web`, chapters 3 to 7): Next.js 16.4.6 App Router with Cache Components
   (`cacheComponents: true`, `partialPrefetching: true`), React 19.3.1. The composition root of
   the page builder: content source, catalog, renderer, preview, the slots it declares
   (`src/plugin-host/`) and its plugins (`src/plugins/<id>/`). Two routes: `/` and `/care`.
@@ -49,13 +60,16 @@ Run from the repository root:
 
 - `npm ci`: install exactly what the lockfile says.
 - `npm run lint`: Biome lint and format check (`npm run lint:fix` writes the fixes).
-- `npm run typecheck`: `tsc --noEmit` over the packages, then `next typegen` and `tsc` over
-  `apps/web`.
+- `npm run typecheck`: `tsc --noEmit` over the packages (and the tests of `apps/cart-api`), then
+  over `apps/cart-api` with its own `tsconfig.json` (no Node types), then `next typegen` and `tsc`
+  over `apps/web`.
 - `npm test`: Vitest, behaviour and type tests (packages, `apps/web` and `tooling`).
 - `npm run tokens`: compiles the DTCG sources into `packages/tokens/generated/`, then warns
   (`warning DEPRECATED_TOKEN`) about every deprecated token still used under `apps/`.
 - `npm run tokens:codemod [-- <paths>]`: rewrites the uses of deprecated tokens to their
   replacements (default `apps/`).
+- `npm run measure:cart`: bundles the plain and the Effect composition of the cart with Rolldown
+  (minified, for the browser) and prints their bytes, raw and gzipped. Not part of `verify`.
 - `npm run build`: `next build` of `apps/web`. It fails on a Cache Components error (uncached data
   outside Suspense) and on a type error.
 - `npm run verify`: all of the above, cheapest first, ending with `npm run build`. CI runs
@@ -434,6 +448,59 @@ the step you forgot.
   bundles its own React server build, so the fix comes with the `next` version its advisory
   names, not with the app's `react` version.
 
+## The cart (hexagonal core)
+
+One domain, three runtimes. The domain and its ports live in `packages/cart`; each runtime has
+one composition root that picks its adapters, and nothing else in that runtime builds the cart:
+
+- Next.js server: `apps/web/src/cart/server-cart.ts` (`cartPricing` over `catalogPriceList`, the
+  product grid's catalog port). The `quoteCart` server function (`quote-cart.ts`, `anyone()`)
+  prices a browser's lines with the server's prices; it is server-only until a checkout calls it.
+- Browser: `apps/web/src/cart/browser-cart.tsx` (`cartCommands` over
+  `webStorageCartRepository(() => window.localStorage)`), mounted once in the root layout. The
+  island reaches it through `CartContext` and `CartPort` of `@afa/blocks-react/cart`, a port the
+  island declares; `cartPortOf` (`cart-port.ts`) adapts the commands to it. The pages stay static.
+- Edge: `apps/cart-api/src/worker.ts` (`cartCommands` and `cartPricing` over
+  `kvCartRepository` and `kvPriceList`), behind `handleCartRequest` (`http.ts`).
+- Tests: the in-memory adapters of `@afa/cart`.
+
+Rules:
+
+- The core (`packages/cart/src/*.ts`) imports only relative modules and names no global of one
+  runtime (`process`, `window`, `localStorage`, `fetch`, `crypto`, `Date.now`, `Math.random`...).
+  Time, randomness and I/O are ports (`boundaries.contract.test.ts`).
+- Domain errors are values (`Result`, CONSTANT_CASE codes). A port that fails rejects, and the
+  runtime that called owns the report: `INTERNAL` with an id in a server function, a 500 with an
+  id at the edge, `unavailable` in the island (an event handler has no error boundary).
+- The domain's data are type aliases, not interfaces: an alias has an implicit index signature,
+  so a `Quote` fits the `PlainData` of a server function.
+- Stored data is untrusted: an adapter reads its records through `linesFrom` (and its own record
+  checks), and a record it cannot read is no cart (`null`), never a throw.
+- `save` is optimistic: it stores only over the version it loaded, and `cartCommands` applies the
+  change again on a conflict, at most `MAX_ATTEMPTS` times. The contract checks one caller in
+  sequence; atomicity against concurrent writers is the store's (see "Planned").
+- An adapter translates between models: the cart never imports the grid's `Product`, the island
+  never imports `@afa/cart`.
+
+## Adding a cart adapter
+
+Strict TDD: write each test first and watch it fail. `packages/cart/src/adapters.contract.test.ts`
+names the step you forgot.
+
+1. Write `<adapter>.test.ts` beside the adapter's future file, in its runtime's folder, calling
+   `cartRepositoryContract('<name>', () => <make an empty one>)` (or `priceListContract('<name>',
+   (prices) => <seeded with prices>)`) from `@afa/cart/testing`, plus the cases only that store
+   has: records it cannot read, a refused write.
+   Forgotten: `Forgotten: step 1 of "Adding a cart adapter"`, naming the adapter whose test file
+   does not run its port's suite. The adapters are found by their return type
+   (`): CartRepository {`, `: PriceList =`...), not by a list.
+2. Write the adapter as a function that returns the port. It imports `@afa/cart` and its store's
+   interface only; the store comes in as a parameter (`storage: () => StorageLike`,
+   `kv: KeyValueStore`), so the test passes a fake.
+3. Wire it in its runtime's composition root only (`server-cart.ts`, `browser-cart.tsx`,
+   `worker.ts`). A new runtime gets its own root.
+4. Run `npm run verify`.
+
 ## Plugins
 
 The page builder has three extension points, declared in `apps/web/src/plugin-host/slots.ts` by
@@ -536,6 +603,9 @@ forgot.
 - Only a block's or a plugin's interactive part is an island, and it receives plain data as props
   (two strings for `AddToCart`, `ShareButton` and `PublishButton`), never a server module. A Server Component may
   pass it rendered markup as a prop (`PanelTabs` receives each panel as `content`).
+- The browser runtime's composition root is a client module too: `BrowserCart`
+  (`apps/web/src/cart/browser-cart.tsx`) builds the cart once and provides it through
+  `CartContext`; it takes only `children`, so the page under it stays server-rendered.
 - A server module that must never reach a client bundle starts with `import 'server-only'`
   (`content.ts`, `catalog.ts`, `registry.ts`, `load-block.ts`, `get-page.ts`, `is-preview.ts`).
 - `apps/web/src/client-boundary.contract.test.ts` follows the value imports, dynamic `import()`
@@ -555,7 +625,9 @@ forgot.
 import only relative modules. `packages/server-functions/src/*.ts` (outside tests) may import only
 relative modules and `import type` from `@standard-schema/spec`. `packages/tokens/src/*.ts` (outside tests, `build.ts` and `cli.ts`)
 may import only relative modules and `../generated/`. `packages/ui/src/*` may import only `react`
-and relative modules. Dynamic `import()` and `require()` count as imports (`importsOf` of
+and relative modules. `packages/cart/src/*.ts` (outside tests) may import only relative modules,
+and names no runtime global; `src/testing/` adds `vitest`. `apps/cart-api/src/*.ts` (outside tests)
+may import only `@afa/cart` and relative modules. Dynamic `import()` and `require()` count as imports (`importsOf` of
 `tooling/client-boundary.ts`).
 Forgotten: each package's `boundaries.contract.test.ts` fails, naming the file and the import.
 
@@ -632,6 +704,19 @@ Known gaps, left for later on purpose; do not work around them in a block:
 - A control that sets `data-theme` and `data-brand`. The CSS and the types support both; the app
   follows `prefers-color-scheme` and uses the default brand.
 
+- Cart: atomic saves at the edge. A key-value store has no compare-and-swap, so two saves of one
+  cart in flight at once can both succeed (`kvCartRepository`); a store with a conditional write
+  (a database row with a version column, one single-writer object per cart) closes it.
+- Cart: tabs and islands in sync. Two tabs share `localStorage` with no lock, and two islands of
+  one SKU on a page keep their own count until a reload. A `storage` event listener, or the sync
+  engine of chapter 11, would keep them in step.
+- Cart: authorization at the edge. A cart id is a bearer capability (anyone who has it may change
+  the cart); a real API checks a token through a port, as the `Session` of chapter 6.
+- Cart: a checkout. `quoteCart` has no `'use server'` export yet; chapter 11 calls it with
+  `useOptimistic`.
+- Cart: the edge worker is tested in Node with web-standard `Request` and `Response`; no
+  deployment configuration ships with it.
+
 ## Skills
 
 - `.claude/skills/add-block/SKILL.md`: "Adding a block" and "Adding a loader to a block", as a
@@ -641,6 +726,8 @@ Known gaps, left for later on purpose; do not work around them in a block:
   "Deprecating a token", as a skill.
 - `.claude/skills/add-server-function/SKILL.md`: "Adding a server function", with the "Security
   rules", as a skill.
+- `.claude/skills/add-cart-adapter/SKILL.md`: "Adding a cart adapter", with "The cart
+  (hexagonal core)", as a skill.
 - Planned with their chapters: add a remote (9), migrate a block version (its own skill once
   migrations carry data from the CMS).
 
