@@ -39,7 +39,7 @@ describe('workspace contract', () => {
   it('imports another package only through its exports', () => {
     expect(
       privateImports(workspace),
-      'Forgotten: what a package does not export is private; add the subpath to its exports, or use one it has (AGENTS.md, "Workspace boundaries")',
+      'Forgotten: import another package by its name and a subpath of its exports, never by a path; a testing export is for tests only (AGENTS.md, "Workspace boundaries")',
     ).toEqual([]);
   });
 
