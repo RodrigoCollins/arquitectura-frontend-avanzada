@@ -19,6 +19,13 @@ export {
   type Spent,
   type Usage,
 } from './budget';
+export {
+  type EvalObservation,
+  type EvalReport,
+  type EvalThresholds,
+  percentile,
+  scoreEval,
+} from './evals';
 export type {
   FinishReason,
   Message,
