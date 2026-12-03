@@ -37,6 +37,7 @@ const request: ModelRequest = {
     { name: 'catalog_search', description: 'Finds products.', inputSchema: { type: 'object' } },
   ],
   maxOutputTokens: 1_000,
+  timeoutMs: 30_000,
 };
 
 function mock(content: unknown[], finish: string, tokens = usage(1_200, 80)) {

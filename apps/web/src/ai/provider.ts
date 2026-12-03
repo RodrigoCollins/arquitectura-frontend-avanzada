@@ -21,7 +21,9 @@ export type ModelRole = keyof typeof MODELS;
 
 /**
  * What one run may spend. A page is a few short blocks: four steps (search, compose, one repair,
- * the closing sentence) and, at the prices above, at most $0.40, whatever the model writes.
+ * the closing sentence) and, at the prices above, $0.40. A step starts only if its input,
+ * estimated by the last one, and one output token still fit, so the overrun is at most what one
+ * step's input grows over the previous one.
  */
 export const BUDGETS = {
   composePage: {

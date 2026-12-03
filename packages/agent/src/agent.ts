@@ -112,7 +112,7 @@ export async function runAgent(options: AgentOptions): Promise<AgentRun> {
   });
 
   for (;;) {
-    const next = meter.nextStep();
+    const next = meter.nextStep(now() - start);
     if (!next.ok) return finish('budget-exceeded', { limit: next.error.limit });
     const stepStart = now();
     let turn: ModelTurn;
@@ -121,7 +121,8 @@ export async function runAgent(options: AgentOptions): Promise<AgentRun> {
         system: prompt.text,
         messages: [...messages],
         tools,
-        maxOutputTokens: next.value,
+        maxOutputTokens: next.value.maxOutputTokens,
+        timeoutMs: next.value.timeLeftMs,
       });
     } catch (error) {
       return finish('model-failed', { error: classOf(error) });

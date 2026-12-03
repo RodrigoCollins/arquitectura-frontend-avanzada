@@ -8,7 +8,13 @@ import {
   replayModel,
 } from './replay';
 
-const request: ModelRequest = { system: 'Compose.', messages: [], tools: [], maxOutputTokens: 100 };
+const request: ModelRequest = {
+  system: 'Compose.',
+  messages: [],
+  tools: [],
+  maxOutputTokens: 100,
+  timeoutMs: 1_000,
+};
 const recording: Recording = {
   case: 'winter-sale',
   source: 'hand-written',

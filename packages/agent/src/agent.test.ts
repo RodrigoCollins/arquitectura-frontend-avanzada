@@ -91,6 +91,8 @@ describe('runAgent: the loop around a model, with the tools it is offered and no
       ],
     });
     expect(run.steps.map((step) => step.latencyMs)).toEqual([500, 500]);
+    // Each step's deadline is what is left of the run: 30 s, then 29.5 s.
+    expect(requests.map((request) => request.timeoutMs)).toEqual([30_000, 29_500]);
     expect(run.spent).toMatchObject({ steps: 2, inputTokens: 2_000, outputTokens: 400 });
   });
 

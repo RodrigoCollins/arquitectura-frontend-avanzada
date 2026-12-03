@@ -58,20 +58,28 @@ export function costOf(usage: Usage, price: Price): number {
 
 const isCount = (value: number) => Number.isSafeInteger(value) && value >= 0;
 
+export interface NextStep {
+  /** The output cap of the step: what the output tokens and the money left can still pay. */
+  readonly maxOutputTokens: number;
+  /** The wall time left for the run: the model port's deadline for this step. */
+  readonly timeLeftMs: number;
+}
+
 export interface Meter {
+  /**
+   * Whether another step may start, and with what. The next step's input is not known before it
+   * is sent, so it is estimated by the last one (the history only grows) and reserved first: a
+   * step starts only if that input fits and the money left after it buys at least one token.
+   */
+  nextStep(elapsedMs: number): Result<NextStep, BudgetExceeded>;
   /** Charges one step. The first limit it breaks is the answer; the run stops there. */
   charge(usage: Usage, elapsedMs: number): Result<void, BudgetExceeded>;
-  /**
-   * Whether another step may start, and its output cap: what the tokens and the money left can
-   * still pay. A step that could not write a single token is not started.
-   */
-  nextStep(): Result<number, BudgetExceeded>;
   spent(): Spent;
 }
 
 /**
- * A budget for one run. It is checked after each step, with the usage the provider reports, and
- * the next step's output is capped by what is left, so the only overrun is one step's input.
+ * A budget for one run, kept in the code around the model, never in the prompt. Every check is
+ * written `!(spent <= max)`, so a NaN from a provider or a clock refuses instead of passing.
  */
 export function createMeter(budget: Budget, price: Price): Meter {
   for (const [key, value] of Object.entries(budget)) {
@@ -83,40 +91,59 @@ export function createMeter(budget: Budget, price: Price): Meter {
     throw new RangeError('createMeter: a price is a non-negative number of dollars per MTok');
   }
   let spent: Spent = { steps: 0, inputTokens: 0, outputTokens: 0, costMicroUsd: 0, elapsedMs: 0 };
+  let lastInputTokens = 0;
+  let granted = 0;
   const exceeded = (limit: BudgetLimit) =>
     ({ ok: false, error: { code: 'BUDGET_EXCEEDED', limit } }) as const;
+  const add = (usage: Usage, elapsedMs: number) => {
+    spent = {
+      steps: spent.steps + 1,
+      inputTokens: spent.inputTokens + usage.inputTokens,
+      outputTokens: spent.outputTokens + usage.outputTokens,
+      costMicroUsd: spent.costMicroUsd + costOf(usage, price),
+      elapsedMs,
+    };
+  };
 
   return {
-    charge(usage, elapsedMs) {
-      if (!isCount(usage.inputTokens) || !isCount(usage.outputTokens)) {
-        return exceeded('usage-unknown');
+    nextStep(elapsedMs) {
+      if (!(spent.steps < budget.maxSteps)) return exceeded('steps');
+      if (!(elapsedMs < budget.timeoutMs)) return exceeded('time');
+      if (!(spent.inputTokens + lastInputTokens <= budget.maxInputTokens)) {
+        return exceeded('input-tokens');
       }
-      spent = {
-        steps: spent.steps + 1,
-        inputTokens: spent.inputTokens + usage.inputTokens,
-        outputTokens: spent.outputTokens + usage.outputTokens,
-        costMicroUsd: spent.costMicroUsd + costOf(usage, price),
-        elapsedMs,
-      };
-      if (spent.steps > budget.maxSteps) return exceeded('steps');
-      if (spent.elapsedMs > budget.timeoutMs) return exceeded('time');
-      if (spent.inputTokens > budget.maxInputTokens) return exceeded('input-tokens');
-      if (spent.outputTokens > budget.maxOutputTokens) return exceeded('output-tokens');
-      if (spent.costMicroUsd > budget.maxCostMicroUsd) return exceeded('cost');
-      return { ok: true, value: undefined };
-    },
-    nextStep() {
-      if (spent.steps >= budget.maxSteps) return exceeded('steps');
       const tokens = Math.min(
         budget.maxOutputTokensPerStep,
         budget.maxOutputTokens - spent.outputTokens,
       );
-      if (tokens < 1) return exceeded('output-tokens');
-      const money = budget.maxCostMicroUsd - spent.costMicroUsd;
+      if (!(tokens >= 1)) return exceeded('output-tokens');
+      const money =
+        budget.maxCostMicroUsd -
+        spent.costMicroUsd -
+        costOf({ inputTokens: lastInputTokens, outputTokens: 0 }, price);
       const affordable =
         price.outputUsdPerMTok === 0 ? tokens : Math.floor(money / price.outputUsdPerMTok);
-      if (affordable < 1) return exceeded('cost');
-      return { ok: true, value: Math.min(tokens, affordable) };
+      if (!(affordable >= 1)) return exceeded('cost');
+      granted = Math.min(tokens, affordable);
+      return {
+        ok: true,
+        value: { maxOutputTokens: granted, timeLeftMs: budget.timeoutMs - elapsedMs },
+      };
+    },
+    charge(usage, elapsedMs) {
+      if (!isCount(usage.inputTokens) || !isCount(usage.outputTokens)) {
+        // Paid but not reported: counted at the last input and the whole output it was offered.
+        add({ inputTokens: lastInputTokens, outputTokens: granted }, elapsedMs);
+        return exceeded('usage-unknown');
+      }
+      add(usage, elapsedMs);
+      lastInputTokens = usage.inputTokens;
+      if (!(spent.steps <= budget.maxSteps)) return exceeded('steps');
+      if (!(spent.elapsedMs <= budget.timeoutMs)) return exceeded('time');
+      if (!(spent.inputTokens <= budget.maxInputTokens)) return exceeded('input-tokens');
+      if (!(spent.outputTokens <= budget.maxOutputTokens)) return exceeded('output-tokens');
+      if (!(spent.costMicroUsd <= budget.maxCostMicroUsd)) return exceeded('cost');
+      return { ok: true, value: undefined };
     },
     spent: () => spent,
   };

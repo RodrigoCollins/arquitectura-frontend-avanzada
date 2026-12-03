@@ -52,6 +52,11 @@ export interface ModelRequest {
   readonly messages: readonly Message[];
   readonly tools: readonly ToolSpec[];
   readonly maxOutputTokens: number;
+  /**
+   * The time this step may take: what is left of the run's budget. The port enforces it (the core
+   * has no timer): a provider call past it is aborted, and the loop reads that as `model-failed`.
+   */
+  readonly timeoutMs: number;
 }
 
 export interface ModelPort {

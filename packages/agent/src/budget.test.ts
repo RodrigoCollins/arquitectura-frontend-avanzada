@@ -52,46 +52,66 @@ describe('createMeter: a budget the loop cannot talk its way past', () => {
     expect(results.at(-1)).toEqual({ ok: false, error: { code: 'BUDGET_EXCEEDED', limit } });
   });
 
-  it('stops on time, measured by the caller’s clock', () => {
-    const meter = createMeter(budget, price);
-    expect(meter.charge({ inputTokens: 1, outputTokens: 1 }, 30_001)).toEqual({
+  it('stops on time, measured by the caller’s clock, and on a clock that is not a number', () => {
+    expect(createMeter(budget, price).charge({ inputTokens: 1, outputTokens: 1 }, 30_001)).toEqual({
+      ok: false,
+      error: { code: 'BUDGET_EXCEEDED', limit: 'time' },
+    });
+    expect(
+      createMeter(budget, price).charge({ inputTokens: 1, outputTokens: 1 }, Number.NaN),
+    ).toEqual({
       ok: false,
       error: { code: 'BUDGET_EXCEEDED', limit: 'time' },
     });
   });
 
-  it('never offers a step more output than the money and the tokens left can pay', () => {
+  it('offers a step only the output and the input the budget can still pay, and the time left', () => {
     const meter = createMeter(budget, price);
-    expect(meter.nextStep()).toEqual({ ok: true, value: 1_000 });
-    // $0.06 budget; 9,000 input tokens cost $0.036, leaving $0.024: 1,200 output tokens at $20/MTok.
-    meter.charge({ inputTokens: 9_000, outputTokens: 0 }, 0);
-    expect(meter.nextStep()).toEqual({ ok: true, value: 1_000 });
-    meter.charge({ inputTokens: 0, outputTokens: 900 }, 0);
-    // $0.006 left: 300 tokens; output tokens left: 1,100.
-    expect(meter.nextStep()).toEqual({ ok: true, value: 300 });
+    expect(meter.nextStep(0)).toEqual({
+      ok: true,
+      value: { maxOutputTokens: 1_000, timeLeftMs: 30_000 },
+    });
+    meter.charge({ inputTokens: 2_000, outputTokens: 0 }, 1_000);
+    meter.charge({ inputTokens: 2_000, outputTokens: 900 }, 1_000);
+    // $0.034 spent of $0.06. The next input, estimated by the last one (2,000 tokens, $0.008),
+    // is reserved first: $0.018 is left for output, 900 tokens at $20/MTok.
+    expect(meter.nextStep(1_000)).toEqual({
+      ok: true,
+      value: { maxOutputTokens: 900, timeLeftMs: 29_000 },
+    });
   });
 
   it.each([
-    ['the steps are spent', { inputTokens: 1, outputTokens: 1 }, 3, 'steps'],
-    ['no output token is left', { inputTokens: 1, outputTokens: 2_000 }, 1, 'output-tokens'],
+    ['the steps are spent', { inputTokens: 1, outputTokens: 1 }, 3, 0, 'steps'],
+    ['the time is up', { inputTokens: 1, outputTokens: 1 }, 1, 30_000, 'time'],
+    ['the clock is not a number', { inputTokens: 1, outputTokens: 1 }, 1, Number.NaN, 'time'],
+    ['the next input would not fit', { inputTokens: 6_000, outputTokens: 1 }, 1, 0, 'input-tokens'],
+    ['no output token is left', { inputTokens: 1, outputTokens: 2_000 }, 1, 0, 'output-tokens'],
     [
-      'the money left buys no output token',
-      { inputTokens: 10_000, outputTokens: 1_000 },
+      'the money left after the next input buys no output',
+      { inputTokens: 5_000, outputTokens: 1_000 },
       1,
+      0,
       'cost',
     ],
-  ] as const)('starts no step when %s', (_, usage, times, limit) => {
+  ] as const)('starts no step when %s', (_, usage, times, elapsedMs, limit) => {
     const meter = createMeter({ ...budget, maxOutputTokens: 2_000 }, price);
     for (let step = 0; step < times; step += 1) meter.charge(usage, 0);
-    expect(meter.nextStep()).toEqual({ ok: false, error: { code: 'BUDGET_EXCEEDED', limit } });
+    expect(meter.nextStep(elapsedMs)).toEqual({
+      ok: false,
+      error: { code: 'BUDGET_EXCEEDED', limit },
+    });
   });
 
-  it('counts tokens a provider reports as missing or negative as a refusal, not as free', () => {
+  it('refuses usage a provider reports as missing or negative, and counts that step at its cap', () => {
     const meter = createMeter(budget, price);
+    meter.nextStep(0);
     expect(meter.charge({ inputTokens: Number.NaN, outputTokens: 1 }, 0)).toEqual({
       ok: false,
       error: { code: 'BUDGET_EXCEEDED', limit: 'usage-unknown' },
     });
+    // Not free: the step is counted with the whole output it was offered.
+    expect(meter.spent()).toMatchObject({ steps: 1, outputTokens: 1_000, costMicroUsd: 20_000 });
     expect(meter.charge({ inputTokens: -5, outputTokens: 1 }, 0)).toMatchObject({ ok: false });
   });
 

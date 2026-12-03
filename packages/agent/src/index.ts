@@ -15,6 +15,7 @@ export {
   costOf,
   createMeter,
   type Meter,
+  type NextStep,
   type Price,
   type Spent,
   type Usage,

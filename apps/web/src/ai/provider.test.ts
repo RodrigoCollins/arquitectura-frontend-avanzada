@@ -14,9 +14,9 @@ describe('the provider module: every model, price and budget the app uses, in on
 
   it('gives every budget room for at least one full step', () => {
     const meter = createMeter(BUDGETS.composePage, MODELS.compose.price);
-    expect(meter.nextStep()).toEqual({
+    expect(meter.nextStep(0)).toMatchObject({
       ok: true,
-      value: BUDGETS.composePage.maxOutputTokensPerStep,
+      value: { maxOutputTokens: BUDGETS.composePage.maxOutputTokensPerStep },
     });
   });
 

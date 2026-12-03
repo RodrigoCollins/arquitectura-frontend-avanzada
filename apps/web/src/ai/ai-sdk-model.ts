@@ -63,7 +63,9 @@ export function aiSdkModel(
         ),
         maxOutputTokens: request.maxOutputTokens,
         maxRetries: 0,
-        abortSignal: AbortSignal.timeout(options.timeoutMs),
+        abortSignal: AbortSignal.timeout(
+          Math.max(1, Math.min(options.timeoutMs, request.timeoutMs)),
+        ),
       });
       return {
         text: result.text,
