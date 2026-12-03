@@ -57,13 +57,20 @@ describe('settleQuote: the server answer replaces the estimate, or the estimate 
     });
   });
 
-  it('keeps the last confirmed quote and says why when pricing fails', () => {
+  it('says why when pricing fails, and keeps the quote marked as an estimate if the lines changed', () => {
     const failed: QuoteAnswer = { ok: false, error: { code: 'INTERNAL', errorId: 'err-7' } };
-    expect(settleQuote(confirmed, [{ sku: 'MUG-2', quantity: 3 }], failed)).toEqual({
+    const more = [{ sku: 'MUG-2', quantity: 3 }];
+    expect(settleQuote(confirmed, more, failed)).toEqual({
+      ...estimate(confirmed, more),
+      problem: 'Prices could not be updated (error err-7)',
+    });
+    expect(settleQuote(confirmed, [mug], failed)).toEqual({
       ...confirmed,
       problem: 'Prices could not be updated (error err-7)',
     });
-    expect(settleQuote(confirmed, [], null).problem).toBe('Prices could not be updated: offline?');
+    expect(settleQuote(confirmed, [mug], null).problem).toBe(
+      'Prices could not be updated: offline?',
+    );
   });
 });
 
