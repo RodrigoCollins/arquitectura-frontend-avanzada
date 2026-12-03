@@ -50,8 +50,10 @@ book excerpts this code, so a change here is a change to the book: keep it small
   (`cacheComponents: true`, `partialPrefetching: true`), React 19.3.1. The composition root of
   the page builder: content source, catalog, renderer, preview, the slots it declares
   (`src/plugin-host/`) and its plugins (`src/plugins/<id>/`). Two routes: `/` and `/care`.
-- `tooling/`: repository checks shared by the tests (`client-boundary.ts`, `server-boundary.ts`,
-  `route-graph.ts`).
+- `tooling/` (chapter 8 adds the workspace and the budgets): repository checks shared by the
+  tests (`client-boundary.ts`, `server-boundary.ts`, `route-graph.ts`), the workspace graph
+  (`workspace-graph.ts`, checked against the layers of `architecture.ts` by
+  `workspace.contract.test.ts`) and the client bundle of a route (`route-bundle.ts`, Rolldown).
 - `docs/security-sources.md`: every security fact of chapter 6 with its primary source.
 
 ## Commands
@@ -70,6 +72,9 @@ Run from the repository root:
   replacements (default `apps/`).
 - `npm run measure:cart`: bundles the plain and the Effect composition of the cart with Rolldown
   (minified, for the browser) and prints their bytes, raw and gzipped. Not part of `verify`.
+- `npm run measure:routes`: bundles each route's client code as the route budgets do and prints
+  its bytes (minified and gzip) and its heaviest modules. Not part of `verify`; the budgets are,
+  through `npm test`.
 - `npm run build`: `next build` of `apps/web`. It fails on a Cache Components error (uncached data
   outside Suspense) and on a type error.
 - `npm run verify`: all of the above, cheapest first, ending with `npm run build`. CI runs
@@ -631,6 +636,83 @@ may import only `@afa/cart` and relative modules. Dynamic `import()` and `requir
 `tooling/client-boundary.ts`).
 Forgotten: each package's `boundaries.contract.test.ts` fails, naming the file and the import.
 
+## Workspace boundaries
+
+The packages of the workspace form a graph, and `tooling/workspace.contract.test.ts` holds the
+graph the modules write to the graph the repository declares (`loadWorkspace` and the checks of
+`tooling/workspace-graph.ts`, all pure functions over the sources):
+
+- Declared dependencies. A module imports only what its `package.json` declares: `dependencies`
+  or `peerDependencies` in source, also `devDependencies` (its own and the root's shared tools)
+  in a test or test support (`*.test.ts`, `__testing__/`, `testing/`). npm hoists every
+  dependency to the root `node_modules`, so an undeclared import resolves until the package that
+  declares it drops it. The root's modules (`tooling/`, its config) may import its own
+  `devDependencies` and any workspace package.
+- Exports only. Another package is imported by its name and a subpath of its `exports`
+  (`@afa/cart/testing`), never by a path. A subpath the package does not export, and a relative
+  path that leaves the importer's package (`../../packages/cart/src/cart`), are findings: the
+  second is the deep import no `exports` map stops. A test may reach the repository `tooling/`.
+- No stale manifest. A workspace package a manifest declares is imported by some module of the
+  package: the manifests are the graph npm, the CI and a reader see.
+- No cycles between packages.
+- Layers. `tooling/architecture.ts` places each package in a layer (`LAYERS`) and says what each
+  layer may import (`MAY_DEPEND_ON`): `core` (registry, plugins, server-functions, tokens, cart)
+  imports no workspace package, `view` (blocks-react, ui) imports `core`, `comparison`
+  (cart-effect) imports `core`, and `app` (web, cart-api) imports `core` and `view`. Nothing
+  imports an app or `@afa/cart-effect`. Type-only imports count: they couple the packages.
+  Changing a row of `architecture.ts` is an architecture decision; it goes in its own commit with
+  the reason.
+
+Inside a package, its `boundaries.contract.test.ts` still decides what each module may import
+(see "Core boundaries"): the workspace contract governs the edges between packages, not within.
+
+## Adding a package
+
+Strict TDD applies to the package's code. `tooling/workspace.contract.test.ts` names what you
+forgot.
+
+1. Create `packages/<name>/package.json` (or `apps/<name>/`): `"name": "@afa/<name>"`,
+   `"private": true`, `"type": "module"`, an `exports` map with every public subpath (a package
+   no one imports, an app, has none), and exact versions. Run `npm install` to link it.
+2. Give it a row in `LAYERS` of `tooling/architecture.ts`. A package that fits no layer is a
+   design question for a person, not a new layer added on the way.
+   Forgotten: `Forgotten: step 2 of "Adding a package"`, naming it.
+3. Declare every package its modules import, in the right field.
+   Forgotten: the contract names the module and the undeclared package, or the dependency
+   declared only in `devDependencies`.
+4. If it has a core that must stay framework-free, add its `src/boundaries.contract.test.ts`
+   (see "Core boundaries") and the package's line there.
+5. Run `npm run verify`. Nothing to add to CI: it runs `npm run verify`, and the contract finds
+   the package through the root's `workspaces`.
+
+## Client budgets
+
+`apps/web/src/route-budgets.contract.test.ts` bundles, for every route of `apps/web/src/app`
+(`appRoutes`), the `'use client'` modules its layouts and page reach (`routeGraph`) with Rolldown
+(`bundleClient` of `tooling/route-bundle.ts`): one entry that keeps every export of each island,
+minified, `NODE_ENV` set to `production`, `react`, `react-dom` and `next` external, and each
+`'use server'` module replaced by a stub of its exported names. Then:
+
+- the minified bytes are at most the route's budget in `ROUTE_BUDGETS` (16384 B each today; the
+  framework is outside every budget), and the failure names the five heaviest modules;
+- the client graph reaches no `.json` data file: data stays on the server, and an island gets
+  the plain values it shows as props;
+- the bundle names no absolute URL outside `CLIENT_ORIGINS` (none): links are rendered on the
+  server.
+
+The bundle is Rolldown's, not the one `next build` makes: the numbers are the app's code under a
+production minifier, comparable between commits, not the bytes a visitor downloads.
+
+## Adding a route
+
+1. Create `apps/web/src/app/<route>/page.tsx`, rendering its page through `PageRenderer`.
+2. If it enables plugins, its own `plugins.ts` (see "Adding a plugin", step 6).
+   Forgotten: the plugin bundle proof fails for a route that reaches a plugin it does not enable.
+3. Give it a budget in `ROUTE_BUDGETS` of `apps/web/src/route-budgets.contract.test.ts`, from
+   `npm run measure:routes` and what the route will add.
+   Forgotten: `Forgotten: step 3 of "Adding a route"`.
+4. Run `npm run verify`.
+
 ## Planned
 
 Known gaps, left for later on purpose; do not work around them in a block:
@@ -679,6 +761,13 @@ Known gaps, left for later on purpose; do not work around them in a block:
 - A browser test of `<Activity>` keeping a hidden panel's state. The unit suite has no DOM and the
   repository installs no browser; the behaviour is React's (react.dev, `<Activity>`), and the tests
   check what the page builder owns: which panel is visible and what the server HTML holds.
+
+- Route groups (`(group)`), parallel routes and `loading.tsx`/`template.tsx` are not followed by
+  `appRoutes`: the app has none. A route that adds one extends it in the same change.
+- The framework's own client code (React, the Next.js runtime) has no budget: it is shared by
+  every route and moves with the framework version. A budget on the real `next build` output
+  (its client reference manifest and chunks) would cover it, at the price of reading files whose
+  format is not a public API.
 
 - A browser test of the popover (placement under its trigger, flip near an edge, Escape and a
   click outside, focus back on the trigger) and of the share result's View Transition. The
@@ -731,6 +820,8 @@ Known gaps, left for later on purpose; do not work around them in a block:
   rules", as a skill.
 - `.claude/skills/add-cart-adapter/SKILL.md`: "Adding a cart adapter", with "The cart
   (hexagonal core)", as a skill.
+- `.claude/skills/add-package/SKILL.md`: "Adding a package", with "Workspace boundaries", as a
+  skill.
 - Planned with their chapters: add a remote (9), migrate a block version (its own skill once
   migrations carry data from the CMS).
 
