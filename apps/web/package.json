@@ -12,6 +12,7 @@
     "typecheck": "next typegen && tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@afa/agent": "0.1.0",
     "@afa/blocks-react": "0.1.0",
     "@afa/cart": "0.1.0",
     "@afa/federation": "0.1.0",
@@ -22,7 +23,9 @@
     "@afa/tokens": "0.1.0",
     "@afa/ui": "0.1.0",
     "@afa/url-state": "0.1.0",
+    "@ai-sdk/anthropic": "4.0.113",
     "@module-federation/runtime": "2.9.4",
+    "ai": "7.0.188",
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
