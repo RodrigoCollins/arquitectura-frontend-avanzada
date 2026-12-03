@@ -29,15 +29,20 @@ export function stateOf<F extends Fields>(version: UrlVersion<F>): fc.Arbitrary<
  */
 export function queryOf(version: UrlVersion): fc.Arbitrary<string> {
   const keys = ['v', ...Object.keys(version.fields), '__proto__', 'utm_source'];
+  // A valid id with every character escaped: decoding must happen before the kind reads it.
+  const escaped = fc
+    .stringMatching(/^[a-z0-9-]{1,12}$/)
+    .map((text) => [...text].map((char) => `%${char.charCodeAt(0).toString(16)}`).join(''));
   const part = fc.oneof(
     fc.string({ maxLength: 12 }),
     fc.constantFrom('%', '%E0%A4%A', '%2C', '+', ',', '%00', '1', '2', '999'),
     fc.stringMatching(/^[a-z0-9-]{0,12}$/),
+    escaped,
   );
   const pair = fc
     .tuple(fc.oneof(fc.constantFrom(...keys), part), fc.array(part, { maxLength: 3 }))
     .map(([key, values]) => `${key}=${values.join(',')}`);
   return fc
-    .tuple(fc.constantFrom('', '?'), fc.array(fc.oneof(pair, part), { maxLength: 8 }))
+    .tuple(fc.constantFrom('', '?'), fc.array(fc.oneof(pair, part), { maxLength: 40 }))
     .map(([mark, pairs]) => mark + pairs.join('&'));
 }

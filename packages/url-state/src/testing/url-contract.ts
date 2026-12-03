@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { formatQuery, type UrlCodec, type VersionDescription } from '../codec';
 import type { Fields, FieldsState } from '../version';
 import { queryOf, stateOf } from './arbitraries';
+import { changedReleases, reusedKeys } from './released';
 
 /**
  * A link as people shared it, and what it means: the state, or what the app shows for it (see
@@ -37,12 +38,10 @@ export function urlContract<F extends Fields>(
 
   describe(`${name} keeps its URL contract`, () => {
     it('never changes a released version', () => {
-      for (const release of pinned.released) {
-        expect(
-          described.find(({ version }) => version === release.version),
-          `Forgotten: version ${release.version} is released and frozen; change the URL with a new version and a migration (AGENTS.md, "Changing a URL")`,
-        ).toEqual(release);
-      }
+      expect(
+        changedReleases(described, pinned.released),
+        'Forgotten: a released version is frozen; change the URL with a new version and a migration (AGENTS.md, "Changing a URL")',
+      ).toEqual([]);
     });
 
     it('has released every version it reads', () => {
@@ -53,19 +52,8 @@ export function urlContract<F extends Fields>(
     });
 
     it('never gives a retired key back to a later version', () => {
-      const reused: string[] = [];
-      described.forEach(({ fields }, index) => {
-        const next = described[index + 1];
-        if (next === undefined) return;
-        for (const key of Object.keys(fields)) {
-          const later = described.slice(index + 2).find((release) => key in release.fields);
-          if (!(key in next.fields) && later !== undefined) {
-            reused.push(`${key}: retired in version ${next.version}, back in ${later.version}`);
-          }
-        }
-      });
       expect(
-        reused,
+        reusedKeys(described),
         'Forgotten: a key keeps its meaning for every link that holds it; give the new meaning a new key',
       ).toEqual([]);
     });
