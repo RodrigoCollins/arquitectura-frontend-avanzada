@@ -3,8 +3,9 @@ import { expire } from '../../../cache/next-cache';
 
 /**
  * The catalog calls this when products change: `POST {"skus": [...]}` with
- * `Authorization: Bearer <CATALOG_WEBHOOK_SECRET>`. A Route Handler cannot read its own write,
- * so the tags expire in the background (`catalogChanged` in INVALIDATIONS).
+ * `Authorization: Bearer <CATALOG_WEBHOOK_SECRET>`. `updateTag` is not available in a Route
+ * Handler, and no visitor needs to read this write at once: the tags expire in the background
+ * (`catalogChanged` in INVALIDATIONS).
  */
 export async function POST(request: Request): Promise<Response> {
   const handle = catalogWebhook({

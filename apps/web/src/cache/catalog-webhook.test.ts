@@ -30,10 +30,23 @@ describe('catalogWebhook', () => {
     expect(invalidate.mock.calls).toEqual([['product:KETTLE-1'], ['product:MUG-2']]);
   });
 
-  it('does not exist without a configured secret: 404, as preview', async () => {
-    const { invalidate, handle } = webhook({ secret: undefined });
+  it.each([
+    ['no', undefined],
+    ['an empty', ''],
+  ])('does not exist with %s secret: 404, as preview', async (_, secret) => {
+    const { invalidate, handle } = webhook({ secret });
     expect((await handle(post({ skus: ['KETTLE-1'] }))).status).toBe(404);
     expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('reads the scheme of the Authorization header in any case, as HTTP does', async () => {
+    const { handle } = webhook();
+    const request = new Request('https://shop.example/api/catalog-changed', {
+      method: 'POST',
+      headers: { authorization: `bearer ${SECRET}` },
+      body: JSON.stringify({ skus: ['KETTLE-1'] }),
+    });
+    expect((await handle(request)).status).toBe(200);
   });
 
   it.each([
@@ -58,6 +71,32 @@ describe('catalogWebhook', () => {
     const response = await handle(post(body));
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toEqual({ error: 'INVALID_INPUT' });
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('is 413 when the declared length is over the limit, without reading the body', async () => {
+    const { invalidate, handle } = webhook();
+    const request = post({ skus: ['KETTLE-1'] });
+    request.headers.set('content-length', String(MAX_BODY_BYTES + 1));
+    expect((await handle(request)).status).toBe(413);
+    expect(request.bodyUsed).toBe(false);
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('is 400 when the body stream fails halfway, not an unhandled error', async () => {
+    const { invalidate, handle } = webhook();
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.error(new Error('connection reset'));
+      },
+    });
+    const request = new Request('https://shop.example/api/catalog-changed', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${SECRET}` },
+      body,
+      duplex: 'half',
+    } as RequestInit);
+    expect((await handle(request)).status).toBe(400);
     expect(invalidate).not.toHaveBeenCalled();
   });
 

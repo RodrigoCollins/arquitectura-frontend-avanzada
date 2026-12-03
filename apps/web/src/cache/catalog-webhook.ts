@@ -51,11 +51,18 @@ export function catalogWebhook({
 }) {
   return async (request: Request): Promise<Response> => {
     if (secret === undefined || secret === '') return new Response('Not found', { status: 404 });
-    const authorization = request.headers.get('authorization');
-    const token = authorization?.startsWith('Bearer ') ? authorization.slice(7) : null;
+    // The scheme is case-insensitive in HTTP (RFC 9110, 11.1); the token is compared as sent.
+    const [scheme, token = null] = (request.headers.get('authorization') ?? '').split(' ', 2);
+    if (scheme?.toLowerCase() !== 'bearer') return json({ error: 'UNAUTHENTICATED' }, 401);
     // The preview's comparison: both sides hashed, constant time whatever the guess.
     if (!isPreviewSecret(token, secret)) return json({ error: 'UNAUTHENTICATED' }, 401);
-    const text = await readBody(request, MAX_BODY_BYTES);
+    let text: string | null;
+    try {
+      text = await readBody(request, MAX_BODY_BYTES);
+    } catch {
+      // The connection failed halfway: nothing was read, nothing expires.
+      return json({ error: 'INVALID_INPUT' }, 400);
+    }
     if (text === null) return json({ error: 'TOO_LARGE' }, 413);
     let body: unknown;
     try {
