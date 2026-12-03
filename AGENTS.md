@@ -1314,6 +1314,7 @@ Known gaps, left for later on purpose; do not work around them in a block:
 - `.claude/skills/change-url/SKILL.md`: "Changing a URL", with "The URL as a contract", as a skill.
 - `.claude/skills/change-prompt/SKILL.md`: "Changing a prompt" and "Adding an eval case", with
   "Generative UI", as a skill.
+- `.claude/skills/add-guard/SKILL.md`: "Adding a guard", with "Architecture tests", as a skill.
 - Planned with its chapter: migrate a block version (its own skill once migrations carry data
   from the CMS).
 
