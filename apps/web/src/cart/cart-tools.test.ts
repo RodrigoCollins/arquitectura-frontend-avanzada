@@ -2,7 +2,8 @@ import type { CartLine } from '@afa/cart';
 import { createReceiver, memoryDocStore } from '@afa/sync';
 import { fakeClock } from '@afa/sync/testing';
 import { describe, expect, it, vi } from 'vitest';
-import { browserCartSync, type StorageLike, type SyncCartAnswer } from './browser-sync';
+import { memoryStorage } from './__testing__/memory-storage';
+import { browserCartSync, type SyncCartAnswer } from './browser-sync';
 import { CART_TOOLS, toolCallToMutation } from './cart-tools';
 import { applyCartPayload, syncCartFunction } from './sync-cart';
 
@@ -61,13 +62,7 @@ describe('toolCallToMutation: a model edits the cart through the same mutations'
         session: { current: async () => null },
         report: vi.fn(),
       }) as Promise<SyncCartAnswer>;
-    const items = new Map<string, string>();
-    const storage: StorageLike = {
-      getItem: (key) => items.get(key) ?? null,
-      setItem: (key, value) => {
-        items.set(key, value);
-      },
-    };
+    const storage = memoryStorage();
     const clock = fakeClock();
     let id = 0;
     const tab = browserCartSync({
