@@ -203,12 +203,18 @@ export function createSyncEngine<S, P, E>(config: SyncEngineConfig<S, P, E>): Sy
   let cancelTimer: () => void = () => undefined;
   const listeners = new Set<() => void>();
 
-  const rebase = (): S =>
-    pending.reduce((state, { payload }) => {
-      const applied = apply(state, payload);
+  /** The derived view, kept while its inputs are the same objects: a status change keeps it. */
+  let rebased: { confirmed: Snapshot<S>; pending: readonly Mutation<P>[]; state: S } | null = null;
+  const rebase = (): S => {
+    if (rebased?.confirmed === confirmed && rebased.pending === pending) return rebased.state;
+    const state = pending.reduce((current, { payload }) => {
+      const applied = apply(current, payload);
       // A pending mutation that no longer applies is left out of the view; the server decides.
-      return applied.ok ? applied.value : state;
+      return applied.ok ? applied.value : current;
     }, confirmed.state);
+    rebased = { confirmed, pending, state };
+    return state;
+  };
 
   const viewOf = (): SyncView<S, P, E> => ({
     confirmed,
