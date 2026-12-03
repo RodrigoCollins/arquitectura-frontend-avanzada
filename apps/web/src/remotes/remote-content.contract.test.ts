@@ -1,9 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { federateRegistry, isRemoteBlock } from '@afa/registry';
 import { afterAll, describe, expect, it } from 'vitest';
 import { buildRemote } from '../../../../tooling/remote-build';
 import seed from '../content/pages.json';
 import { appRegistry } from '../page-builder/registry';
+import { pactOf } from './__testing__/pact';
 import { composeRemotes } from './compose';
 import { blocksContract, hostShared } from './host-shared';
 import { loadRemote } from './load-remote';
@@ -39,6 +41,19 @@ describe('the content of the remote namespaces', () => {
 
   it('holds blocks of a remote: the contract has a consumer', () => {
     expect(stored.length).toBeGreaterThan(0);
+  });
+
+  it('keeps its pact in the remote equal to what it stores: the remote verifies it in its CI', () => {
+    const file = join(import.meta.dirname, '../../../reviews-remote/consumers/web.pact.json');
+    const pact = pactOf(seed.pages, {
+      consumer: '@afa/web',
+      provider: 'reviews',
+      expose: './blocks-v1',
+    });
+    expect(
+      JSON.parse(readFileSync(file, 'utf8')),
+      `Forgotten: step 3 of "Adding a remote". Write the pact the content holds to apps/reviews-remote/consumers/web.pact.json:\n${JSON.stringify(pact, null, 2)}\n`,
+    ).toEqual(pact);
   });
 
   it.each(stored.map(({ at, block }) => [at, block] as const))(

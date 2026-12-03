@@ -231,9 +231,23 @@ export const GUARDS: Readonly<Record<string, Guard>> = {
   // Consumers: what a consumer uses, checked against the provider.
   'apps/web/src/remotes/remote-content.contract.test.ts': {
     kind: 'consumer',
-    protects: 'the content the host stores in a remote namespace resolves with the remote as built',
-    section: 'Remotes (Module Federation 2)',
-    proof: null,
+    protects:
+      'the content stored in a remote namespace resolves with the remote as built, and its pact says so',
+    section: 'Consumer pacts',
+    proof: 'apps/web/src/remotes/__testing__/pact.test.ts',
+  },
+  'apps/reviews-remote/src/consumers.contract.test.ts': {
+    kind: 'consumer',
+    protects: 'each release of the remote reads every block its consumers store',
+    section: 'Consumer pacts',
+    proof: 'packages/registry/src/testing/consumer-pact.test.ts',
+  },
+  'packages/registry/src/testing/consumer-pact.contract.ts': {
+    kind: 'suite',
+    protects:
+      'what a provider checks of a consumer pact: each stored block resolves and has a view',
+    section: 'Consumer pacts',
+    proof: 'packages/registry/src/testing/consumer-pact.test.ts',
   },
 
   // Characterization: behaviour the repository does not own.

@@ -826,6 +826,23 @@ support the App Router. The remote is built with Vite 8 and `@module-federation/
   negotiates, no loaded file carries React, at most its byte budget). The host's CI resolves the
   content it stores in each namespace with the remote as built (`remote-content.contract.test.ts`).
 
+## Consumer pacts
+
+The host's CI resolves its content against the remote as built (`remote-content.contract.test.ts`),
+but only after a release: the remote's own CI never saw the content. So the provider keeps the
+pact of each consumer beside its code, `apps/reviews-remote/consumers/<consumer>.pact.json`: every
+block the consumer stores in the remote's namespace, raw, and where (`<page>/<block id>/<published
+or draft>`). `consumers.contract.test.ts` runs `consumerPactContract` (`@afa/registry/testing`)
+on each pact: every stored block resolves with this release (through its migrations) and has a
+view, and a failure names the consumer and the place. The host keeps its pact equal to its
+content (`pactOf` in `apps/web/src/remotes/__testing__/pact.ts`).
+
+- A pact is the consumer's: the provider never edits it to make a release pass. A failing pact
+  means a new version with a migration, or a conversation with the consumer.
+- It records what is stored, not every use: props a consumer could send and never stored are not
+  in it. A consumer that writes blocks at run time (an editor, a model) records examples of what
+  it writes.
+
 ## Adding a remote block
 
 In the remote's app (`apps/reviews-remote`). Strict TDD: write each test first.
@@ -857,7 +874,12 @@ A new team's app. Follow "Adding a package" for the package itself (an app, laye
    remote before the web app in the root `build` script.
    Forgotten: its blocks fall back as `unknown-type`; with a name whose namespace overlaps
    another, `NAMESPACE_TAKEN` at module load.
-3. Set `AFA_REMOTE_<NAME>` to the folder of its release wherever the web app runs. Run
+3. Once the content stores one of its blocks, record the pact: what the host stores in the
+   remote's namespace, in `apps/<name>-remote/consumers/web.pact.json`, verified by the remote's
+   `consumers.contract.test.ts` (see "Consumer pacts").
+   Forgotten: `remote-content.contract.test.ts` fails with
+   `Forgotten: step 3 of "Adding a remote"`, printing the pact to write.
+4. Set `AFA_REMOTE_<NAME>` to the folder of its release wherever the web app runs. Run
    `npm run verify`.
 
 ## Core boundaries
