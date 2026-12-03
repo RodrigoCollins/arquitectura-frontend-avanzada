@@ -520,6 +520,9 @@ Rules:
   the confirmed state. A failed push is retried with backoff and jitter, and the timeout doubles
   per failure; a batch the server refuses outright (`INVALID_INPUT`, `UNAUTHENTICATED`,
   `FORBIDDEN`) is dropped as `REFUSED`, never retried forever.
+- Each tab writes its own outbox record and adopts the ones of the tabs before it; what it reads
+  back is untrusted, and an entry it cannot read is dropped alone (`SAVED_SCHEMA` versions the
+  record). An answer older than the confirmed state is a reset the UI shows (`SyncView.resets`).
 - Everything is bounded: the outbox (`maxPending`), a push (`batchSize`, which is also the
   `syncCart` schema's limit), the rejections kept, the client marks per doc (`MAX_CLIENTS`) and the
   docs of `memoryDocStore`. Storage is read back as untrusted data.
@@ -856,10 +859,13 @@ Known gaps, left for later on purpose; do not work around them in a block:
 - Cart: atomic saves at the edge. A key-value store has no compare-and-swap, so two saves of one
   cart in flight at once can both succeed (`kvCartRepository`); a store with a conditional write
   (a database row with a version column, one single-writer object per cart) closes it.
-- Sync: tabs. Each tab has its own engine and client id, so two tabs never reuse a key, but they
-  share one outbox record in `localStorage`, last writer wins: a tab that closes before its push
-  can leave its pending mutations out of the record. One engine per browser (a leader elected with
-  the Web Locks API, the others talking to it through `BroadcastChannel`) closes it.
+- Sync: tabs. Each tab has its own engine, client id and outbox record
+  (`afa.sync.<cart>.<client>`); a tab that starts adopts the records of the tabs before it and
+  removes each one it adopted once its own is written, if it did not change in between
+  (`browser-sync.property.test.ts` opens, closes and partitions tabs at random). Two tabs can still
+  interleave between that check and the removal, and two open tabs both push what they share (the
+  server answers the second as a duplicate). One engine per browser, a leader elected with the Web
+  Locks API and the other tabs talking to it through `BroadcastChannel`, closes both.
 - Sync: client marks. The receiver keeps the last `MAX_CLIENTS` (32) clients per cart, and each
   page load that changes the cart is a new client. A mutation applied, whose answer was lost and
   whose replay comes only after 32 other clients changed the cart, is applied again
