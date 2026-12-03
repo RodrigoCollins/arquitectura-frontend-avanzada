@@ -115,6 +115,12 @@ export interface Tracer {
     name: string,
     options?: { readonly parent?: SpanContext | null; readonly attributes?: Attributes },
   ): void;
+  /**
+   * Queues spans another tracer made (a browser's, read through `spansFrom`) under this one's
+   * bounds: the queue, the batches, the count of losses. A relay, not a pass-through: a flood of
+   * requests fills the queue, never the exporter.
+   */
+  forward(spans: readonly SpanRecord[]): void;
   /** Exports what waits. It never rejects. */
   flush(): Promise<void>;
   stats(): { readonly queued: number; readonly dropped: number; readonly failedExports: number };
@@ -306,6 +312,9 @@ export function createTracer(config: TracerConfig): Tracer {
         links: [],
         dropped: { attributes: redacted.dropped, events: 0, links: 0 },
       });
+    },
+    forward(spans) {
+      for (const span of spans) enqueue(span);
     },
     flush,
     stats: () => ({ queued: queue.length, dropped, failedExports }),

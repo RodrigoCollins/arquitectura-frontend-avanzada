@@ -15,7 +15,10 @@ export const MAX_WIRE_SPANS = TRACER_LIMITS.maxBatch;
 /** A span longer than this is a clock that jumped, not an interaction. */
 export const MAX_SPAN_MS = 3_600_000;
 
-const KINDS: ReadonlySet<unknown> = new Set<SpanKind>(['internal', 'server', 'client']);
+/** A browser makes internal and client spans; a server span is the server's to make. */
+const KINDS: ReadonlySet<unknown> = new Set<SpanKind>(['internal', 'client']);
+/** Names only the server writes: a browser that sends one is forging the server's telemetry. */
+const SERVER_NAMES = /^(?:server_function(?: |$)|incident$)/;
 const STATUSES: ReadonlySet<unknown> = new Set<SpanStatus>(['unset', 'ok', 'error']);
 
 const isTime = (value: unknown): value is number =>
@@ -31,7 +34,7 @@ function spanFrom(raw: unknown): SpanRecord | null {
   const { attributes, events, links, dropped } = raw as Record<string, unknown>;
   if (!isTraceId(traceId) || !isSpanId(spanId)) return null;
   if (parentSpanId !== null && !isSpanId(parentSpanId)) return null;
-  if (typeof name !== 'string' || !SPAN_NAME.test(name)) return null;
+  if (typeof name !== 'string' || !SPAN_NAME.test(name) || SERVER_NAMES.test(name)) return null;
   if (!KINDS.has(kind) || !STATUSES.has(status)) return null;
   if (!isTime(startMs) || !isTime(endMs) || endMs < startMs || endMs - startMs > MAX_SPAN_MS) {
     return null;
@@ -96,8 +99,9 @@ function spanFrom(raw: unknown): SpanRecord | null {
 /**
  * The spans of a batch a browser sent. Telemetry from a browser is untrusted input, like a form
  * post (chapter 6): anyone can send this request. Each span is read on its own, every field
- * checked and the attributes read again through the allow-list; a span it cannot read is
- * rejected alone and counted. At most `MAX_WIRE_SPANS`. It never throws.
+ * checked and the attributes read again through the allow-list; a span it cannot read, or one
+ * that claims to be the server's (a server kind, a server function or an incident), is rejected
+ * alone and counted. At most `MAX_WIRE_SPANS`. It never throws.
  */
 export function spansFrom(raw: unknown): {
   readonly spans: readonly SpanRecord[];

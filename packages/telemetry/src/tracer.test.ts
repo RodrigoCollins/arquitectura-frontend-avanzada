@@ -242,4 +242,30 @@ describe('createTracer', () => {
     await tracer.flush();
     expect(memory.spans()[0]).toMatchObject({ startMs: 1_000, endMs: 1_000 });
   });
+
+  it('forwards spans made elsewhere under the same bounds: the queue, the batches, the count of losses', async () => {
+    const batches: number[] = [];
+    const { tracer } = setup({
+      exporter: (spans) => void batches.push(spans.length),
+      limits: { maxQueue: 3, maxBatch: 2 },
+    });
+    const made = {
+      traceId: 'a'.repeat(32),
+      spanId: 'b'.repeat(16),
+      parentSpanId: null,
+      name: 'sync.push',
+      kind: 'client' as const,
+      startMs: 1,
+      endMs: 2,
+      status: 'ok' as const,
+      attributes: {},
+      events: [],
+      links: [],
+      dropped: { attributes: 0, events: 0, links: 0 },
+    };
+    tracer.forward([made, made, made, made, made]);
+    expect(tracer.stats()).toEqual({ queued: 3, dropped: 2, failedExports: 0 });
+    await tracer.flush();
+    expect(batches).toEqual([2, 1]);
+  });
 });
