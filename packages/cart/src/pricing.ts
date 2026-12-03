@@ -1,23 +1,23 @@
 import type { CartLine, Result } from './cart';
 
-/** What the price list says about one SKU. Integer minor units: no floating point money. */
-export interface Price {
+/** What the price list says about one SKU (a type alias, as in `cart.ts`). Integer minor units: no floating point money. */
+export type Price = {
   readonly sku: string;
   readonly name: string;
   readonly unitCents: number;
   /** ISO 4217 code, e.g. `EUR`. */
   readonly currency: string;
-}
+};
 
-export interface QuotedLine {
+export type QuotedLine = {
   readonly sku: string;
   readonly name: string;
   readonly quantity: number;
   readonly unitCents: number;
   readonly lineCents: number;
-}
+};
 
-export interface Quote {
+export type Quote = {
   readonly lines: readonly QuotedLine[];
   /** SKUs of the cart with no price: no longer sold, or a price the domain could not trust. */
   readonly unavailable: readonly string[];
@@ -25,7 +25,7 @@ export interface Quote {
   readonly subtotalCents: number;
   /** `null` when nothing is priced. */
   readonly currency: string | null;
-}
+};
 
 export type QuoteError = { readonly code: 'MIXED_CURRENCIES' };
 

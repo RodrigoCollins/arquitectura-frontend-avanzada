@@ -14,17 +14,22 @@ export const MAX_LINES = 20;
 /** At most this many units of one SKU. */
 export const MAX_QUANTITY = 99;
 
-export interface CartLine {
+/*
+ * The data of the domain is declared with type aliases, not interfaces: an alias has an implicit
+ * index signature, so its values fit a plain-data type such as the output of a server function.
+ */
+
+export type CartLine = {
   readonly sku: string;
   readonly quantity: number;
-}
+};
 
-export interface Cart {
+export type Cart = {
   readonly id: string;
   /** 0 for a cart never stored; the repository sets it on each save. */
   readonly version: number;
   readonly lines: readonly CartLine[];
-}
+};
 
 export type CartError =
   | { readonly code: 'INVALID_CART_ID' }
