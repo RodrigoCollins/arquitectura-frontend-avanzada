@@ -90,7 +90,11 @@ describe('handleCartRequest: the cart domain over HTTP', () => {
       await send(cart, json('POST', '/carts/c-2/items', { sku: `SKU-${index}`, quantity: 1 }));
     }
     const full = await send(cart, json('POST', '/carts/c-2/items', { sku: 'MUG-2', quantity: 1 }));
-    expect([full.status, full.body.error]).toEqual([422, { code: 'CART_FULL', max: MAX_LINES }]);
+    // One error shape for every refusal: `{ error }`, domain codes and HTTP ones alike.
+    expect([full.status, full.body]).toEqual([
+      422,
+      { error: { code: 'CART_FULL', max: MAX_LINES } },
+    ]);
   });
 
   it('refuses a body it should not read', async () => {
@@ -118,6 +122,33 @@ describe('handleCartRequest: the cart domain over HTTP', () => {
       const response = await send(cart, request);
       expect([response.status, response.body.error.code]).toEqual([status, code]);
     }
+  });
+
+  it('refuses a JSON body in a charset other than UTF-8, which it would misread', async () => {
+    const response = await send(
+      api(),
+      json(
+        'POST',
+        '/carts/c-1/items',
+        { sku: 'MUG-2', quantity: 1 },
+        {
+          'content-type': 'application/json; charset=utf-16',
+        },
+      ),
+    );
+    expect([response.status, response.body.error.code]).toEqual([415, 'UNSUPPORTED_MEDIA_TYPE']);
+    const utf8 = await send(
+      api(),
+      json(
+        'POST',
+        '/carts/c-1/items',
+        { sku: 'MUG-2', quantity: 1 },
+        {
+          'content-type': 'application/json; charset=UTF-8',
+        },
+      ),
+    );
+    expect(utf8.status).toBe(200);
   });
 
   it('answers 404 for a path it does not serve and 405, with Allow, for a method', async () => {

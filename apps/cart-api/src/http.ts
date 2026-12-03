@@ -40,15 +40,23 @@ type Outcome =
     };
 
 const respond = (result: Outcome) =>
-  result.ok ? answer(200, { cart: result.value }) : answer(STATUS[result.error.code], result);
+  result.ok
+    ? answer(200, { cart: result.value })
+    : answer(STATUS[result.error.code], { error: result.error });
 
 /**
  * The body as one JSON object, read up to `MAX_BODY_BYTES`: the length header can be absent or
  * lie, so the stream is counted as it arrives and dropped once it passes the limit.
  */
 async function bodyOf(request: Request): Promise<Record<string, unknown> | Response> {
-  const type = request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
-  if (type !== 'application/json') return refuse(415, 'UNSUPPORTED_MEDIA_TYPE');
+  // JSON is UTF-8 (RFC 8259); a body that says it is another charset would be misread.
+  const [type, ...parameters] = (request.headers.get('content-type') ?? '')
+    .split(';')
+    .map((part) => part.trim().toLowerCase());
+  const charset = parameters.find((part) => part.startsWith('charset='))?.slice('charset='.length);
+  if (type !== 'application/json' || (charset !== undefined && charset !== 'utf-8')) {
+    return refuse(415, 'UNSUPPORTED_MEDIA_TYPE');
+  }
   const chunks: Uint8Array[] = [];
   let size = 0;
   if (request.body !== null) {
@@ -56,7 +64,8 @@ async function bodyOf(request: Request): Promise<Record<string, unknown> | Respo
     for (let read = await reader.read(); !read.done; read = await reader.read()) {
       size += read.value.byteLength;
       if (size > MAX_BODY_BYTES) {
-        await reader.cancel();
+        // A stream that fails to cancel must not turn a 413 into a 500.
+        await reader.cancel().catch(() => undefined);
         return refuse(413, 'BODY_TOO_LARGE');
       }
       chunks.push(read.value);
