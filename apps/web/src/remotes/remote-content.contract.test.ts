@@ -45,11 +45,11 @@ describe('the content of the remote namespaces', () => {
 
   it('keeps its pact in the remote equal to what it stores: the remote verifies it in its CI', () => {
     const file = join(import.meta.dirname, '../../../reviews-remote/consumers/web.pact.json');
-    const pact = pactOf(seed.pages, {
-      consumer: '@afa/web',
-      provider: 'reviews',
-      expose: './blocks-v1',
-    });
+    const pact = pactOf(
+      seed.pages,
+      { consumer: '@afa/web', provider: 'reviews', expose: './blocks-v1' },
+      (type) => registry.remoteOf(type) === 'reviews',
+    );
     expect(
       JSON.parse(readFileSync(file, 'utf8')),
       `Forgotten: step 3 of "Adding a remote". Write the pact the content holds to apps/reviews-remote/consumers/web.pact.json:\n${JSON.stringify(pact, null, 2)}\n`,

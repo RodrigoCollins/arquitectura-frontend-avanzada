@@ -843,6 +843,11 @@ content (`pactOf` in `apps/web/src/remotes/__testing__/pact.ts`).
 
 - A pact is the consumer's: the provider never edits it to make a release pass. A failing pact
   means a new version with a migration, or a conversation with the consumer.
+- It checks that a stored block resolves and that its type has a view, not that the view renders
+  it: a view that throws on a stored block is a fallback in the host, not a failure here. It
+  verifies `./blocks-v1` as the test imports it; that the build exposes it under that name is
+  `build.contract.test.ts`'s check. The host selects the blocks of the pact with the federated
+  registry (`remoteOf`), the same selection its own resolution check uses.
 - It records what is stored, not every use: props a consumer could send and never stored are not
   in it. A consumer that writes blocks at run time (an editor, a model) records examples of what
   it writes.

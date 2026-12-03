@@ -7,9 +7,13 @@ const reviews = (title: string) => ({
   props: { title, average: 4.5, count: 2 },
 });
 const hero = { type: 'hero', version: 1, props: { title: 'Pans' } };
+const names = { consumer: '@afa/web', provider: 'reviews', expose: './blocks-v1' } as const;
+
+/** The namespace as the federated registry routes it, not as a prefix this module guesses. */
+const ofReviews = (type: string) => type === 'reviews-summary';
 
 describe('pactOf', () => {
-  it('records every stored block of the remote namespace, published and draft, where it is stored', () => {
+  it('records every stored block of the remote, published and draft, where it is stored', () => {
     const pages = {
       home: {
         blocks: [
@@ -19,12 +23,8 @@ describe('pactOf', () => {
       },
       care: { blocks: [{ id: 'reviews-2', published: null, draft: reviews('C') }] },
     };
-    expect(
-      pactOf(pages, { consumer: '@afa/web', provider: 'reviews', expose: './blocks-v1' }),
-    ).toEqual({
-      consumer: '@afa/web',
-      provider: 'reviews',
-      expose: './blocks-v1',
+    expect(pactOf(pages, names, ofReviews)).toEqual({
+      ...names,
       blocks: [
         { at: 'home/reviews-1/published', block: reviews('A') },
         { at: 'home/reviews-1/draft', block: reviews('B') },
@@ -33,11 +33,9 @@ describe('pactOf', () => {
     });
   });
 
-  it('owns a namespace by its prefix, not by a look-alike type', () => {
-    const lookAlike = { type: 'reviewsish', version: 1, props: {} };
+  it('asks the registry which remote owns a type: a look-alike prefix is not the namespace', () => {
+    const lookAlike = { type: 'reviews-legacy', version: 1, props: {} };
     const pages = { home: { blocks: [{ id: 'x', published: lookAlike, draft: null }] } };
-    expect(
-      pactOf(pages, { consumer: '@afa/web', provider: 'reviews', expose: './blocks-v1' }).blocks,
-    ).toEqual([]);
+    expect(pactOf(pages, names, ofReviews).blocks).toEqual([]);
   });
 });

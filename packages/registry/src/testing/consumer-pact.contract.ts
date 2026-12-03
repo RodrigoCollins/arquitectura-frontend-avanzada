@@ -58,10 +58,10 @@ export function consumerPactContract(pact: ConsumerPact, release: Release): void
       expect(pact.blocks.length).toBeGreaterThan(0);
     });
 
-    it('reads every block the consumer stores, and renders it', async () => {
+    it('reads every block the consumer stores, and has a view for it', async () => {
       expect(
         await pactFindings(pact, release),
-        `Forgotten: ${pact.consumer} stores these blocks and this release no longer reads them. Add a version with a migration; never edit or drop a published one (AGENTS.md, "Adding a remote block")`,
+        `Forgotten: ${pact.consumer} stores these blocks and this release no longer reads them. Add a version with a migration; never edit or drop a published one (AGENTS.md, "Consumer pacts")`,
       ).toEqual([]);
     });
   });

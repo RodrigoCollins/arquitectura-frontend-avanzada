@@ -17,8 +17,10 @@ const pacts = readdirSync(folder)
   .map((file): ConsumerPact => JSON.parse(readFileSync(join(folder, file), 'utf8')));
 
 describe('the consumers of ./blocks-v1', () => {
-  it('keeps a pact for each consumer it knows of', () => {
-    expect(pacts.map(({ consumer }) => consumer)).toEqual(['@afa/web']);
+  it('keeps a pact for each consumer it knows of, each of the module this test verifies', () => {
+    expect(pacts.map(({ consumer, provider, expose }) => [consumer, provider, expose])).toEqual([
+      ['@afa/web', 'reviews', './blocks-v1'],
+    ]);
   });
 });
 
