@@ -7,3 +7,5 @@ import { Checkout } from '../../cart/checkout';
 export default function CartPage() {
   return <Checkout />;
 }
+
+export const ensureStatic = 'navigation';

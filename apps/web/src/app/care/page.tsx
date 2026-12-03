@@ -13,3 +13,5 @@ export default function Care() {
     </>
   );
 }
+
+export const ensureStatic = 'navigation';
