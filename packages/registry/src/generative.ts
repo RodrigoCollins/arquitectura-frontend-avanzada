@@ -66,13 +66,14 @@ export function copyModelInput(
   limits: GenerativeLimits = GENERATIVE_LIMITS,
 ): Result<unknown, Oversized | NotData> {
   const budget = { chars: 0, values: 0 };
-  const charge = (chars: number) => {
+  const charge = (chars: number, values = 1) => {
     budget.chars += chars;
-    budget.values += 1;
-    if (budget.chars > limits.maxChars) {
+    budget.values += values;
+    // `!(a <= b)`, not `a > b`: a NaN that slipped in refuses instead of passing every check.
+    if (!(budget.chars <= limits.maxChars)) {
       throw new Refused({ kind: 'oversized', limit: 'chars', max: limits.maxChars });
     }
-    if (budget.values > limits.maxValues) {
+    if (!(budget.values <= limits.maxValues)) {
       throw new Refused({ kind: 'oversized', limit: 'values', max: limits.maxValues });
     }
   };
@@ -83,7 +84,10 @@ export function copyModelInput(
     }
     switch (typeof current) {
       case 'string':
-        charge(current.length + 2);
+        // The length first, so a huge string is refused before it is escaped; then its JSON
+        // form, where a control character or a quote costs more than one character.
+        charge(current.length + 2, 0);
+        charge(JSON.stringify(current).length - current.length - 2);
         return current;
       case 'boolean':
         charge(current ? 4 : 5);
@@ -102,7 +106,10 @@ export function copyModelInput(
     }
     if (Array.isArray(current)) {
       // The length is read once and charged before any item: a proxy cannot keep the loop going.
-      const length: number = current.length;
+      const length: unknown = current.length;
+      if (typeof length !== 'number' || !Number.isSafeInteger(length) || length < 0) {
+        throw notData('an array whose length is not a count');
+      }
       charge(2 + Math.max(0, length - 1));
       if (length > limits.maxValues) {
         throw new Refused({ kind: 'oversized', limit: 'values', max: limits.maxValues });

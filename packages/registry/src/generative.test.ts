@@ -55,6 +55,27 @@ describe('copyModelInput: model output as plain data, copied once, within limits
     });
   });
 
+  it('counts a string as JSON writes it: escapes are characters too', () => {
+    const controls = '\u0001'.repeat(2_000);
+    expect(JSON.stringify(controls).length).toBeGreaterThan(GENERATIVE_LIMITS.maxChars);
+    expect(copyModelInput({ title: controls }, GENERATIVE_LIMITS)).toMatchObject({
+      ok: false,
+      error: { kind: 'oversized', limit: 'chars' },
+    });
+  });
+
+  it('refuses an array whose length is not a count: the limits never become NaN', () => {
+    const liar = new Proxy([], {
+      get: (target, key, receiver) =>
+        key === 'length' ? Number.NaN : Reflect.get(target, key, receiver),
+    });
+    expect(
+      copyModelInput({ list: liar, title: 'x'.repeat(100_000) }, GENERATIVE_LIMITS),
+    ).toMatchObject({
+      ok: false,
+    });
+  });
+
   it('stops at the limit: a cycle is too deep, never an endless walk', () => {
     const cycle: Record<string, unknown> = { title: 'Sale' };
     cycle['self'] = cycle;
