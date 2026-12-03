@@ -36,6 +36,16 @@ describe('importsOf', () => {
       { specifier: 'node:fs', typeOnly: false },
     ]);
   });
+
+  it('reads no import inside a comment, and keeps a URL in a string', () => {
+    const source = [
+      "/** Follows `import('x')` and `require('y')`. */",
+      "// import { z } from 'z';",
+      "const url = 'https://example.com'; // then require('w')",
+      "import { a } from './a';",
+    ].join('\n');
+    expect(importsOf(source)).toEqual([{ specifier: './a', typeOnly: false }]);
+  });
 });
 
 describe('clientBoundaryViolations', () => {

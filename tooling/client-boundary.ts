@@ -53,6 +53,8 @@ export interface ImportOf {
   readonly typeOnly: boolean;
 }
 
+/** Block and line comments; a `//` right after `:` is a URL in a string, not a comment. */
+const COMMENTS = /\/\*[\s\S]*?\*\/|(^|[^:])\/\/[^\n]*/g;
 const STATIC_IMPORT = /^\s*(?:import|export)\s+(type\s+)?(?:[^'"]*?\sfrom\s+)?['"]([^'"]+)['"]/gm;
 /** `import('x')` and `require('x')` with a literal specifier; a computed one cannot be followed. */
 const CALL_IMPORT = /\b(?:import|require)\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
@@ -62,13 +64,17 @@ const CALL_IMPORT = /\b(?:import|require)\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
  * imports, dynamic `import()` and `require()`. Shared with the registry's boundaries test.
  */
 export function importsOf(source: string): ImportOf[] {
+  // A comment that mentions `import('x')` imports nothing; its line breaks stay, for `^`.
+  const code = source.replace(COMMENTS, (comment, before: string | undefined) =>
+    before === undefined ? comment.replace(/[^\n]/g, '') : before,
+  );
   const found = [
-    ...[...source.matchAll(STATIC_IMPORT)].map((match) => ({
+    ...[...code.matchAll(STATIC_IMPORT)].map((match) => ({
       index: match.index,
       specifier: match[2] ?? '',
       typeOnly: match[1] !== undefined,
     })),
-    ...[...source.matchAll(CALL_IMPORT)].map((match) => ({
+    ...[...code.matchAll(CALL_IMPORT)].map((match) => ({
       index: match.index,
       specifier: match[1] ?? '',
       typeOnly: false,
@@ -174,7 +180,6 @@ export interface EnvRead {
 }
 
 const ENV_READ = /process\.env(?:\.(\w+)|\[\s*(['"])(\w+)\2\s*\])?/g;
-const COMMENTS = /\/\*[\s\S]*?\*\/|(^|[^:])\/\/[^\n]*/g;
 const PUBLIC_ENV = /^NEXT_PUBLIC_/;
 
 /**
