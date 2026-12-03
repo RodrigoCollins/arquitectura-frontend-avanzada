@@ -151,7 +151,7 @@ function safeName(name: string): string {
   return name.slice(0, 64).replace(/[^a-zA-Z0-9_-]/g, '_');
 }
 
-/** The reason a block fell back, without its stored input (`raw` is the model's output). */
+/** A block of the registry, or why the call did not become one (never with the input). */
 type Admitted<D extends AnyBlockDefinition> = Result<ResolvedBlockOf<D>, GenerativeRejection>;
 
 /**
