@@ -9,6 +9,13 @@ import {
 import type { FamiliesOf, ScopeName } from './scopes';
 import type { TagOf } from './tags';
 
+/** Next.js keeps the first 128 tags of a `cacheTag` call and drops the rest with a warning. */
+export const MAX_TAGS_PER_ENTRY = 128;
+
+export class TooManyTagsError extends RangeError {
+  override readonly name = 'TooManyTagsError';
+}
+
 /**
  * The one module that hands cache tags to Next.js (`cache.contract.test.ts` holds every other
  * module to it). A scope tags its entry with the families `CACHE_SCOPES` declares for it, and a
@@ -17,9 +24,14 @@ import type { TagOf } from './tags';
  */
 export function tagScope<S extends ScopeName>(
   // Names the scope for the types and for the contract, which holds the call to its module.
-  _scope: S,
+  scope: S,
   ...tags: readonly TagOf<FamiliesOf<S>>[]
 ): void {
+  if (tags.length > MAX_TAGS_PER_ENTRY) {
+    throw new TooManyTagsError(
+      `${scope} has ${tags.length} cache tags; Next.js keeps ${MAX_TAGS_PER_ENTRY} per call and drops the rest`,
+    );
+  }
   cacheTag(...tags);
 }
 

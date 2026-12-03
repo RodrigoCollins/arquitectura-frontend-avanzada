@@ -1,6 +1,6 @@
 import { cacheTag, revalidateTag, updateTag } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { expire, tagScope } from './next-cache';
+import { expire, MAX_TAGS_PER_ENTRY, TooManyTagsError, tagScope } from './next-cache';
 import { tags } from './tags';
 
 vi.mock('next/cache', () => ({ cacheTag: vi.fn(), updateTag: vi.fn(), revalidateTag: vi.fn() }));
@@ -11,6 +11,12 @@ describe('tagScope', () => {
   it('hands the tags of a declared scope to cacheTag, in one call', () => {
     tagScope('getPage', tags.page('home'), tags.block('hero-1'));
     expect(cacheTag).toHaveBeenCalledExactlyOnceWith('page:home', 'block:hero-1');
+  });
+
+  it('refuses more tags than Next.js keeps for one entry, instead of letting it drop the rest', () => {
+    const blocks = Array.from({ length: MAX_TAGS_PER_ENTRY }, (_, i) => tags.block(`b-${i}`));
+    expect(() => tagScope('getPage', tags.page('home'), ...blocks)).toThrow(TooManyTagsError);
+    expect(cacheTag).not.toHaveBeenCalled();
   });
 });
 

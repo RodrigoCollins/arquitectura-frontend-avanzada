@@ -4,7 +4,7 @@ import { type TagOf, tags } from './tags';
 
 /** A product id, as the product grid's schema accepts it: the tag stays far under 256 characters. */
 const PRODUCT_ID = /^[A-Z0-9-]{3,32}$/;
-/** One call names at most as many products as the cache tags of one entry can hold. */
+/** One call names at most 100 products: a batch, not a dump of the catalog. */
 const MAX_SKUS = 100;
 export const MAX_BODY_BYTES = 16_384;
 
