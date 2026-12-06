@@ -1,467 +1,456 @@
-# Arquitectura frontend avanzada: código del libro
+# Advanced Frontend Architecture: the book's code
 
-Este repositorio es el código que acompaña al libro *Arquitectura frontend avanzada: patrones de
-diseño para pasar de senior a tech lead (React y TypeScript)*. Cada fragmento de código del libro
-sale de aquí: se ejecuta, tiene tests y pasa por CI. No hay código escrito solo para la página.
+**English** | [Español](README.es.md)
 
-## Un solo sistema que crece
+This repository is the companion code of the book *Advanced Frontend Architecture* (Spanish
+edition: *Arquitectura frontend avanzada*). Every code excerpt in the book comes from here: it
+runs, it has tests and it passes CI. No code is written only for the page.
 
-El libro construye un único sistema a lo largo de sus capítulos: un page builder tipado cuyo
-registry de bloques sirve a tres productores, el CMS, los experimentos y un LLM. Cada capítulo
-añade una pieza a este repositorio y no reemplaza lo anterior.
+## The book
 
-| Capítulo | Pieza | Estado |
+*Advanced Frontend Architecture* is on [Leanpub](https://leanpub.com/advanced-frontend-architecture),
+where chapter 2 is a free sample, and on [Hotmart](https://go.hotmart.com/R108820564W). The
+Spanish edition, *Arquitectura frontend avanzada*, is on
+[Hotmart](https://go.hotmart.com/I108816977I). Articles based on the book live on the
+[repository's site](https://rodrigocollins.github.io/arquitectura-frontend-avanzada/).
+
+You do not need the book to read or run this code: the code is MIT, and `AGENTS.md` documents
+every rule and every step.
+
+## One system that grows
+
+Across its 16 chapters, the book builds a single system: a typed page builder whose block registry
+serves three producers, the CMS, experiments and an LLM. Each chapter adds a piece to this
+repository and replaces nothing that came before.
+
+| Chapter | Piece | Status |
 | --- | --- | --- |
-| 2. El registry de componentes tipado | `packages/registry` | Disponible |
-| 3. Page builder sobre Server Components | `apps/web`, `packages/blocks-react` y los loaders del registry | Disponible |
-| 4. Slots y plugins | `packages/plugins`, los plugins de `apps/web` y la prueba de bundle | Disponible |
-| 5. El design system como API pública | `packages/tokens`, `packages/ui` y el estilo de `apps/web` | Disponible |
-| 6. La frontera servidor-cliente es una frontera de seguridad | `packages/server-functions`, las server functions de `apps/web` y los checks de `tooling/` | Disponible |
-| 7. Hexagonal en el frontend: un dominio, tres runtimes | `packages/cart`, `apps/cart-api`, `apps/web/src/cart` y `packages/cart-effect` | Disponible |
-| 8. Monorepos con límites reales | `tooling/architecture.ts`, el contrato del workspace y los presupuestos por ruta | Disponible |
-| 9. Microfrontends con contratos ejecutables | `packages/federation`, `apps/reviews-remote` y `apps/web/src/remotes` | Disponible |
-| 10. La URL como contrato público | `packages/url-state` y la vista del workspace en `apps/web/src/workspace-view` | Disponible |
-| 11. Estado de servidor, UI optimista y sync engines | `packages/sync`, las mutaciones de `packages/cart` y el checkout de `apps/web` | Disponible |
-| 12. UI generativa: el registry como catálogo seguro para agentes | `packages/agent`, `packages/registry/src/generative.ts`, `apps/web/src/ai` y `apps/registry-mcp` | Disponible |
-| 13. Tests de arquitectura y de contrato | `tooling/guards.ts`, el contrato de núcleo compartido, las pruebas plantadas, los pacts del remote y Stryker | Disponible |
-| 14. Rendimiento y caché como arquitectura | `apps/web/src/cache` y `apps/web/src/performance` | Disponible |
-| 15. Observabilidad del frontend | `packages/telemetry` y la traza del carrito en `apps/web/src/telemetry` | Disponible |
-| 16. Evolución sin big bang y liderazgo en la era de los agentes | `docs/adr`, `tooling/fitness.ts`, el libro mayor de presupuestos, `npm run review` y las skills | Disponible |
+| 2. The typed component registry | `packages/registry` | Available |
+| 3. A page builder on Server Components | `apps/web`, `packages/blocks-react` and the registry's loaders | Available |
+| 4. Slots and plugins | `packages/plugins`, the plugins of `apps/web` and the bundle proof | Available |
+| 5. The design system as a public API | `packages/tokens`, `packages/ui` and the styling of `apps/web` | Available |
+| 6. The server-client boundary is a security boundary | `packages/server-functions`, the server functions of `apps/web` and the checks in `tooling/` | Available |
+| 7. Hexagonal in the frontend: one domain, three runtimes | `packages/cart`, `apps/cart-api`, `apps/web/src/cart` and `packages/cart-effect` | Available |
+| 8. Monorepos with real boundaries | `tooling/architecture.ts`, the workspace contract and the per-route budgets | Available |
+| 9. Microfrontends with executable contracts | `packages/federation`, `apps/reviews-remote` and `apps/web/src/remotes` | Available |
+| 10. The URL as a public contract | `packages/url-state` and the workspace view in `apps/web/src/workspace-view` | Available |
+| 11. Server state, optimistic UI and sync engines | `packages/sync`, the mutations of `packages/cart` and the checkout of `apps/web` | Available |
+| 12. Generative UI: the registry as a safe catalog for agents | `packages/agent`, `packages/registry/src/generative.ts`, `apps/web/src/ai` and `apps/registry-mcp` | Available |
+| 13. Architecture and contract tests | `tooling/guards.ts`, the shared core contract, the planted tests, the remote's pacts and Stryker | Available |
+| 14. Performance and caching as architecture | `apps/web/src/cache` and `apps/web/src/performance` | Available |
+| 15. Frontend observability | `packages/telemetry` and the cart trace in `apps/web/src/telemetry` | Available |
+| 16. Evolution without a big bang, and leadership in the age of agents | `docs/adr`, `tooling/fitness.ts`, the budget ledger, `npm run review` and the skills | Available |
 
-El resto de los capítulos se suma en el mismo orden que el libro.
+Chapter 1 frames the system and adds no code.
 
-## Qué hay hoy: `@afa/registry` (capítulo 2)
+## How to run it
 
-- `defineBlock({ type, version, schema, summary, migrate })`: el tipo de las props de `summary`
-  (y de la vista de cada bloque) **es** `StandardSchemaV1.InferOutput` del schema. No hay
-  interfaces de props escritas a mano. Hasta el capítulo 16, `summary` se llamaba `component`.
-- `createRegistry([...])`: registra la última versión de cada bloque. `BlockDocument` y
-  `PageDocument` son uniones discriminadas (tipo y versión) derivadas del registry.
-- Versiones con migraciones tipadas y encadenables (v1 → v2 → v3). `up` recibe la salida validada
-  de la versión anterior y su resultado se valida otra vez con el schema nuevo.
-- `resolveBlock(raw)` y `resolvePage(raw)` validan (también con schemas asíncronos), migran a la
-  última versión y nunca lanzan: un bloque desconocido, una versión no soportada o unas props
-  inválidas se convierten en un fallback auditado que guarda el motivo y la entrada original.
-- `toToolDefinitions(registry)`: exporta el schema de cada bloque como definición de herramienta
-  para un LLM, mediante Standard JSON Schema. Si una librería no lo implementa, el bloque se omite
-  y el catálogo dice por qué.
-- El núcleo solo depende de los tipos de `@standard-schema/spec`. Los ejemplos usan zod 4 y un test
-  usa valibot para demostrar que el registry no depende de una librería concreta.
-
-Hay tres bloques de ejemplo en `packages/registry/src/blocks/`: `hero`, `product-grid` y
-`testimonial` (con una migración de v1 a v2).
-
-## Capítulo 3: page builder sobre Server Components
-
-`apps/web` es una aplicación Next.js 16.4.6 (App Router, React 19.3.1) con Cache Components
-activado. Renderiza una página de un CMS en memoria bloque a bloque:
-
-- Un bloque puede declarar en el registry un `load(props, context)` de servidor y su estrategia de
-  caché, `cache: { tags, life }`. El registry sigue sin depender de React ni de Next.js: guarda la
-  función y los nombres, y la aplicación los aplica con `'use cache'`, `cacheTag` y `cacheLife`.
-  `defineBlock` rechaza un loader sin estrategia de caché.
-- `PageRenderer` resuelve la página con `resolvePage` y envuelve cada bloque en su propio
-  `<Suspense>`. Los datos de cada bloque se cargan en paralelo y se guardan en caché con la etiqueta
-  `block:<id>` más las que declara el bloque (`product:<id>`). Un bloque lento solo retrasa su
-  hueco.
-- Solo la parte interactiva cruza a `'use client'`: el botón de añadir al carrito, que recibe dos
-  cadenas. Un test de contrato sigue los imports de cada módulo `'use client'` y falla si alcanza
-  `server-only`, `next/cache`, `next/headers` o `node:*`.
-- Un bloque desconocido o inválido, o un loader que falla, se muestra en desarrollo como una nota
-  accesible y en producción no se pinta. Siempre se reporta, sin la entrada original.
-- La vista previa usa Draft Mode. Publicar un bloque llama a `updateTag('block:<id>')` desde una
-  Server Action: caduca ese bloque y los demás conservan su caché.
-- El contenido llega por un puerto, `ContentSource`, con un adaptador en memoria. No hay CMS
-  externo ni red.
-
-Para verlo en local:
-
-```sh
-PREVIEW_SECRET=dev npm run dev
-```
-
-Abre http://localhost:3000 y, para la vista previa, http://localhost:3000/api/preview?secret=dev.
-
-## Capítulo 4: slots y plugins
-
-El page builder tiene ahora puntos de extensión tipados, y los plugins los rellenan sin que el
-host los conozca:
-
-- `@afa/plugins` (`packages/plugins`) no depende de React ni de Next.js. Exporta `definePlugin`,
-  `createPluginHost` y dos interfaces vacías, `Slots` y `Register`, que la aplicación amplía con
-  *module augmentation* (fusión de declaraciones). `apps/web/src/plugin-host/slots.ts` declara
-  tres slots: `page.actions` (cabecera de la página), `block.toolbar` (marco de cada bloque) y
-  `sidebar.panels` (pestañas de la barra lateral, cada una con su `label`). Si un plugin
-  contribuye a un slot que no existe, lee props que el slot no pasa u omite la `label` de un
-  panel, el código no compila. Los tests de tipos lo comprueban con `@ts-expect-error`.
-- Las contribuciones se ordenan siempre igual, por `order` y después por id del plugin, sin que
-  importe el orden en que la ruta los activa. Un test de propiedades lo comprueba con fast-check.
-  Dos plugins con el mismo id lanzan `DUPLICATE_ID` al cargar el módulo.
-- Cada contribución se renderiza en el servidor por defecto. Solo cruza a `'use client'` su parte
-  interactiva, que recibe datos planos: el botón de compartir y el panel de notas.
-- `host.render` nunca lanza. Si un `when` o un `render` falla, esa contribución se convierte en un
-  fallback que se reporta igual que el de un bloque: en desarrollo es una nota accesible y en
-  producción no se pinta. En el navegador cada contribución va dentro de un error boundary propio.
-- La barra lateral guarda cada panel en un `<Activity>` de React 19. Un panel oculto conserva su
-  estado: una nota a medio escribir sigue ahí al volver a su pestaña. El HTML del servidor solo
-  lleva el panel visible.
-- Cada ruta activa sus plugins en su propio `plugins.ts`. `/` activa cuatro (`share`,
-  `edit-in-cms`, `outline` y `notes`) y `/care` solo dos. Un test de contrato recorre el grafo de
-  imports de cada ruta y demuestra que solo alcanza, en el servidor y en el bundle de cliente, los
-  plugins que activa: el panel de notas no viaja con `/care`. El enlace al CMS solo aparece en la
-  vista previa.
-
-Para añadir un plugin, sigue "Adding a plugin" en `AGENTS.md` o la skill
-`.claude/skills/add-plugin/`.
-
-## Capítulo 5: el design system como API pública, sobre la plataforma
-
-La identidad visual de la aplicación (la del libro: marcos de bloque, etiquetas en monoespaciada,
-un azul de selección y un solo acento naranja) sale entera de tokens de diseño. `globals.css` ya
-no elige ningún color: solo combina tokens.
-
-- `@afa/tokens` (`packages/tokens`) guarda los tokens en el formato estable del W3C Design Tokens
-  Community Group, DTCG 2025.10: primitivas (`core.tokens.json`), una capa por marca (`registry`
-  y `mono`) y otra por tema (`light` y `dark`) con los tokens semánticos como alias. Un documento
-  del módulo Resolver (`tokens.resolver.json`) dice en qué orden se combinan.
-- Un compilador pequeño en TypeScript, sin Style Dictionary, genera `generated/tokens.css` y
-  `generated/tokens.ts`. El CSS conserva cada alias como `var(--destino)`: la regla base fija todos
-  los tokens y las demás (`[data-theme]`, `[data-brand]`, `prefers-color-scheme`) solo lo que
-  cambia. El TypeScript da nombres tipados, el `var()` de cada token y sus valores por marca y
-  tema; el layout los usa para el `theme-color` del navegador.
-- El compilador nunca lanza: devuelve cada error con su código (`UNKNOWN_REFERENCE`,
-  `CIRCULAR_REFERENCE`, `TYPE_MISMATCH`, `MISSING_IN_CONTEXT`...). Los tests de propiedades con
-  fast-check comprueban que resolver alias es determinista, que se rechaza exactamente cada token
-  de un ciclo y que la cascada del CSS da a cada marca y tema sus propios valores.
-- Los tests de contrato comprueban que los archivos generados están al día, que cada token
-  semántico tiene valor en cada marca y tema, y que los pares de texto y fondo cumplen el
-  contraste AA de WCAG 2.2 en todas las combinaciones.
-- Deprecación: `color.select-ink` pasó a llamarse `color.on-select`. El nombre viejo sigue un
-  tiempo como alias con `$deprecated`. El tipo lo marca `@deprecated`, `npm run tokens` avisa de
-  cada uso, `npm run tokens:codemod` los reescribe y un test falla si queda alguno en `apps/`. El
-  alias se retiró en el capítulo 16, cuando su métrica de migración no contó ningún uso.
-- `@afa/ui` (`packages/ui`) tiene un `Popover` headless sin una línea de JavaScript: el atributo
-  `popover` de HTML abre, cierra (también con Escape o con un clic fuera) y gestiona el foco, y el
-  botón que lo abre es su ancla implícita, así que CSS anchor positioning (`position-area`) lo
-  coloca. Donde no hay anchor positioning, el navegador lo centra. El botón de compartir de la
-  página lo usa.
-- Base UI queda como comparación y no como dependencia: su `Popover` posiciona con Floating UI en
-  JavaScript, y aquí lo hace el navegador. La apertura se anima en CSS con `@starting-style`,
-  porque el estado abierto es del navegador. `<ViewTransition>` y `addTransitionType` de React
-  19.3 animan lo que React sí controla: el mensaje de resultado de compartir, distinto si salió
-  bien o mal.
-
-Para añadir o renombrar un token, o una marca o un tema, sigue "Adding a token" en `AGENTS.md` o
-la skill `.claude/skills/add-token/`.
-
-## Capítulo 6: la frontera servidor-cliente es una frontera de seguridad
-
-Una Server Action es un endpoint público: el cliente solo guarda su ID, y cualquiera que pueda
-enviar el mismo POST la llama, muestre lo que muestre la interfaz. El caso de estudio es
-React2Shell (CVE-2025-55182, diciembre de 2025): una ejecución remota de código sin autenticación
-en la deserialización del protocolo de RSC. Las fuentes de cada dato están en
-`docs/security-sources.md`. El repositorio no reproduce la vulnerabilidad.
-
-- `@afa/server-functions` (`packages/server-functions`), sin framework:
-  `defineServerFunction({ name, input, policy, handler })`. En cada llamada lee al usuario por un
-  puerto (`Session`), responde `UNAUTHENTICATED` sin leer la entrada si la política lo exige,
-  valida la entrada con Standard Schema (`INVALID_INPUT`), pregunta a la política (`FORBIDDEN`,
-  `RATE_LIMITED`), ejecuta el handler y comprueba que la respuesta sea un `Result` de datos
-  planos. Nunca lanza: un fallo inesperado es `INTERNAL` con un `errorId`, y el error real va al
-  log del servidor con ese id.
-- Los tipos llegan al cliente: el handler recibe la salida del schema, y quien llama ve el valor y
-  los errores exactos (`ResultOf`). Devolver una función, un `Date` o una instancia de clase es un
-  error de tipos, y también un `INTERNAL` en ejecución. No hay funciones públicas implícitas: la
-  política es obligatoria, y `anyone()` es la forma explícita de decir "pública".
-- `publishBlock` ya pasa por aquí: solo el editor en Draft Mode puede publicar, y la barra de
-  vista previa muestra un mensaje por cada código de error. `app/actions.ts` es el único módulo
-  `'use server'` y cada export solo delega en su server function.
-- La salida de un LLM es entrada no confiable: `proposeBlock` recibe una llamada a herramienta y
-  la resuelve con `toolCallToBlock` y `resolveBlock`. Los tests prueban herramientas inventadas,
-  props enormes, un `javascript:` como enlace, props que el schema no declara e instrucciones de
-  prompt injection dentro del texto, que quedan como texto escapado.
-- Tests de contrato: ningún módulo que llegue a una isla lee `process.env` salvo
-  `NEXT_PUBLIC_*`, la lista de módulos `'use server'` y la de server functions con su política
-  están fijadas, y no se permite ningún `'use server'` dentro de una función.
-- Lo que el diseño contiene y lo que no: la validación, la autorización y las respuestas planas
-  protegen la lógica de la aplicación, pero React2Shell estaba en la deserialización, antes de
-  que corra cualquier código de la aplicación. Contra eso solo sirve actualizar `next`, que trae
-  su propia copia del servidor de React.
-
-Para añadir una server function, sigue "Adding a server function" en `AGENTS.md` o la skill
-`.claude/skills/add-server-function/`.
-
-## Capítulo 7: hexagonal en el frontend, un dominio y tres runtimes
-
-El carrito de la grilla de productos deja de ser un contador de la isla y pasa a ser un dominio con
-puertos, que corre igual en el servidor de Next.js, en el navegador y en un worker de edge:
-
-- `@afa/cart` (`packages/cart`) no importa nada ni nombra ningún global de un runtime: ni
-  `process`, ni `window`, ni `fetch`, ni `Date.now`. Tiene el dominio (líneas, límites, precios en
-  céntimos enteros), dos puertos (`CartRepository` y `PriceList`) y los casos de uso sobre ellos
-  (`cartCommands` y `cartPricing`). Los errores del dominio son valores; un puerto que falla
-  rechaza, y cada runtime decide cómo informarlo.
-- Cada runtime tiene una raíz de composición que elige sus adaptadores. En el servidor,
-  `quoteCart` (una server function pública) pone precio a un carrito con el catálogo de la grilla.
-  En el navegador, el carrito vive en `localStorage` y llega a la isla por contexto, a través de un
-  puerto que declara la propia isla; las páginas siguen siendo estáticas. En el edge,
-  `apps/cart-api` es un `fetch` estándar sobre un almacén clave-valor, con un `tsconfig.json` sin
-  tipos de Node.
-- Cada adaptador pasa la suite de contrato de su puerto (`@afa/cart/testing`), y un test deriva de
-  los fuentes la lista de adaptadores y falla si alguno no la ejecuta.
-- `@afa/cart-effect` escribe el mismo caso de uso con servicios y layers de Effect 4, para
-  comparar: los errores de infraestructura pasan a estar en el tipo, y el bundle mínimo pasa de
-  unos 2 KB a unos 41 KB (`npm run measure:cart`).
-
-Para añadir un adaptador, sigue "Adding a cart adapter" en `AGENTS.md` o la skill
-`.claude/skills/add-cart-adapter/`.
-
-## Capítulo 8: monorepos con límites reales
-
-Los límites entre paquetes dejan de ser una convención y pasan a ser un contrato que corre en
-`npm test`:
-
-- `tooling/architecture.ts` coloca cada paquete en una capa (`core`, `view`, `comparison`, `app`)
-  y dice qué capas puede importar cada una. `tooling/workspace.contract.test.ts` lee el workspace
-  entero y falla si un módulo importa un paquete que su `package.json` no declara (una dependencia
-  fantasma que solo resuelve el hoisting de npm), si importa otro paquete por una ruta y no por sus
-  `exports`, si un manifiesto declara un paquete del workspace que nadie importa, si hay un ciclo
-  o si un import va contra las capas.
-- `apps/web/src/route-budgets.contract.test.ts` empaqueta con Rolldown el código de cliente de cada
-  ruta (minificado para producción, sin el framework) y lo compara con un presupuesto de bytes por
-  ruta. Si se pasa, nombra los módulos más pesados. Además, falla si una isla importa un archivo de
-  datos JSON o si el bundle nombra una URL absoluta.
-- `npm run measure:routes` imprime los bytes de cada ruta.
-
-El contrato encontró dos dependencias fantasma reales: los bloques que exporta `@afa/registry`
-usaban zod, declarado solo en `devDependencies`, y `tooling/` usaba `effect` sin declararlo.
-
-Para añadir un paquete, sigue "Adding a package" en `AGENTS.md` o la skill
-`.claude/skills/add-package/`.
-
-## Capítulo 9: microfrontends con contratos ejecutables
-
-Otro equipo aporta bloques al registry sin desplegar la web: un remote de Module Federation 2 que
-el page builder carga en tiempo de ejecución, en el servidor.
-
-- `apps/reviews-remote` es la aplicación de ese equipo. Vite 8 y `@module-federation/vite` la
-  construyen como remote: expone `./blocks-v1` (las definiciones de los bloques `reviews-*` y sus
-  vistas, Server Components) y comparte React como singleton. Sus tests ejecutan el contrato de
-  bloque del registry (`@afa/registry/testing`), la admisión del host y un presupuesto de bytes
-  de su build.
-- `@afa/federation` (`packages/federation`) lee el `mf-manifest.json` del remote como dato no
-  confiable y negocia los módulos compartidos antes de ejecutar ni una línea del remote.
-- `apps/web/src/remotes` carga el remote con el runtime de Module Federation (Next.js 16 compila
-  con Turbopack, que no tiene plugin de Module Federation), admite sus bloques y sus vistas, y
-  federa el registry: un tipo `reviews-*` se resuelve con el remote. Si el remote no carga, sus
-  bloques caen al fallback auditado (`remote-unavailable`) y la página se publica igual.
-- `npm run measure:remote` imprime lo que el remote cuesta al host, compartiendo zod y sin
-  compartirlo.
-
-Para añadir un bloque a un remote, o un remote nuevo, sigue "Adding a remote block" y "Adding a
-remote" en `AGENTS.md` o la skill `.claude/skills/add-remote/`.
-## Capítulo 10: la URL como contrato público
-
-La vista del editor (qué panel está abierto, qué bloques están seleccionados) vive en la URL, y un
-enlace compartido se trata como una API pública:
-
-- `@afa/url-state` (`packages/url-state`) define consultas tipadas y versionadas: tipos de valor
-  sin caracteres que escapar, versiones con migraciones tipadas (`{ from, up }`, como las de los
-  bloques) y un codec cuyo `decode` lee cualquier consulta sin lanzar y cuyo `encode` escribe la
-  única forma canónica.
-- `@afa/url-state/testing` publica `urlContract`: las versiones publicadas no cambian (una
-  instantánea de solo agregado), cada enlace fijado sigue abriendo la misma vista, y tres
-  propiedades con fast-check (ida y vuelta, enlaces de versiones anteriores, cualquier consulta).
-- En el navegador, la barra de direcciones es un puerto con dos adaptadores: la Navigation API
-  donde existe y la History API donde no. Las páginas siguen siendo estáticas.
-
-Para cambiar la URL sin romper enlaces, sigue "Changing a URL" en `AGENTS.md` o la skill
-`.claude/skills/change-url/`.
-
-## Capítulo 11: estado de servidor, UI optimista y sync engines
-
-El carrito del navegador deja de vivir solo en `localStorage` y se sincroniza con una copia en el
-servidor:
-
-- `@afa/sync` (`packages/sync`) es un núcleo sin framework: una máquina de estados tipada como
-  tabla (`defineMachine`), un receptor que aplica cada mutación una sola vez (`receive`,
-  `createReceiver`) y un motor local-first (`createSyncEngine`): una cola de mutaciones con clave
-  de idempotencia, un push en vuelo cada vez, reintentos con backoff y una vista optimista que se
-  deshace sola cuando el servidor rechaza un cambio.
-- `syncCart` es la server function que recibe la cola; `quoteCart` pone precio al checkout de
-  `/cart`, que usa `useOptimistic` para mostrar una estimación mientras el servidor responde.
-- Los tests corren sobre un reloj falso y una red simulada que se parte, pierde respuestas y
-  duplica peticiones; un test de propiedades comprueba que dos motores convergen con el servidor
-  sin aplicar nada dos veces.
-- `CART_TOOLS` expone el carrito a un modelo como herramientas: su edición entra en la misma cola.
-
-Para añadir un tipo de mutación, sigue "Adding a cart mutation kind" en `AGENTS.md`.
-
-## Capítulo 12: UI generativa, el registry como catálogo seguro para agentes
-
-Un modelo propone bloques y el registry decide cuáles llegan a una página:
-
-- `packages/registry/src/generative.ts` admite la salida de un modelo como bloques: la copia una
-  vez como datos planos, con límites de tamaño, profundidad y número de valores, antes de que el
-  schema la lea (`copyModelInput`, `admitToolCall`), y llena un borrador de página con un límite
-  de bloques (`createDraft`).
-- `@afa/agent` (`packages/agent`) pone el modelo detrás de un puerto: el bucle del agente
-  (`runAgent`), presupuestos de pasos, tokens, coste y tiempo (`createMeter`), prompts versionados
-  con huella (`definePrompt`) y las métricas de las evals (`scoreEval`).
-- `apps/web/src/ai` lo compone: el módulo del proveedor (`provider.ts`, con el AI SDK), el prompt
-  `compose-page` como archivo publicado y las evals de UI generativa, que en CI reproducen
-  ejecuciones grabadas sin red ni clave (`npm run eval`) y, a demanda, llaman al modelo
-  (`npm run eval:live`, con `ANTHROPIC_API_KEY` en el entorno).
-- `apps/registry-mcp` sirve el registry por MCP: el catálogo como recurso, cada bloque como
-  herramienta con su propio schema y una vista previa como MCP App. `.mcp.json` lo arranca.
-
-Para cambiar un prompt o añadir un caso de evaluación, sigue "Changing a prompt" y "Adding an eval
-case" en `AGENTS.md`.
-
-## Capítulo 13: tests de arquitectura y de contrato
-
-Los tests de arquitectura que fueron llegando capítulo a capítulo pasan a ser un sistema:
-
-- `tooling/guards.ts` lista cada guarda con su tipo, la regla que protege, la sección de
-  `AGENTS.md` que la explica y el test que demuestra que puede fallar; `guards.contract.test.ts`
-  comprueba la lista, los mensajes `Forgotten:` contra los pasos de `AGENTS.md` y que ninguna
-  guarda se salte un test.
-- Los nueve núcleos y el worker de edge declaran su frontera como datos y la comprueban con un solo contrato
-  (`tooling/core-boundary-contract.ts`), que recorre cada subcarpeta y lee el AST.
-- Los `*.planted.test.ts` corren las suites de contrato contra implementaciones con un bug
-  plantado, y `tooling/planted.test.ts` fija qué test falla con cada uno.
-- El remote de reseñas guarda el pact de cada consumidor (`apps/reviews-remote/consumers/`) y lo
-  verifica en cada release.
-- Los presupuestos por ruta tienen trinquete y `npm run mutation` pasa Stryker por el código de
-  las guardas.
-
-## Capítulo 14: rendimiento y caché como arquitectura
-
-La caché deja de ser una llamada suelta a `cacheTag` y pasa a ser un contrato:
-
-- `apps/web/src/cache/` declara las familias de etiquetas (qué cubre cada una y quién es su
-  dueño), cada ámbito `'use cache'` con su clave y las familias que lleva, y cada mutación que
-  caduca etiquetas, cómo y desde qué módulo. `tagScope` y `expire` son la única puerta a
-  `cacheTag`, `updateTag` y `revalidateTag`, y sus tipos solo aceptan lo declarado.
-- Un test de contrato encuentra los ámbitos en el código, comprueba que ninguno compartido tenga en
-  la clave o alcance datos de un visitante, y que cada familia tenga quien la caduque.
-- `POST /api/catalog-changed` caduca `product:<sku>` en segundo plano cuando cambia el catálogo.
-- Cada ruta exporta `ensureStatic = 'navigation'`, y `npm run check:shell` mide, sobre la salida
-  de `next build`, el HTML, el JavaScript que carga (framework incluido), el CSS, las fronteras de
-  Suspense que el HTML deja esperando y las etiquetas de cada ruta.
-
-Para añadir un ámbito de caché, sigue "Adding a cache scope" en `AGENTS.md`.
-
-## Capítulo 15: observabilidad del frontend
-
-Una traza por interacción, del clic al receptor del carrito:
-
-- `@afa/telemetry` (`packages/telemetry`) es un núcleo sin framework: un tracer con buffers
-  acotados y muestreo por id de traza, el `traceparent` del W3C leído como entrada no confiable,
-  una lista de atributos permitidos que es el contrato de redacción, un adaptador a OTLP/JSON y un
-  span por llamada a un modelo, con tokens y coste.
-- Añadir al carrito es la interacción `cart.add`; el push de la cola la enlaza y envía su
-  `traceparent` a `syncCart`, cuyo span de servidor continúa la traza. Cada server function
-  responde dentro de su span; cada fallback y cada incidente se registran aunque la traza no esté
-  muestreada.
-- El navegador envía sus spans con `sendBeacon` a `/api/telemetry`, que los vuelve a leer como
-  entrada no confiable. El servidor los exporta por OTLP/HTTP a `AFA_OTLP_TRACES_URL` o, sin ella,
-  como una línea por span.
-
-Para añadir un span, sigue "Adding a span" en `AGENTS.md`.
-
-## Capítulo 16: evolución sin big bang y liderazgo en la era de los agentes
-
-El sistema cambia sin reescribirse, y las decisiones quedan donde el código las hace cumplir:
-
-- Decisiones como código: `docs/adr/` guarda los registros de decisión, cada uno con su dueño y
-  las guardas que lo sostienen; cada guarda de `GUARDS` nombra los registros que sostiene, y
-  `tooling/adr.contract.test.ts` exige que las dos listas coincidan.
-- Expand and contract con métrica: el `component` de un bloque pasó a llamarse `summary` en
-  pasos (ampliar, contar, migrar con un codemod, contraer). `tooling/fitness.ts` cuenta lo que
-  queda del camino viejo y `tooling/ratchet.json` solo deja que baje. `npm run fitness` lo lista;
-  `npm run codemod -- block-summary` migra lo que puede probar. Un remote que todavía envía
-  `component` aparece en el log como `[remote-deprecated]`.
-- Presupuestos con historia: cada cambio del presupuesto de una ruta es una línea de
-  `apps/web/src/route-budgets.ledger.ts`, con la medida, el dueño y el motivo; una deriva de más
-  del 10 % sobre la última decisión aceptada exige un registro propio (ADR-0006).
-- Revisión: `npm run review -- origin/main` ordena un cambio como conviene leerlo (decisiones,
-  guardas, código) y `.github/CODEOWNERS` da al dueño la revisión de cada archivo que es una
-  decisión.
-
-Para cambiar una API publicada, sigue "Evolving an API" en `AGENTS.md`; para registrar una
-decisión o mover un presupuesto, "Recording a decision" y "Changing a route budget".
-
-## Cómo ejecutarlo
-
-Necesitas Node 24 (`.nvmrc`).
+You need Node 24 (`.nvmrc`).
 
 ```sh
 npm ci
 npm run verify
 ```
 
-`npm run verify` ejecuta, de la comprobación más barata a la más cara: Biome (lint y formato),
-`tsc` sin emitir, Vitest (tests de comportamiento, de tipos con `expectTypeOf`, de propiedades con
-fast-check y de contrato), el build (el remote de reseñas con Vite y la web con `next build`) y
-`npm run check:shell`, que mide la salida del build contra los presupuestos de cada ruta. También tienes `npm run lint`, `npm run typecheck`,
-`npm test` y `npm run build` por separado, y `npm run tokens` para regenerar los tokens.
+`npm run verify` runs, from the cheapest check to the most expensive: Biome (lint and format),
+`tsc` with no emit, Vitest (behaviour tests, type tests with `expectTypeOf`, property tests with
+fast-check and contract tests, 1,608 in all), the build (the reviews remote with Vite and the web
+app with `next build`) and `npm run check:shell`, which measures the build output against each
+route's budgets. You also have `npm run lint`, `npm run typecheck`, `npm test` and
+`npm run build` on their own, and `npm run tokens` to regenerate the tokens.
 
-## Tests de contrato
+## Stack
 
-Algunos pasos se mantienen a mano, como registrar un bloque nuevo. Cada uno tiene un test que
-falla con un mensaje `Forgotten:` que nombra el paso olvidado. Los pasos están en `AGENTS.md`.
+- Node 24 and npm workspaces (`packages/*` and `apps/*`).
+- TypeScript 7.0.2, strict, with `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` and
+  `verbatimModuleSyntax`. No `any`.
+- Next.js 16.4.6 (App Router, Cache Components) and React 19.3.1.
+- Vitest 5.1.2 and fast-check; Biome 2.6.9 for lint and format.
+- Standard Schema, with zod 4.6.7 in the blocks (and valibot in one test).
+- Vite 8.4.0 and Module Federation 2 for the reviews remote; Effect 4 in `packages/cart-effect`
+  for comparison; Stryker for mutation testing of the guards.
 
-## Configuración para agentes
+## Today: `@afa/registry` (chapter 2)
 
-`AGENTS.md` es la única fuente de instrucciones para agentes de código. `CLAUDE.md`,
-`.github/copilot-instructions.md` y `.cursor/rules/agents.mdc` solo apuntan a ese archivo. Las
+- `defineBlock({ type, version, schema, summary, migrate })`: the props type of `summary` (and of
+  each block's view) **is** the schema's `StandardSchemaV1.InferOutput`. There are no props
+  interfaces written by hand. Until chapter 16, `summary` was called `component`.
+- `createRegistry([...])`: registers the latest version of each block. `BlockDocument` and
+  `PageDocument` are discriminated unions (type and version) derived from the registry.
+- Versions with typed, chainable migrations (v1 → v2 → v3). `up` receives the validated output of
+  the previous version, and its result is validated again with the new schema.
+- `resolveBlock(raw)` and `resolvePage(raw)` validate (with async schemas too), migrate to the
+  latest version and never throw: an unknown block, an unsupported version or invalid props become
+  an audited fallback that keeps the reason and the original input.
+- `toToolDefinitions(registry)`: exports each block's schema as a tool definition for an LLM,
+  through Standard JSON Schema. If a library does not implement it, the block is left out and the
+  catalog says why.
+- The core depends only on the types of `@standard-schema/spec`. The examples use zod 4 and one
+  test uses valibot to show that the registry does not depend on a particular library.
+
+There are three example blocks in `packages/registry/src/blocks/`: `hero`, `product-grid` and
+`testimonial` (with a migration from v1 to v2).
+
+## Chapter 3: a page builder on Server Components
+
+`apps/web` is a Next.js 16.4.6 application (App Router, React 19.3.1) with Cache Components
+enabled. It renders a page from an in-memory CMS block by block:
+
+- A block can declare a server `load(props, context)` in the registry, and its cache strategy,
+  `cache: { tags, life }`. The registry still depends on neither React nor Next.js: it stores the
+  function and the names, and the application applies them with `'use cache'`, `cacheTag` and
+  `cacheLife`. `defineBlock` rejects a loader without a cache strategy.
+- `PageRenderer` resolves the page with `resolvePage` and wraps each block in its own
+  `<Suspense>`. Each block's data loads in parallel and is cached under the tag `block:<id>` plus
+  the ones the block declares (`product:<id>`). A slow block delays only its own slot.
+- Only the interactive part crosses into `'use client'`: the add-to-cart button, which receives two
+  strings. A contract test follows the imports of each `'use client'` module and fails if it
+  reaches `server-only`, `next/cache`, `next/headers` or `node:*`.
+- An unknown or invalid block, or a failing loader, shows in development as an accessible note and
+  is not painted in production. It is always reported, without the original input.
+- Preview uses Draft Mode. Publishing a block calls `updateTag('block:<id>')` from a Server
+  Action: that block expires and the others keep their cache.
+- Content arrives through a port, `ContentSource`, with an in-memory adapter. There is no external
+  CMS and no network.
+
+To see it locally:
+
+```sh
+PREVIEW_SECRET=dev npm run dev
+```
+
+Open http://localhost:3000 and, for the preview, http://localhost:3000/api/preview?secret=dev.
+
+## Chapter 4: slots and plugins
+
+The page builder now has typed extension points, and plugins fill them without the host knowing
+them:
+
+- `@afa/plugins` (`packages/plugins`) depends on neither React nor Next.js. It exports
+  `definePlugin`, `createPluginHost` and two empty interfaces, `Slots` and `Register`, which the
+  application extends with module augmentation (declaration merging).
+  `apps/web/src/plugin-host/slots.ts` declares three slots: `page.actions` (the page header),
+  `block.toolbar` (each block's frame) and `sidebar.panels` (the sidebar tabs, each with its
+  `label`). If a plugin contributes to a slot that does not exist, reads props the slot does not
+  pass or leaves out a panel's `label`, the code does not compile. The type tests check it with
+  `@ts-expect-error`.
+- Contributions are always sorted the same way, by `order` and then by plugin id, whatever order
+  the route enables them in. A property test checks it with fast-check. Two plugins with the same
+  id throw `DUPLICATE_ID` when the module loads.
+- Each contribution renders on the server by default. Only its interactive part crosses into
+  `'use client'`, and it receives plain data: the share button and the notes panel.
+- `host.render` never throws. If a `when` or a `render` fails, that contribution becomes a fallback
+  reported the same way as a block's: an accessible note in development, nothing painted in
+  production. In the browser, each contribution sits inside its own error boundary.
+- The sidebar keeps each panel in a React 19 `<Activity>`. A hidden panel keeps its state: a
+  half-written note is still there when you come back to its tab. The server HTML carries only the
+  visible panel.
+- Each route enables its plugins in its own `plugins.ts`. `/` enables four (`share`,
+  `edit-in-cms`, `outline` and `notes`) and `/care` only two. A contract test walks each route's
+  import graph and proves that it reaches, on the server and in the client bundle, only the
+  plugins it enables: the notes panel does not travel with `/care`. The CMS link appears only in
+  preview.
+
+To add a plugin, follow "Adding a plugin" in `AGENTS.md` or the skill `.claude/skills/add-plugin/`.
+
+## Chapter 5: the design system as a public API, on the platform
+
+The application's visual identity (the book's: block frames, monospace tags, a selection blue
+and a single orange accent) comes entirely from design tokens. `globals.css` no longer chooses
+any colour: it only combines tokens.
+
+- `@afa/tokens` (`packages/tokens`) keeps the tokens in the stable format of the W3C Design Tokens
+  Community Group, DTCG 2025.10: primitives (`core.tokens.json`), one layer per brand (`registry`
+  and `mono`) and one per theme (`light` and `dark`) with the semantic tokens as aliases. A
+  Resolver module document (`tokens.resolver.json`) says in what order they combine.
+- A small TypeScript compiler, without Style Dictionary, generates `generated/tokens.css` and
+  `generated/tokens.ts`. The CSS keeps each alias as `var(--target)`: the base rule sets every
+  token and the others (`[data-theme]`, `[data-brand]`, `prefers-color-scheme`) only what changes.
+  The TypeScript gives typed names, each token's `var()` and its values per brand and theme; the
+  layout uses them for the browser's `theme-color`.
+- The compiler never throws: it returns each error with its code (`UNKNOWN_REFERENCE`,
+  `CIRCULAR_REFERENCE`, `TYPE_MISMATCH`, `MISSING_IN_CONTEXT`...). The fast-check property tests
+  check that resolving aliases is deterministic, that exactly every token of a cycle is rejected
+  and that the CSS cascade gives each brand and theme its own values.
+- The contract tests check that the generated files are up to date, that every semantic token has
+  a value in every brand and theme, and that the text and background pairs meet WCAG 2.2 AA
+  contrast in every combination.
+- Deprecation: `color.select-ink` was renamed `color.on-select`. The old name stayed for a while as
+  an alias with `$deprecated`. The type marks it `@deprecated`, `npm run tokens` warns about each
+  use, `npm run tokens:codemod` rewrites them and a test fails if any is left in `apps/`. The
+  alias was removed in chapter 16, when its migration metric counted no use.
+- `@afa/ui` (`packages/ui`) has a headless `Popover` without a line of JavaScript: the HTML
+  `popover` attribute opens, closes (with Escape or a click outside too) and manages focus, and
+  the button that opens it is its implicit anchor, so CSS anchor positioning (`position-area`)
+  places it. Where there is no anchor positioning, the browser centres it. The page's share button
+  uses it.
+- Base UI stays a comparison and not a dependency: its `Popover` positions with Floating UI in
+  JavaScript, and here the browser does it. The opening is animated in CSS with
+  `@starting-style`, because the open state belongs to the browser. React 19.3's
+  `<ViewTransition>` and `addTransitionType` animate what React does control: the share result
+  message, different on success and on failure.
+
+To add or rename a token, or a brand or a theme, follow "Adding a token" in `AGENTS.md` or the
+skill `.claude/skills/add-token/`.
+
+## Chapter 6: the server-client boundary is a security boundary
+
+A Server Action is a public endpoint: the client keeps only its ID, and anyone who can send the
+same POST calls it, whatever the interface shows. The case study is React2Shell (CVE-2025-55182,
+December 2025): an unauthenticated remote code execution in the deserialization of the RSC
+protocol. The sources of every fact are in `docs/security-sources.md`. The repository does not
+reproduce the vulnerability.
+
+- `@afa/server-functions` (`packages/server-functions`), framework-free:
+  `defineServerFunction({ name, input, policy, handler })`. On each call it reads the user through
+  a port (`Session`), answers `UNAUTHENTICATED` without reading the input if the policy requires
+  it, validates the input with Standard Schema (`INVALID_INPUT`), asks the policy (`FORBIDDEN`,
+  `RATE_LIMITED`), runs the handler and checks that the answer is a `Result` of plain data. It
+  never throws: an unexpected failure is `INTERNAL` with an `errorId`, and the real error goes to
+  the server log with that id.
+- The types reach the client: the handler receives the schema's output, and the caller sees the
+  exact value and errors (`ResultOf`). Returning a function, a `Date` or a class instance is a type
+  error, and an `INTERNAL` at run time too. There are no implicit public functions: the policy is
+  required, and `anyone()` is the explicit way to say "public".
+- `publishBlock` now goes through here: only the editor in Draft Mode can publish, and the preview
+  bar shows one message per error code. `app/actions.ts` is the only `'use server'` module and
+  each export only delegates to its server function.
+- An LLM's output is untrusted input: `proposeBlock` receives a tool call and resolves it with
+  `toolCallToBlock` and `resolveBlock`. The tests try invented tools, huge props, a `javascript:`
+  link, props the schema does not declare and prompt injection instructions inside the text,
+  which stay as escaped text.
+- Contract tests: no module that reaches an island reads `process.env` except `NEXT_PUBLIC_*`, the
+  list of `'use server'` modules and that of server functions with their policy are pinned, and no
+  `'use server'` is allowed inside a function.
+- What the design contains and what it does not: validation, authorization and plain answers
+  protect the application's logic, but React2Shell was in the deserialization, before any
+  application code runs. Against that, only updating `next`, which brings its own copy of the
+  React server, helps.
+
+To add a server function, follow "Adding a server function" in `AGENTS.md` or the skill
+`.claude/skills/add-server-function/`.
+
+## Chapter 7: hexagonal in the frontend, one domain and three runtimes
+
+The product grid's cart stops being an island counter and becomes a domain with ports, which runs
+the same on the Next.js server, in the browser and in an edge worker:
+
+- `@afa/cart` (`packages/cart`) imports nothing and names no runtime global: no `process`, no
+  `window`, no `fetch`, no `Date.now`. It has the domain (lines, limits, prices in whole cents), two
+  ports (`CartRepository` and `PriceList`) and the use cases over them (`cartCommands` and
+  `cartPricing`). Domain errors are values; a failing port rejects, and each runtime decides how to
+  report it.
+- Each runtime has a composition root that chooses its adapters. On the server, `quoteCart` (a
+  public server function) prices a cart with the grid's catalog. In the browser, the cart lives in
+  `localStorage` and reaches the island through context, via a port the island itself declares;
+  the pages stay static. On the edge, `apps/cart-api` is a standard `fetch` over a key-value
+  store, with a `tsconfig.json` without Node types.
+- Each adapter passes its port's contract suite (`@afa/cart/testing`), and a test derives the list
+  of adapters from the sources and fails if any does not run it.
+- `@afa/cart-effect` writes the same use case with Effect 4 services and layers, for comparison:
+  infrastructure errors move into the type, and the minimal bundle goes from about 2 KB to about
+  41 KB (`npm run measure:cart`).
+
+To add an adapter, follow "Adding a cart adapter" in `AGENTS.md` or the skill
+`.claude/skills/add-cart-adapter/`.
+
+## Chapter 8: monorepos with real boundaries
+
+The boundaries between packages stop being a convention and become a contract that runs in
+`npm test`:
+
+- `tooling/architecture.ts` places each package in a layer (`core`, `view`, `comparison`, `app`)
+  and says which layers each may import. `tooling/workspace.contract.test.ts` reads the whole
+  workspace and fails if a module imports a package its `package.json` does not declare (a phantom
+  dependency that only npm's hoisting resolves), if it imports another package by a path and not
+  through its `exports`, if a manifest declares a workspace package nobody imports, if there is a
+  cycle or if an import goes against the layers.
+- `apps/web/src/route-budgets.contract.test.ts` bundles each route's client code with Rolldown
+  (minified for production, without the framework) and compares it with a per-route byte budget.
+  If it goes over, it names the heaviest modules. It also fails if an island imports a JSON data
+  file or if the bundle names an absolute URL.
+- `npm run measure:routes` prints each route's bytes.
+
+The contract found two real phantom dependencies: the blocks exported by `@afa/registry` used zod,
+declared only in `devDependencies`, and `tooling/` used `effect` without declaring it.
+
+To add a package, follow "Adding a package" in `AGENTS.md` or the skill
+`.claude/skills/add-package/`.
+
+## Chapter 9: microfrontends with executable contracts
+
+Another team contributes blocks to the registry without deploying the web app: a Module
+Federation 2 remote that the page builder loads at run time, on the server.
+
+- `apps/reviews-remote` is that team's application. Vite 8 and `@module-federation/vite` build it
+  as a remote: it exposes `./blocks-v1` (the definitions of the `reviews-*` blocks and their views,
+  Server Components) and shares React as a singleton. Its tests run the registry's block contract
+  (`@afa/registry/testing`), the host's admission and a byte budget of its build.
+- `@afa/federation` (`packages/federation`) reads the remote's `mf-manifest.json` as untrusted data
+  and negotiates the shared modules before running a single line of the remote.
+- `apps/web/src/remotes` loads the remote with the Module Federation runtime (Next.js 16 compiles
+  with Turbopack, which has no Module Federation plugin), admits its blocks and their views, and
+  federates the registry: a `reviews-*` type resolves with the remote. If the remote does not
+  load, its blocks fall back to the audited fallback (`remote-unavailable`) and the page is
+  published anyway.
+- `npm run measure:remote` prints what the remote costs the host, sharing zod and not sharing it.
+
+To add a block to a remote, or a new remote, follow "Adding a remote block" and "Adding a remote"
+in `AGENTS.md` or the skill `.claude/skills/add-remote/`.
+
+## Chapter 10: the URL as a public contract
+
+The editor's view (which panel is open, which blocks are selected) lives in the URL, and a shared
+link is treated as a public API:
+
+- `@afa/url-state` (`packages/url-state`) defines typed, versioned queries: value types with no
+  characters to escape, versions with typed migrations (`{ from, up }`, like the blocks') and a
+  codec whose `decode` reads any query without throwing and whose `encode` writes the single
+  canonical form.
+- `@afa/url-state/testing` publishes `urlContract`: published versions do not change (an
+  append-only snapshot), each pinned link keeps opening the same view, and three fast-check
+  properties (round trip, links from earlier versions, any query).
+- In the browser, the address bar is a port with two adapters: the Navigation API where it exists
+  and the History API where it does not. The pages stay static.
+
+To change the URL without breaking links, follow "Changing a URL" in `AGENTS.md` or the skill
+`.claude/skills/change-url/`.
+
+## Chapter 11: server state, optimistic UI and sync engines
+
+The browser's cart stops living only in `localStorage` and syncs with a copy on the server:
+
+- `@afa/sync` (`packages/sync`) is a framework-free core: a typed state machine as a table
+  (`defineMachine`), a receiver that applies each mutation exactly once (`receive`,
+  `createReceiver`) and a local-first engine (`createSyncEngine`): a queue of mutations with an
+  idempotency key, one push in flight at a time, retries with backoff and an optimistic view that
+  undoes itself when the server rejects a change.
+- `syncCart` is the server function that receives the queue; `quoteCart` prices the checkout of
+  `/cart`, which uses `useOptimistic` to show an estimate while the server answers.
+- The tests run on a fake clock and a simulated network that partitions, loses answers and
+  duplicates requests; a property test checks that two engines converge with the server without
+  applying anything twice.
+- `CART_TOOLS` exposes the cart to a model as tools: its edits enter the same queue.
+
+To add a mutation kind, follow "Adding a cart mutation kind" in `AGENTS.md`.
+
+## Chapter 12: generative UI, the registry as a safe catalog for agents
+
+A model proposes blocks and the registry decides which ones reach a page:
+
+- `packages/registry/src/generative.ts` admits a model's output as blocks: it copies it once as
+  plain data, with limits on size, depth and number of values, before the schema reads it
+  (`copyModelInput`, `admitToolCall`), and fills a page draft with a block limit (`createDraft`).
+- `@afa/agent` (`packages/agent`) puts the model behind a port: the agent loop (`runAgent`),
+  budgets for steps, tokens, cost and time (`createMeter`), versioned prompts with a fingerprint
+  (`definePrompt`) and the eval metrics (`scoreEval`).
+- `apps/web/src/ai` composes it: the provider module (`provider.ts`, with the AI SDK), the
+  `compose-page` prompt as a published file and the generative UI evals, which in CI replay
+  recorded runs with no network and no key (`npm run eval`) and, on demand, call the model
+  (`npm run eval:live`, with `ANTHROPIC_API_KEY` in the environment).
+- `apps/registry-mcp` serves the registry over MCP: the catalog as a resource, each block as a tool
+  with its own schema and a preview as an MCP App. `.mcp.json` starts it.
+
+To change a prompt or add an eval case, follow "Changing a prompt" and "Adding an eval case" in
+`AGENTS.md`.
+
+## Chapter 13: architecture and contract tests
+
+The architecture tests that arrived chapter by chapter become a system:
+
+- `tooling/guards.ts` lists each guard with its kind, the rule it protects, the `AGENTS.md` section
+  that explains it and the test that proves it can fail; `guards.contract.test.ts` checks the
+  list, the `Forgotten:` messages against the steps of `AGENTS.md` and that no guard skips a test.
+- The nine cores and the edge worker declare their boundary as data and check it with a single
+  contract (`tooling/core-boundary-contract.ts`), which walks each subfolder and reads the AST.
+- The `*.planted.test.ts` files run the contract suites against implementations with a planted
+  bug, and `tooling/planted.test.ts` pins which test fails with each one.
+- The reviews remote keeps each consumer's pact (`apps/reviews-remote/consumers/`) and verifies it
+  on every release.
+- The per-route budgets have a ratchet, and `npm run mutation` runs Stryker over the guards' code.
+
+## Chapter 14: performance and caching as architecture
+
+The cache stops being a loose call to `cacheTag` and becomes a contract:
+
+- `apps/web/src/cache/` declares the tag families (what each covers and who owns it), each
+  `'use cache'` scope with its key and the families it carries, and each mutation that expires
+  tags, how and from which module. `tagScope` and `expire` are the only door to `cacheTag`,
+  `updateTag` and `revalidateTag`, and their types accept only what is declared.
+- A contract test finds the scopes in the code, checks that no shared one has a visitor's data in
+  its key or reaches it, and that every family has something that expires it.
+- `POST /api/catalog-changed` expires `product:<sku>` in the background when the catalog changes.
+- Each route exports `ensureStatic = 'navigation'`, and `npm run check:shell` measures, on the
+  output of `next build`, the HTML, the JavaScript it loads (framework included), the CSS, the
+  Suspense boundaries the HTML leaves waiting and each route's tags.
+
+To add a cache scope, follow "Adding a cache scope" in `AGENTS.md`.
+
+## Chapter 15: frontend observability
+
+One trace per interaction, from the click to the cart's receiver:
+
+- `@afa/telemetry` (`packages/telemetry`) is a framework-free core: a tracer with bounded buffers
+  and sampling by trace id, the W3C `traceparent` read as untrusted input, an allowlist of
+  attributes that is the redaction contract, an OTLP/JSON adapter and one span per model call,
+  with tokens and cost.
+- Adding to the cart is the `cart.add` interaction; the queue's push links to it and sends its
+  `traceparent` to `syncCart`, whose server span continues the trace. Each server function answers
+  inside its span; every fallback and every incident is recorded even when the trace is not
+  sampled.
+- The browser sends its spans with `sendBeacon` to `/api/telemetry`, which reads them again as
+  untrusted input. The server exports them over OTLP/HTTP to `AFA_OTLP_TRACES_URL` or, without it,
+  as one line per span.
+
+To add a span, follow "Adding a span" in `AGENTS.md`.
+
+## Chapter 16: evolution without a big bang, and leadership in the age of agents
+
+The system changes without being rewritten, and decisions live where the code enforces them:
+
+- Decisions as code: `docs/adr/` keeps the decision records, each with its owner and the guards
+  that hold it up; each guard in `GUARDS` names the records it holds up, and
+  `tooling/adr.contract.test.ts` requires the two lists to match.
+- Expand and contract with a metric: a block's `component` was renamed `summary` in steps
+  (expand, count, migrate with a codemod, contract). `tooling/fitness.ts` counts what is left of
+  the old path and `tooling/ratchet.json` only lets it go down. `npm run fitness` lists it;
+  `npm run codemod -- block-summary` migrates what it can prove. A remote that still sends
+  `component` shows up in the log as `[remote-deprecated]`.
+- Budgets with history: each change to a route's budget is a line of
+  `apps/web/src/route-budgets.ledger.ts`, with the measurement, the owner and the reason; a drift
+  of more than 10 % over the last accepted decision requires a record of its own (ADR-0006).
+- Review: `npm run review -- origin/main` orders a change the way it is best read (decisions,
+  guards, code) and `.github/CODEOWNERS` gives the owner the review of every file that is a
+  decision.
+
+To change a published API, follow "Evolving an API" in `AGENTS.md`; to record a decision or move
+a budget, "Recording a decision" and "Changing a route budget".
+
+## Contract tests
+
+Some steps are kept by hand, such as registering a new block. Each one has a test that fails with
+a `Forgotten:` message naming the forgotten step. The steps are in `AGENTS.md`.
+
+## Agent configuration
+
+`AGENTS.md` is the single source of instructions for coding agents. `CLAUDE.md`,
+`.github/copilot-instructions.md` and `.cursor/rules/agents.mdc` only point to that file. The
 skills `.claude/skills/add-block/`, `.claude/skills/add-plugin/`, `.claude/skills/add-token/`,
 `.claude/skills/add-server-function/`, `.claude/skills/add-cart-adapter/`,
 `.claude/skills/add-package/`, `.claude/skills/add-remote/`, `.claude/skills/change-url/`,
 `.claude/skills/change-prompt/`, `.claude/skills/add-guard/`, `.claude/skills/add-cache-scope/`,
-`.claude/skills/add-span/`, `.claude/skills/evolve-api/` y `.claude/skills/record-decision/`
-describen el camino para añadir un bloque, un plugin, un token, una server function, un adaptador
-del carrito, un paquete, un bloque de un remote, una guarda, un ámbito de caché y un span, para
-cambiar una URL, un prompt o una API publicada, y para registrar una decisión. `.mcp.json` arranca el servidor MCP
-del registry para los agentes que trabajan en el repositorio. El capítulo 16 del
-libro explica por qué está organizado así.
+`.claude/skills/add-span/`, `.claude/skills/evolve-api/` and `.claude/skills/record-decision/`
+describe the path to add a block, a plugin, a token, a server function, a cart adapter, a package,
+a remote block, a guard, a cache scope and a span, to change a URL, a prompt or a published API,
+and to record a decision. `.mcp.json` starts the registry's MCP server for the agents that work in
+the repository. Chapter 16 of the book explains why it is organized this way.
 
-## Licencia
+## The articles site
 
-El código se publica bajo la licencia MIT (ver `LICENSE`). El texto del libro no forma parte de
-este repositorio.
+`site/` holds articles based on the book, published to GitHub Pages by
+`.github/workflows/pages.yml` (Jekyll). It is not part of the app, its build or `npm run verify`.
 
----
+## License
 
-## English summary
-
-Companion code for the Spanish book *Arquitectura frontend avanzada* (advanced frontend
-architecture with React and TypeScript). One system, a typed page builder whose block registry
-serves a CMS, experiments and an LLM, grows chapter by chapter; every code excerpt in the book
-comes from this repository, tested in CI. Chapter 2 is `@afa/registry`, a block registry over
-Standard Schema with inferred props, versioned blocks with typed migrations, an audited fallback
-that never throws, and an export of block schemas as LLM tool definitions. Chapter 3 adds a
-Next.js 16 app that renders each block in its own Suspense boundary. Each block's server loader
-is cached under `block:<id>`, the only block island is one button, and preview publishes a single
-block with `updateTag`. Chapter 4 adds `@afa/plugins`: typed extension points declared by module
-augmentation, plugins that render on the server and ship only their interactive part, sidebar
-panels kept in `<Activity>`, and a contract test proving a route ships only the plugins it
-enables. Chapter 5 adds `@afa/tokens`, DTCG 2025.10 tokens compiled by a small tested TypeScript
-compiler into CSS custom properties per brand and theme and a typed module, with contrast checks
-and a deprecation codemod, and `@afa/ui`, a headless Popover on the HTML popover attribute,
-placed by CSS anchor positioning with no JavaScript. Chapter 6 adds `@afa/server-functions`:
-server functions as public endpoints with a contract (Standard Schema validation, an
-authorization policy through a session port, a typed Result that never throws, an error id
-instead of an internal message), the preview's publish action and an LLM tool call migrated to
-it, and contract tests that keep server variables out of client bundles. Chapter 7 adds
-`@afa/cart`, a cart domain with ports and no runtime, run by three composition roots (a server
-function in Next.js, the browser over localStorage, an edge fetch handler over a key-value store),
-with a contract suite every adapter passes, and the same command written with Effect 4 layers
-for comparison. Chapter 8 holds the workspace to a declared graph (declared dependencies, imports
-through `exports` only, no cycles, layers in `tooling/architecture.ts`) and each route's client
-code, bundled by Rolldown, to a byte budget. Chapter 9 adds a Module Federation 2 remote, built
-with Vite 8, that contributes blocks to the registry at run time: the host reads its manifest,
-negotiates shared versions before running any of its code, admits its blocks by the registry's
-rules, and falls back per block when the remote is unavailable. Run `npm ci && npm run verify` on Node 24. Agent instructions live in
-`AGENTS.md`. Code under the MIT license.
+The code is published under the MIT license (see `LICENSE`). The book's text is not part of this
+repository: its content is all rights reserved.

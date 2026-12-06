@@ -110,6 +110,8 @@ book excerpts this code, so a change here is a change to the book: keep it small
   (`workspace-graph.ts`, checked against the layers of `architecture.ts` by
   `workspace.contract.test.ts`) and the client bundle of a route (`route-bundle.ts`, Rolldown).
 - `docs/security-sources.md`: every security fact of chapter 6 with its primary source.
+- `site/`: articles based on the book, published to GitHub Pages with Jekyll by
+  `.github/workflows/pages.yml`. Not part of the app, its build or `npm run verify`.
 
 ## Commands
 
@@ -175,8 +177,8 @@ Run from the repository root:
   it cannot be expressed in the input JSON Schema the model is given as the tool.
 - A loader returns plain, serializable data (it crosses a cache and the RSC boundary): no class
   instances, no functions, no `Date` (use an ISO string), no `Map`.
-- Code, identifiers, comments and the demo UI copy in English; the README is in Spanish.
-  Conventional commits.
+- Code, identifiers, comments and the demo UI copy in English. `README.md` is in English and
+  `README.es.md` is its Spanish translation: change both together. Conventional commits.
 - Pin dependency versions exactly, and only versions checked with `npm view <pkg> version`.
 
 ## Adding a block
@@ -1350,7 +1352,8 @@ to each other:
   decision nothing holds stays `proposed`;
 - a guard links only records in force: when one is superseded, its links move to its successor,
   which says `supersedes:`;
-- every `ADR-NNNN` mentioned in the code, `AGENTS.md`, `README.md`, `docs/` or a skill exists.
+- every `ADR-NNNN` mentioned in the code, `AGENTS.md`, `README.md`, `README.es.md`, `docs/` or a
+  skill exists.
 
 Most guards are older than their records. `guards-without-adr` in `tooling/fitness.ts` counts
 them and the ratchet lets the count only go down: a new guard comes with its record, and an old

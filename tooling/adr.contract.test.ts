@@ -33,6 +33,7 @@ const mentioned = [
   ...sourcesUnder(repo).filter((file) => !PLANTED.includes(file)),
   'AGENTS.md',
   'README.md',
+  'README.es.md',
   ...markdown('docs'),
   ...markdown('.claude/skills'),
 ];
