@@ -28,10 +28,11 @@ function quietly(run: () => void): void {
 /**
  * Runs a server function inside a server span named `server_function <name>`. The span continues
  * the caller's trace when `traceparent` reads as one (the caller sent it: it is untrusted, and
- * anything else starts a new trace; its sampled flag counts only where the server's rate agrees), names the outcome (`ok` or the error code) and is an error
- * only for `INTERNAL`: a domain error or a refusal is an answer, not a failure of the server. An
- * incident is reported with the trace id, and recorded in the trace whatever the sampling. The
- * answer is the server function's, also when the tracer breaks.
+ * anything else starts a new trace; its sampled flag counts only where the server's rate
+ * agrees), names the outcome (`ok` or the error code) and is an error only for `INTERNAL`: a
+ * domain error or a refusal is an answer, not a failure of the server. An incident is reported
+ * with the trace id, and recorded in the trace whatever the sampling. The answer is the server
+ * function's, also when the tracer breaks.
  */
 export async function tracedCall<P, F extends AnyServerFunction<P>>(
   fn: F,
