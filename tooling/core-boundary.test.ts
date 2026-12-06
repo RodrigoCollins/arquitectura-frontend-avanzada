@@ -212,11 +212,31 @@ describe('runtimeGlobalsIn', () => {
     ]);
   });
 
+  it('stays quiet on everything TypeScript erases, and on the names an enum or a namespace gives', () => {
+    const source = [
+      'interface Port { fetch: (url: string) => Promise<Response>; }',
+      'type Clock = { setTimeout: number };',
+      'declare function process(): void;',
+      'class K implements Window { [crypto: string]: unknown }',
+      'function f<T extends Storage>(x: T): typeof localStorage { return x as unknown as typeof window; }',
+      'const p = make<typeof fetch>();',
+      'class B extends Base<typeof performance> {}',
+      "declare module 'navigator' { const history: string; }",
+      'enum Kind { fetch = 1 }',
+      'namespace Net { export const a = 1; }',
+      'enum document {}',
+      'namespace location {}',
+      'export const g = () => [document, location];',
+    ].join('\n');
+    expect(names(source)).toEqual([]);
+  });
+
   it('names an ambient declaration of a global, and still names its reads: declare is not a port', () => {
-    expect(names("declare const localStorage: Storage;\nlocalStorage.getItem('cart');")).toEqual([
-      'declare localStorage',
-      'localStorage',
-    ]);
+    expect(
+      names(
+        "declare const config: Config;\ndeclare const localStorage: Storage;\nlocalStorage.getItem('cart');",
+      ),
+    ).toEqual(['declare localStorage', 'localStorage']);
   });
 
   it("stays quiet on a re-export from another module: it names that module's export", () => {
