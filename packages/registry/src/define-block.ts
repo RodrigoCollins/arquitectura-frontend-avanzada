@@ -59,6 +59,8 @@ export interface AnyBlockDefinition {
   readonly version: number;
   readonly schema: StandardSchemaV1;
   readonly description?: string;
+  readonly summary?: (props: never) => string;
+  /** @deprecated Use `summary` (ADR-0004). */
   readonly component?: (props: never) => unknown;
   readonly migrate?: AnyMigration;
   readonly load?: (props: never, context: never) => Promise<unknown>;
@@ -92,6 +94,8 @@ export interface BlockDefinition<
   readonly version: V;
   readonly schema: S;
   readonly description?: string;
+  readonly summary?: (props: Props<S>) => string;
+  /** @deprecated Use `summary` (ADR-0004). */
   readonly component?: (props: Props<S>) => unknown;
   readonly migrate?: AnyMigration;
   readonly load?: L;
@@ -111,7 +115,17 @@ export interface BlockConfig<
   readonly schema: S;
   /** What the block is for. It becomes the LLM tool description (see `toToolDefinitions`). */
   readonly description?: string;
-  /** The props type IS the schema output: no hand-written props interface to drift. */
+  /**
+   * One line of text that says what this instance shows: what the MCP preview, an audit log and
+   * a model read. Framework-free: the React view lives in `packages/blocks-react`. Its props type
+   * IS the schema output: no hand-written props interface to drift.
+   */
+  readonly summary?: (props: Props<S>) => string;
+  /**
+   * @deprecated Use `summary` (ADR-0004). It was never a component: the views moved to
+   * `packages/blocks-react` in chapter 3, and its only reader wanted text. Read as the summary,
+   * turned into a string, until the deprecation closes.
+   */
   readonly component?: (props: Props<S>) => unknown;
   /** Only from the same type, one version back: `from` is checked against `PredecessorOf`. */
   readonly migrate?: Migration<P & PredecessorOf<NoInfer<T>, NoInfer<V>>, S>;
@@ -157,7 +171,9 @@ export class BlockDefinitionError extends Error {
       | 'MIGRATION_VERSION_GAP'
       | 'MIGRATION_WITHOUT_UP'
       | 'LOAD_WITHOUT_CACHE'
-      | 'CACHE_WITHOUT_LOAD',
+      | 'CACHE_WITHOUT_LOAD'
+      | 'DUPLICATE_SUMMARY'
+      | 'INVALID_SUMMARY',
     message: string,
   ) {
     super(`${code}: ${message}`);
@@ -235,5 +251,61 @@ export function defineBlock<
       `"${config.type}" v${config.version} declares a cache strategy but no loader.`,
     );
   }
-  return Object.freeze({ ...config });
+  if (config.summary !== undefined && config.component !== undefined) {
+    throw new BlockDefinitionError(
+      'DUPLICATE_SUMMARY',
+      `"${config.type}" v${config.version} declares summary and the deprecated component; keep summary.`,
+    );
+  }
+  const summary = summaryOf(config);
+  if (summary !== undefined && typeof summary !== 'function') {
+    throw new BlockDefinitionError(
+      'INVALID_SUMMARY',
+      `"${config.type}" v${config.version} has a summary that is not a function.`,
+    );
+  }
+  return Object.freeze({ ...config, ...(summary === undefined ? {} : { summary }) });
+}
+
+/** The summary a config declares, or the one its deprecated `component` stands for, as text. */
+function summaryOf<P>(config: {
+  readonly summary?: (props: P) => string;
+  readonly component?: (props: P) => unknown;
+}): ((props: P) => string) | undefined {
+  const { summary, component } = config;
+  if (summary !== undefined || typeof component !== 'function') return summary;
+  return (props) => String(component(props));
+}
+
+/** The fields of a definition that are deprecated, and the field that replaces each. */
+export const DEPRECATED_FIELDS = { component: 'summary' } as const;
+
+export interface DeprecatedField {
+  readonly type: string;
+  readonly version: number;
+  readonly field: keyof typeof DEPRECATED_FIELDS;
+  readonly replacement: (typeof DEPRECATED_FIELDS)[keyof typeof DEPRECATED_FIELDS];
+}
+
+/**
+ * The deprecated fields a definition was written with, on its own version and on every version
+ * it migrates from, oldest last. The run-time side of a deprecation: a remote built against an
+ * older registry cannot be found by a search of this repository, only by what it sends.
+ */
+export function deprecatedFieldsOf(definition: AnyBlockDefinition): DeprecatedField[] {
+  const found: DeprecatedField[] = [];
+  for (let current: AnyBlockDefinition | undefined = definition; current !== undefined; ) {
+    for (const [field, replacement] of Object.entries(DEPRECATED_FIELDS)) {
+      if (Object.hasOwn(current, field)) {
+        found.push({
+          type: current.type,
+          version: current.version,
+          field: field as keyof typeof DEPRECATED_FIELDS,
+          replacement,
+        });
+      }
+    }
+    current = current.migrate?.from;
+  }
+  return found;
 }

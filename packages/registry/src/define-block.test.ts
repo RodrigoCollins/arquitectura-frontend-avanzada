@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { type AnyBlockDefinition, BlockDefinitionError, defineBlock } from './define-block';
+import {
+  type AnyBlockDefinition,
+  BlockDefinitionError,
+  defineBlock,
+  deprecatedFieldsOf,
+} from './define-block';
 import { toolNameOf } from './tool-definition';
 
 const schema = z.object({ text: z.string() });
@@ -101,5 +106,48 @@ describe('defineBlock', () => {
     expect(() =>
       defineBlock({ type: 'note', version: 1, schema, cache: { tags: () => [], life: 'max' } }),
     ).toThrowError(expect.objectContaining({ code: 'CACHE_WITHOUT_LOAD' }));
+  });
+});
+
+describe('summary, and the deprecated component (ADR-0004)', () => {
+  it('keeps a summary: one line of text a preview, a log or a model reads', () => {
+    const summary = (props: { text: string }) => `note: ${props.text}`;
+    const block = defineBlock({ type: 'note', version: 1, schema, summary });
+    expect(block.summary?.({ text: 'hi' })).toBe('note: hi');
+    expect(deprecatedFieldsOf(block)).toEqual([]);
+  });
+
+  it('reads a component as the summary, as text, and names it deprecated', () => {
+    const block = defineBlock({ type: 'note', version: 1, schema, component: () => 42 });
+    expect(block.summary?.({ text: 'hi' })).toBe('42');
+    expect(deprecatedFieldsOf(block)).toEqual([
+      { type: 'note', version: 1, field: 'component', replacement: 'summary' },
+    ]);
+  });
+
+  it('finds a deprecated field on a version the block migrates from', () => {
+    const v1 = defineBlock({ type: 'note', version: 1, schema, component: (p) => p.text });
+    const v2 = defineBlock({
+      type: 'note',
+      version: 2,
+      schema,
+      migrate: { from: v1, up: (p) => p },
+    });
+    expect(deprecatedFieldsOf(v2)).toEqual([
+      { type: 'note', version: 1, field: 'component', replacement: 'summary' },
+    ]);
+  });
+
+  it('rejects a block that declares both with DUPLICATE_SUMMARY', () => {
+    expect(() =>
+      defineBlock({ type: 'note', version: 1, schema, summary: () => 'a', component: () => 'b' }),
+    ).toThrowError(expect.objectContaining({ code: 'DUPLICATE_SUMMARY' }));
+  });
+
+  // A JavaScript caller (a remote built against an older registry) reaches the run-time check.
+  it('rejects a summary that is not a function with INVALID_SUMMARY', () => {
+    expect(() =>
+      defineBlock({ type: 'note', version: 1, schema, summary: 'note' as never }),
+    ).toThrowError(expect.objectContaining({ code: 'INVALID_SUMMARY' }));
   });
 });
