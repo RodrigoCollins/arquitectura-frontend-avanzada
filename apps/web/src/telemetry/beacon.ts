@@ -12,7 +12,8 @@ export const MAX_BEACON_BYTES = 32_768;
 /**
  * The browser's exporter: each batch as one JSON body through `send` (`navigator.sendBeacon`),
  * which outlives the page. A body over `maxBytes` is split in halves; a single span over it, or
- * a beacon the browser refuses, throws, and the tracer counts the batch as lost.
+ * a beacon the browser refuses, throws, and the tracer counts the batch as lost (the halves that
+ * left included: the count errs on the side of loss).
  */
 export function beaconExporter(
   send: (body: string) => boolean,
@@ -23,8 +24,16 @@ export function beaconExporter(
     if (body.length > maxBytes) {
       if (spans.length === 1) throw new Error('span larger than a beacon');
       const half = Math.ceil(spans.length / 2);
-      post(spans.slice(0, half));
-      post(spans.slice(half));
+      // Each half goes on its own: a refused half does not hold back the other.
+      const failures = [spans.slice(0, half), spans.slice(half)].flatMap((part) => {
+        try {
+          post(part);
+          return [];
+        } catch (error) {
+          return [error];
+        }
+      });
+      if (failures.length > 0) throw failures[0];
       return;
     }
     if (!send(body)) throw new Error('beacon refused');

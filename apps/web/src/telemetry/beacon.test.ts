@@ -46,4 +46,18 @@ describe('beaconExporter', () => {
     expect(() => beaconExporter(() => false)([span(1)])).toThrow('refused');
     expect(() => beaconExporter(() => true, 10)([span(1)])).toThrow('larger');
   });
+
+  it('sends the other half when one half of a split batch is refused', () => {
+    const sent: number[] = [];
+    let calls = 0;
+    const send = (body: string) => {
+      calls += 1;
+      if (calls === 1) return false;
+      sent.push(JSON.parse(body).length);
+      return true;
+    };
+    const many = Array.from({ length: 4 }, (_, index) => span(index + 1));
+    expect(() => beaconExporter(send, 600)(many)).toThrow('refused');
+    expect(sent.reduce((sum, n) => sum + n, 0)).toBeGreaterThan(0);
+  });
 });
