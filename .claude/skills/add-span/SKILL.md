@@ -1,6 +1,6 @@
 ---
 name: add-span
-description: Adds a span, an event or a recorded error to the page builder's traces (@afa/telemetry, apps/web/src/telemetry) without leaking personal data or breaking the route budgets, following "Adding a span" and "Observability (chapter 15)" in AGENTS.md. Use when asked to trace an interaction, instrument a server call or a model call, record a fallback or an error, or add an attribute to telemetry.
+description: Adds a span, an event or a recorded error to the page builder's traces (@afa/telemetry, apps/web/src/telemetry) without leaking personal data or breaking the route budgets, following "Adding a span" and "Observability" in AGENTS.md. Use when asked to trace an interaction, instrument a server call or a model call, record a fallback or an error, or add an attribute to telemetry.
 ---
 
 # Add a span

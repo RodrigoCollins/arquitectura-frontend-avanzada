@@ -82,6 +82,9 @@ export const GUARDS: Readonly<Record<string, Guard>> = {
   'packages/agent/src/boundaries.contract.test.ts': boundary(
     'the agent core imports nothing, not even a provider SDK, and names no runtime global',
   ),
+  'packages/telemetry/src/boundaries.contract.test.ts': boundary(
+    'the telemetry core imports nothing and names no runtime global: time, ids and export are ports',
+  ),
   'apps/cart-api/src/boundaries.contract.test.ts': boundary(
     'the edge worker imports only the cart domain',
   ),
@@ -183,6 +186,21 @@ export const GUARDS: Readonly<Record<string, Guard>> = {
   },
 
   // Budgets: fitness functions with a ceiling.
+  'apps/web/src/telemetry/telemetry.contract.test.ts': {
+    kind: 'registration',
+    protects:
+      'every server function answers inside its span, the browser trace continues on the server, every fallback is recorded, and nothing outside ATTRIBUTES or from the request is exported',
+    section: 'Observability',
+    // Seen failing by hand (serve without tracedCall); no planted test yet.
+    proof: null,
+  },
+  'apps/web/src/telemetry/telemetry-budget.contract.test.ts': {
+    kind: 'budget',
+    protects:
+      'the browser samples at most one visit in ten, the server at least as often, and the largest span fits one beacon',
+    section: 'Observability',
+    proof: null,
+  },
   'apps/web/src/route-budgets.contract.test.ts': {
     kind: 'budget',
     protects: 'each route ships at most its budget of client code, no data file, no origin',
