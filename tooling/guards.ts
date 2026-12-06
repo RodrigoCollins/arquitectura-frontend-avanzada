@@ -97,6 +97,13 @@ export const GUARDS: Readonly<Record<string, Guard>> = {
     section: 'Client islands',
     proof: 'tooling/client-boundary.test.ts',
   },
+  'apps/web/src/cache/cache.contract.test.ts': {
+    kind: 'boundary',
+    protects:
+      'every cache scope is declared with its key, a shared one reaches no visitor, and only next-cache.ts tags or expires',
+    section: 'Cache tags',
+    proof: 'tooling/cache-scopes.test.ts',
+  },
   'apps/web/src/styles/tokens.contract.test.ts': {
     kind: 'boundary',
     protects: 'the app chooses no colour itself and reads only tokens that exist',
@@ -116,6 +123,13 @@ export const GUARDS: Readonly<Record<string, Guard>> = {
     protects: 'declared dependencies, exports only, no cycles, the layers of architecture.ts',
     section: 'Workspace boundaries',
     proof: 'tooling/workspace-planted.test.ts',
+  },
+  'apps/web/src/cache/invalidations.test.ts': {
+    kind: 'graph',
+    protects:
+      'every tag family a cache scope carries is expired by a declared mutation, or says why not',
+    section: 'Cache tags',
+    proof: 'apps/web/src/cache/invalidations.test.ts',
   },
   'apps/web/src/plugins/bundle.contract.test.ts': {
     kind: 'graph',
@@ -180,6 +194,13 @@ export const GUARDS: Readonly<Record<string, Guard>> = {
     protects: 'the built remote negotiates with its host, carries no React and fits its bytes',
     section: 'Remotes (Module Federation 2)',
     proof: 'packages/federation/src/negotiate.test.ts',
+  },
+  'apps/web/src/performance/performance.contract.test.ts': {
+    kind: 'budget',
+    protects:
+      'every route is static by declaration (ensureStatic) and no block life leaves the App Shell',
+    section: 'Performance budgets',
+    proof: 'tooling/segment-config.test.ts',
   },
   'apps/web/src/page-builder/cache-tags.contract.test.ts': {
     kind: 'budget',

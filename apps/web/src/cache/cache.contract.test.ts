@@ -80,6 +80,9 @@ describe('cache contract', () => {
   });
 
   it('finds no cache scope, and no import of next/cache, outside apps/web', () => {
+    // A guard that reads a folder checks that it found something (AGENTS.md, "Architecture tests").
+    expect(elsewhere.length).toBeGreaterThan(0);
+    expect(found.length).toBeGreaterThan(0);
     expect(
       elsewhere.flatMap(({ file, source }) => [
         ...cacheScopesIn(source, file).map(({ name }) => `${file}#${name}`),
