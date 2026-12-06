@@ -99,3 +99,24 @@ thing.component;
     expect(componentUses(source, '/repo/a.tsx', definitions)).toHaveLength(1);
   });
 });
+
+describe('found by the review of chapter 16', () => {
+  const count = (source: string) =>
+    componentUses(source, '/repo/a.ts', definitions).map(
+      ({ kind, fixable }) => `${kind}${fixable ? '' : '?'}`,
+    );
+
+  it('counts a string key, a computed read, a destructured read and a method signature', () => {
+    expect(
+      count(`const note = defineBlock({ 'component': () => 'a' });
+note['component'];
+const { component } = note;
+interface I { component(): void }
+`),
+    ).toEqual(['config?', 'read?', 'read?', 'type?']);
+  });
+
+  it("renames only a defineBlock called by its own name, never another library's method", () => {
+    expect(rename('other.defineBlock({ component: View });').renamed).toBe(0);
+  });
+});

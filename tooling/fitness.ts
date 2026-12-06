@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { componentUses, definitionsIn } from './block-summary.ts';
 import { GUARDS } from './guards.ts';
@@ -33,14 +33,16 @@ export interface Metric {
 
 const SKIPPED = new Set(['node_modules', '.next', 'dist', '__fixtures__', 'generated']);
 
-/** Every TypeScript module under the roots, tests included, as absolute paths, sorted. */
+/** Every TypeScript module under the roots (or a root that is a module), tests included, sorted. */
 export function modulesUnder(repo: string, roots: readonly string[]): string[] {
   const walk = (dir: string): string[] =>
-    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-      const path = join(dir, entry.name);
-      if (entry.isDirectory()) return SKIPPED.has(entry.name) ? [] : walk(path);
-      return /\.tsx?$/.test(entry.name) && !entry.name.endsWith('.d.ts') ? [path] : [];
-    });
+    !statSync(dir).isDirectory()
+      ? [dir]
+      : readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+          const path = join(dir, entry.name);
+          if (entry.isDirectory()) return SKIPPED.has(entry.name) ? [] : walk(path);
+          return /\.tsx?$/.test(entry.name) && !entry.name.endsWith('.d.ts') ? [path] : [];
+        });
   return roots.flatMap((root) => walk(join(repo, root))).sort();
 }
 

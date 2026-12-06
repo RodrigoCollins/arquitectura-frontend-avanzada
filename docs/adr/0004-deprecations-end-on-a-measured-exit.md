@@ -42,8 +42,10 @@ Every metric names an exit that anyone can check. "In the next major version" is
 
 - A deprecation has an end that a test can see coming: the count reaching 0 is a failure
   (`ratchetFindings` asks for the ratchet to be lowered) that someone has to look at.
-- The finders know no types (TypeScript 7 ships no stable compiler API). They over-count rather
-  than under-count, and list what a person has to judge.
+- The finders know no types (TypeScript 7 ships no stable compiler API). They count every form
+  they can see, the ones they cannot prove included, and list those for a person. They do not see
+  a value passed through a variable, a spread or reflection: in typed code, the compiler finds
+  those once the types contract; in untyped code, only the run-time report does.
 - The types can contract before the run time does: what compiles against this repository moves
   at once, what is deployed moves when its reports stop.
 - `color.select-ink` closes under this rule: 0 uses under `apps/`, so its alias goes.
