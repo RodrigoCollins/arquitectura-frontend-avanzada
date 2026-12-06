@@ -1241,9 +1241,10 @@ edge (`toOtlp`), not a dependency of the browser: its browser SDK bundles to abo
 than a route's budget.
 
 - A trace starts in the browser: `interaction cart.add` (`cartPortOf`, through `Interactions` of
-  `browser-sync.ts`). A push carries mutations of several interactions, so it starts its own
-  trace (`sync.push`) with a link to each interaction it carries, and sends its `traceparent` to
-  the `syncCart` action as a second argument. `serve` runs every server function through
+  `browser-sync.ts`). A push (`sync.push`) continues the trace of the oldest interaction it
+  carries, a retry too, links the other interactions of its batch, and sends its `traceparent`
+  to the `syncCart` action as a second argument. The interaction's sampling decision is the
+  push's and the server's: a trace is whole or absent. `serve` runs every server function through
   `tracedCall` (`server_function <name>`), which continues that trace when the value reads as one.
 - The context is an argument, never ambient state: a browser has no async context
   (`AsyncContext` is a TC39 proposal), and a Server Action's request is the framework's. A
@@ -1262,7 +1263,10 @@ than a route's budget.
   in the trace they belong to. An incident's log line names its trace.
 - The browser samples `BROWSER_SAMPLE_RATE` (0.1) of new traces; a child keeps its parent's
   decision, and every service decides the same for one trace id. The server samples every new
-  trace in development and `AFA_TRACE_SAMPLE_RATE` (default 0.1) in production.
+  trace in development and `AFA_TRACE_SAMPLE_RATE` (default `SERVER_SAMPLE_RATE`, 0.1) in
+  production. A caller's sampled flag is a claim (`remote: true`): the server records the span
+  only if its own rate agrees on the trace id, so its rate is at least the browser's (pinned in
+  `telemetry-budget.contract.test.ts`).
 - Telemetry never changes an answer: an exporter that throws or rejects loses its batch
   (counted in `stats()`), a port that throws gives a span that records nothing, and `tracedCall`
   answers what the server function answers if the tracer itself throws.
@@ -1271,10 +1275,12 @@ than a route's budget.
   the largest span the tracer can make, 30,799 B, fits one), the ingest body (the same 32 KiB)
   and the spans of one request (`MAX_WIRE_SPANS`).
 - The browser's spans leave in beacons (`navigator.sendBeacon`) to `/api/telemetry`, a Route
-  Handler that reads them as untrusted input (`ingestTelemetry`, `spansFrom`: every field checked,
-  the allow-list applied again) and sends them to the server's exporter.
-- The server exports OTLP/JSON to `AFA_OTLP_TRACES_URL` (an http or https URL) or, without it,
-  one `[trace]` line per span.
+  Handler that reads them as untrusted input (`ingestTelemetry`: a `Sec-Fetch-Site` other than
+  `same-origin` is refused; `spansFrom`: every field checked, the allow-list applied again, no
+  server kind, no `server_function` or `incident` name) and queues them in the browsers' relay
+  (`forward`, under the tracer's bounds), exported as `service.name` `afa-browser`.
+- The server exports OTLP/JSON to `AFA_OTLP_TRACES_URL` (an http or https URL without
+  credentials) or, without it, one `[trace <service>]` line per span.
 - No telemetry in `instrumentation-client.ts`: Next.js runs it on every route, outside the route
   graph the budgets measure. The browser's tracer is reached from the root layout's cart, inside
   the budget.
@@ -1349,7 +1355,12 @@ Known gaps, left for later on purpose; do not work around them in a block:
 - Telemetry: spans only. Metrics (a count of resets, of fallbacks per reason) and logs as an
   OpenTelemetry signal would come from the same allow-list; today the backend counts spans.
 - Telemetry: a flush waits on an `unref` timer, so a process that ends (`next build`) drops what
-  is queued; build-time fallbacks keep their log lines.
+  is queued; build-time fallbacks keep their log lines. On a serverless host a timer may never
+  fire: flushing after the response (`after()` of Next.js, `waitUntil`) closes it.
+- Telemetry: no headers for the collector (most hosted ones want an API key); an
+  `AFA_OTLP_TRACES_HEADERS` read on the server would add them.
+- Telemetry: a caller can still choose trace ids the server's rate samples; the rate limiter
+  bounds what that costs.
 - Telemetry: the dev-time check of `slotItems` (a render that returned an async component) logs
   its fallback only; it is not recorded.
 - Telemetry: `quoteCart` and `publishBlock` start their traces on the server; the checkout and the
