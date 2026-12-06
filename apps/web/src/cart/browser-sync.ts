@@ -157,7 +157,8 @@ function transportOf(
           span.addEvent('sync.rejected', { 'afa.outcome': outcome.error.code });
         }
       }
-      // The engine counts it in `resets`; the trace keeps it, sampled or not: the server lost state.
+      // The engine counts it in `resets`; the trace keeps it, sampled or not: the server lost
+      // state.
       if (answer.value.snapshot.version < confirmedVersion()) {
         tracer.record('sync.reset', { parent: span.context });
       }

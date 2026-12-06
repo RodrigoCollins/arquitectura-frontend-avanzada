@@ -28,9 +28,10 @@ async function boundedText(request: Request, max: number): Promise<string | null
 
 /**
  * The browser's spans, received. Anyone can post here, so the request is read as untrusted
- * input: from this origin's pages when the browser says where it came from, at most `MAX_BEACON_BYTES` (a declared length over it is refused before reading, and a
- * stream is cut there), JSON, and each span through `spansFrom` (every field checked, the
- * attributes through the allow-list again). The sink gets what was kept; its failure is not the
+ * input: from this origin's pages when the browser says where it came from, at most
+ * `MAX_BEACON_BYTES` (a declared length over it is refused before reading, and a stream is cut
+ * there), JSON, and each span through `spansFrom` (every field checked, the attributes through
+ * the allow-list again). The sink gets what was kept; its failure is not the
  * browser's problem, which has nothing to retry.
  */
 export async function ingestTelemetry(
