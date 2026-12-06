@@ -137,6 +137,12 @@ export const GUARDS: Readonly<Record<string, Guard>> = {
     section: 'MCP',
     proof: null,
   },
+  'packages/blocks-react/src/views.test.tsx': {
+    kind: 'registration',
+    protects: 'every registered block has a view in exampleViews',
+    section: 'Adding a block',
+    proof: null,
+  },
   'apps/web/src/plugins/plugins.contract.test.ts': {
     kind: 'registration',
     protects: 'every plugin has its folder, its test and a catalog entry',

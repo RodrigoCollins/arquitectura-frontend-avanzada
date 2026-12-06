@@ -1081,12 +1081,16 @@ it protects, the section of this file that states the rule, and its proof: the t
 a violation and shows the guard fails on it (`null` where none does yet).
 `tooling/guards.contract.test.ts` checks the guards as a system:
 
-- every file named as a guard (`*.contract.test.ts`, `*.characterization.test.ts`, a
-  `*contract.ts` suite under `testing/` or `tooling/`) is listed, and every listed one exists;
+- every guard is listed, and every listed one exists: a file named as one
+  (`*.contract.test.ts`, `*.characterization.test.ts`, a `*contract.ts` suite in any folder of
+  `testing/`, `__testing__/` or `tooling/`) or one that writes a `Forgotten: step N` message;
+- every `(AGENTS.md, "<section>")` a message points to is a heading of this file;
 - each section is a heading of this file, and each proof exists;
 - every `Forgotten: step N of "<section>"` that a test writes names a step this file has, every
   one this file quotes is written by some test, and each step quotes only its own message;
-- no guard skips a test (`.skip`, `.todo`, `.skipIf`, `.runIf`, `.only`).
+- no guard skips a test (`.skip`, `.todo`, `.skipIf`, `.runIf`, `.only`, `.fails`, also after
+  `.concurrent`, `.sequential` or `.each`, and across the line breaks the formatter adds). A
+  skip through the test context (`ctx.skip()`) or a computed key (`it['skip']`) is not seen.
 
 Rules:
 

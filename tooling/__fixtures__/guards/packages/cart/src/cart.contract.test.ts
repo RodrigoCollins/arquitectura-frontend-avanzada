@@ -5,3 +5,9 @@ describe('a planted guard', () => {
   it.skip('is switched off', () => expect(1).toBe(2));
   it.todo('is never written');
 });
+
+describe('more ways to switch a guard off', () => {
+  it.concurrent
+    .skip('in parallel', () => {});
+  it.fails('inverted', () => expect(1).toBe(2));
+});

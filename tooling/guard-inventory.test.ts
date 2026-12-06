@@ -7,6 +7,7 @@ import {
   guardFilesUnder,
   headingsOf,
   isGuardFile,
+  sectionReferencesIn,
   skippedTests,
   sourcesUnder,
 } from './guard-inventory';
@@ -55,18 +56,24 @@ describe('the walk over a planted repository', () => {
   it('reads packages, apps and tooling, sorted, and never generated code or fixtures', () => {
     expect(sourcesUnder(planted)).toEqual([
       'apps/web/src/routes.characterization.test.ts',
+      'packages/cart/src/__testing__/stock.contract.ts',
       'packages/cart/src/cart.contract.test.ts',
       'packages/cart/src/cart.ts',
       'packages/cart/src/testing/repository.contract.ts',
+      'packages/cart/src/testing/suites/order.contract.ts',
+      'packages/cart/src/views.test.ts',
       'tooling/layers-contract.ts',
     ]);
   });
 
-  it('finds the guards among them', () => {
+  it('finds the guards among them: by name, in any folder of test support, or by the message they write', () => {
     expect(guardFilesUnder(planted)).toEqual([
       'apps/web/src/routes.characterization.test.ts',
+      'packages/cart/src/__testing__/stock.contract.ts',
       'packages/cart/src/cart.contract.test.ts',
       'packages/cart/src/testing/repository.contract.ts',
+      'packages/cart/src/testing/suites/order.contract.ts',
+      'packages/cart/src/views.test.ts',
       'tooling/layers-contract.ts',
     ]);
   });
@@ -76,6 +83,14 @@ describe('the walk over a planted repository', () => {
       'apps/web/src/routes.characterization.test.ts:3 describe.skipIf',
       'packages/cart/src/cart.contract.test.ts:5 it.skip',
       'packages/cart/src/cart.contract.test.ts:6 it.todo',
+      'packages/cart/src/cart.contract.test.ts:10 it.concurrent.skip',
+      'packages/cart/src/cart.contract.test.ts:12 it.fails',
+    ]);
+  });
+
+  it('reads every section of AGENTS.md a message points to', () => {
+    expect(sectionReferencesIn(planted)).toEqual([
+      { file: 'tooling/layers-contract.ts', section: 'Layers' },
     ]);
   });
 
@@ -86,6 +101,7 @@ describe('the walk over a planted repository', () => {
         section: 'Adding a thing',
         step: 12,
       },
+      { file: 'packages/cart/src/views.test.ts', section: 'Adding a view', step: 6 },
       { file: 'tooling/layers-contract.ts', section: 'Adding a layer', step: 2 },
     ]);
   });
@@ -97,6 +113,7 @@ describe('forgottenInDocs', () => {
       { section: 'Before', step: 1, inSection: '', inStep: 0 },
       { section: 'Adding a thing', step: 12, inSection: 'Adding a thing', inStep: 0 },
       { section: 'Adding a thing', step: 12, inSection: 'Adding a thing', inStep: 12 },
+      { section: 'Adding a thing', step: 9, inSection: 'Adding a thing', inStep: 0 },
     ]);
   });
 

@@ -6,6 +6,7 @@ import {
   forgottenInTests,
   guardFilesUnder,
   headingsOf,
+  sectionReferencesIn,
   skippedTests,
 } from './guard-inventory';
 import { GUARDS } from './guards';
@@ -35,6 +36,15 @@ describe('the guards of the repository', () => {
       Object.entries(GUARDS)
         .filter(([, { section }]) => !headings.includes(section))
         .map(([file, { section }]) => `${file}: "${section}"`),
+    ).toEqual([]);
+  });
+
+  it('points each (AGENTS.md, <section>) of a message at a section that exists', () => {
+    const headings = headingsOf(agents);
+    expect(
+      sectionReferencesIn(repo)
+        .filter(({ section }) => !headings.includes(section))
+        .map(({ file, section }) => `${file}: "${section}"`),
     ).toEqual([]);
   });
 
