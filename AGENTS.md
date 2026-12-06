@@ -1173,16 +1173,17 @@ Known gaps, left for later on purpose; do not work around them in a block:
 - A structured logger and an error tracker for incidents. `reportIncident` writes the redacted
   incident to `console.error`; the classes of an error's `cause` chain are not logged yet, and a
   thrown value that is not an Error (or an Error from another realm) is logged by its type only.
-- Mutation testing: `tooling/workspace-graph.ts` (chapter 8) keeps 77 surviving mutants; the
+- Mutation testing: `tooling/workspace-graph.ts` (chapter 8) keeps 75 surviving mutants; the
   ones chapter 13 met were killed in `core-boundary.ts` and `guard-inventory.ts`, whose remaining
   survivors are equivalent mutants (a default no caller passes, a check repeated by its caller).
   `consumerPactContract` is reported as not covered: Stryker counts no test for code that runs
   while Vitest collects the tests. Stryker 10.1.1 calls `ts.parseConfigFileTextToJson`, which
   TypeScript 7 does not ship; `stryker.config.mjs` names a tsconfig that does not exist so the
   step is skipped.
-- Guards with no proof yet (`proof: null` in `tooling/guards.ts`): the registration contracts of
-  blocks, plugins and cart adapters, the cache tag limits, the token snapshot, the price list
-  suite and the Module Federation characterization.
+- Guards with no proof yet (`proof: null` in `tooling/guards.ts`, ten of them): the registration
+  contracts of blocks, their views, plugins and cart adapters, `.mcp.json`, the cache tag limits,
+  the token and prompt snapshots, the price list suite and the Module Federation
+  characterization. A proof is only checked to exist, not to exercise its guard.
 - Next.js 16.5.0 is published (2026-12-02); the repository stays on 16.4.6, which no advisory
   lists as affected, until the slice that upgrades it.
 
