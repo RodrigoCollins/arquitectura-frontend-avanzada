@@ -1272,7 +1272,7 @@ than a route's budget.
   answers what the server function answers if the tracer itself throws.
 - Everything is bounded: the queue (`maxQueue`), a batch (`maxBatch`), events and links per span,
   the interaction contexts the browser keeps (one outbox), a beacon (`MAX_BEACON_BYTES`, 32 KiB;
-  the largest span the tracer can make, 30,799 B, fits one), the ingest body (the same 32 KiB)
+  the largest span the tracer can make, 31,027 B, fits one), the ingest body (the same 32 KiB)
   and the spans of one request (`MAX_WIRE_SPANS`).
 - The browser's spans leave in beacons (`navigator.sendBeacon`) to `/api/telemetry`, a Route
   Handler that reads them as untrusted input (`ingestTelemetry`: a `Sec-Fetch-Site` other than
