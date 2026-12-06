@@ -12,8 +12,8 @@ import { GUARDS } from './guards';
  */
 const repo = join(import.meta.dirname, '..');
 const ADR_DIR = 'docs/adr';
-// Its planted records are not mentions of real ones.
-const PROOF = 'tooling/adr.test.ts';
+// Their planted records are not mentions of real ones.
+const PLANTED = ['tooling/adr.test.ts', 'tooling/budget-ledger.test.ts'];
 
 const files = readdirSync(join(repo, ADR_DIR))
   .filter((name) => name.endsWith('.md'))
@@ -30,7 +30,7 @@ const markdown = (dir: string): string[] =>
         .map((name) => `${dir}/${name}`)
     : [];
 const mentioned = [
-  ...sourcesUnder(repo).filter((file) => file !== PROOF),
+  ...sourcesUnder(repo).filter((file) => !PLANTED.includes(file)),
   'AGENTS.md',
   'README.md',
   ...markdown('docs'),

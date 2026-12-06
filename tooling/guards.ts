@@ -213,7 +213,7 @@ export const GUARDS: Readonly<Record<string, Guard>> = {
     protects: 'each route ships at most its budget of client code, no data file, no origin',
     section: 'Client budgets',
     proof: 'tooling/route-bundle.test.ts',
-    adrs: ['ADR-0003'],
+    adrs: ['ADR-0003', 'ADR-0006'],
   },
   'apps/reviews-remote/src/build.contract.test.ts': {
     kind: 'budget',

@@ -1056,7 +1056,8 @@ forgot.
 minified, `NODE_ENV` set to `production`, `react`, `react-dom` and `next` external, and each
 `'use server'` module replaced by a stub of its exported names. Then:
 
-- the minified bytes are at most the route's budget in `ROUTE_BUDGETS` (20480 B each since chapter 10, whose
+- the minified bytes are at most the route's budget in `ROUTE_BUDGETS`, the last line of the route in
+  `route-budgets.ledger.ts` (see "Changing a route budget"; 20480 B each since chapter 10, whose
   workspace URL ships on every route; 28672 B for `/` and `/care` since chapter 11, whose cart
   sync ships in the root layout; 17408 B for `/cart` since chapter 13; the framework is outside
   every budget), and the failure names the five heaviest modules;
@@ -1071,13 +1072,35 @@ minified, `NODE_ENV` set to `production`, `react`, `react-dom` and `next` extern
 The bundle is Rolldown's, not the one `next build` makes: the numbers are the app's code under a
 production minifier, comparable between commits, not the bytes a visitor downloads.
 
+## Changing a route budget
+
+A budget changes only by appending a line to `ROUTE_BUDGET_LEDGER`
+(`apps/web/src/route-budgets.ledger.ts`): `ROUTE_BUDGETS` is the last line of each route
+(`budgetsOf` of `tooling/budget-ledger.ts`). Chapter 13's ratchet keeps a budget within
+`MAX_ROOM` of what its route ships, so a raise lands in the change that needs it; the ledger keeps
+the sum of the raises a decision: a budget may drift at most `MAX_DRIFT` (10%) above the last
+budget a record accepted. Each raise of `/` was reasonable, and three of them doubled it.
+
+1. Measure: `npm run measure:routes`, with the change in.
+2. Append a line: `key` (the route), `budget`, `measured` (what it ships with the change),
+   `date`, `owner` (the person who answers for the number) and `reason`. Never edit or insert a
+   line: the ledger is the history. A lower budget needs only the line.
+3. Run `npm test`. Past `MAX_DRIFT`, write a record ("Recording a decision") that accepts the
+   new number or chooses another way (ADR-0006 lists them), cite it as `adr` on the line, and add
+   it to the guard's `adrs`.
+   Forgotten: `Forgotten: step 3 of "Changing a route budget"`, with the drift, the baseline and
+   every budget since it.
+
+Lines marked `backfilled` were written after the fact, from the commit they name: the drift rule
+checks them only where a budget stands now.
+
 ## Adding a route
 
 1. Create `apps/web/src/app/<route>/page.tsx`, rendering its page through `PageRenderer`.
 2. If it enables plugins, its own `plugins.ts` (see "Adding a plugin", step 6).
    Forgotten: the plugin bundle proof fails for a route that reaches a plugin it does not enable.
-3. Give it a budget in `ROUTE_BUDGETS` of `apps/web/src/route-budgets.contract.test.ts`, from
-   `npm run measure:routes` and what the route will add.
+3. Give it its first line in `apps/web/src/route-budgets.ledger.ts` (its budget, from
+   `npm run measure:routes` and what the route will add; see "Changing a route budget").
    Forgotten: `Forgotten: step 3 of "Adding a route"`.
 4. Give it a row in `PERFORMANCE_BUDGETS` of `apps/web/src/performance/budgets.ts` (its
    `ensureStatic` level and its built bytes, from `npm run build && npm run check:shell`) and

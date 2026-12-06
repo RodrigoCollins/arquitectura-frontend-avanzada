@@ -1,28 +1,26 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { parseAdr } from '../../../tooling/adr';
+import { budgetsOf, ledgerFindings } from '../../../tooling/budget-ledger';
 import { slackFindings } from '../../../tooling/budget-ratchet';
 import { bundleClient, islandsOf, urlsIn } from '../../../tooling/route-bundle';
 import { appRoutes, routeGraph } from '../../../tooling/route-graph';
+import { ROUTE_BUDGET_LEDGER } from './route-budgets.ledger';
 
 /**
- * Pinned on purpose: what a route may ship to the browser, in minified bytes of the app's own
- * code (the framework is outside every budget). A budget is a decision, so a new route fails
- * here until it has one, and raising one is a change a reviewer sees.
+ * What a route may ship to the browser, in minified bytes of the app's own code (the framework is
+ * outside every budget): the last line of each route in `route-budgets.ledger.ts`. A budget is a
+ * decision, so a new route fails here until it has one, and a change is a line a reviewer sees,
+ * with the measurement, the owner and the reason.
  */
-const ROUTE_BUDGETS: Readonly<Record<string, number>> = {
-  // 16 KiB until chapter 10. The workspace URL (the codec, its versions and the address-bar
-  // adapters) adds about 9 KB on each route: 20 KiB, with room for one more version.
-  // 28 KiB from chapter 11: the cart sync (the engine and its browser root, in the root layout)
-  // adds about 5.4 KB on each route, / from 19,156 B to 24,529 B; about 4 KB of room is left.
-  // 32 KiB from chapter 15: the browser's tracer, its beacon and the traced push add about 6 KB
-  // on each route, / from 24,529 B to 30,789 B. The OpenTelemetry browser SDK would add 48 KB.
-  '/': 32_768,
-  '/care': 32_768,
-  // The checkout: no workspace URL, no plugins; the cart sync and its island. 20 KiB in
-  // chapter 11; 17 KiB from chapter 13, when the ratchet found 7,012 B of room: it ships 13,468 B.
-  // 20 KiB again from chapter 15: the tracer adds about 6 KB here too, to 19,482 B.
-  '/cart': 20_480,
-};
+const ROUTE_BUDGETS: Readonly<Record<string, number>> = budgetsOf(ROUTE_BUDGET_LEDGER);
+
+/**
+ * How far a budget may drift above the last budget a decision record accepted before the change
+ * needs a record of its own. Each raise of `/` was reasonable, and together they doubled it.
+ */
+const MAX_DRIFT = 0.1;
 
 /**
  * The most room a budget may leave above what its route ships. A budget is a ceiling chosen
@@ -34,6 +32,13 @@ const MAX_ROOM = 6_144;
 const CLIENT_ORIGINS: readonly string[] = [];
 
 const repo = join(import.meta.dirname, '..', '..', '..');
+const ADR_DIR = join(repo, 'docs', 'adr');
+const accepted = new Set(
+  readdirSync(ADR_DIR).flatMap((name) => {
+    const { adr } = parseAdr(name, readFileSync(join(ADR_DIR, name), 'utf8'));
+    return adr?.status === 'accepted' ? [adr.id] : [];
+  }),
+);
 const routes = await Promise.all(
   appRoutes(join(import.meta.dirname, 'app')).map(async ({ route, entries }) => {
     const graph = routeGraph(entries);
@@ -46,7 +51,7 @@ describe('route budgets', () => {
   it('gives every route a budget', () => {
     expect(
       routes.map(({ route }) => route),
-      'Forgotten: step 3 of "Adding a route". Give the route a budget in ROUTE_BUDGETS of apps/web/src/route-budgets.contract.test.ts',
+      'Forgotten: step 3 of "Adding a route". Give the route its first line in apps/web/src/route-budgets.ledger.ts',
     ).toEqual(Object.keys(ROUTE_BUDGETS).sort());
   });
 
@@ -69,7 +74,17 @@ describe('route budgets', () => {
         ROUTE_BUDGETS,
         MAX_ROOM,
       ),
-      'Forgotten: lower the budget in ROUTE_BUDGETS, in its own commit (AGENTS.md, "Client budgets")',
+      'Forgotten: lower the budget with a line in route-budgets.ledger.ts (AGENTS.md, "Changing a route budget")',
+    ).toEqual([]);
+  });
+
+  it('records every change of a budget, and needs a decision for a drift past MAX_DRIFT', () => {
+    expect(
+      ledgerFindings(ROUTE_BUDGET_LEDGER, {
+        maxDrift: MAX_DRIFT,
+        accepted: (id) => accepted.has(id),
+      }),
+      'Forgotten: step 3 of "Changing a route budget"',
     ).toEqual([]);
   });
 

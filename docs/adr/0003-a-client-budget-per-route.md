@@ -27,7 +27,10 @@ decisions). The failure names the five heaviest modules. The first budgets were 
 and `/care`, where the home shipped 9,369 B.
 
 A budget moves in its own commit, with the measurement. From chapter 13 it may leave at most
-`MAX_ROOM` above what the route ships (`tooling/budget-ratchet.ts`).
+`MAX_ROOM` above what the route ships (`tooling/budget-ratchet.ts`). From chapter 16 every
+change is a line of `apps/web/src/route-budgets.ledger.ts`, the budgets are its last lines, and a
+change that leaves a budget more than `MAX_DRIFT` above the last one a record accepted cites a
+record of its own (ADR-0006 is the first).
 
 ## Consequences
 
