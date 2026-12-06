@@ -8,6 +8,10 @@ lang: en
 theme: minima
 plugins:
   - jekyll-seo-tag
+  - jekyll-sitemap
+# Read by jekyll-seo-tag, which writes the Search Console verification meta tag into every head.
+webmaster_verifications:
+  google: EnPEnrX3TPFYiNWAZnYrI4z1HLGElqO54G1AdnbrTGw
 markdown: kramdown
 kramdown:
   input: GFM
