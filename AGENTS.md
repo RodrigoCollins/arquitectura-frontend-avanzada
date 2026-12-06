@@ -1240,8 +1240,8 @@ Rules:
   change. The `*.planted.test.ts` runs happen in a child process, which Stryker's mutants do not
   reach: they prove the suites, not the guards' code.
 - A guard that is wrong is fixed, never skipped: a false positive becomes a planted case that
-  must stay quiet; a rule that changed is an edit of the rule's data (`LAYERS`, a `CoreRule`,
-  `ROUTE_BUDGETS`) in its own commit with the reason.
+  must stay quiet; a rule that changed is an edit of the rule's data (`LAYERS`, a `CoreRule`, a
+  line of `route-budgets.ledger.ts`) in its own commit with the reason, and its decision record.
 
 ## Adding a guard
 
@@ -1254,7 +1254,9 @@ Strict TDD: the planted violation is the first test.
    says what to do, and quote that message in the step of this file it enforces.
    Forgotten (a quoted message no test writes, or the reverse): `guards.contract.test.ts` names
    the step.
-3. List it in `GUARDS` of `tooling/guards.ts`: kind, what it protects, the section here, the proof.
+3. List it in `GUARDS` of `tooling/guards.ts`: kind, what it protects, the section here, the proof,
+   and in `adrs` the record of the decision it holds ("Recording a decision"): a new guard with
+   no record raises `guards-without-adr`, which the ratchet refuses.
    Forgotten: `Forgotten: step 3 of "Adding a guard"`, naming the file.
 4. Run `npm run verify`.
 
@@ -1661,6 +1663,9 @@ Known gaps, left for later on purpose; do not work around them in a block:
   "Performance budgets", as a skill.
 - `.claude/skills/add-span/SKILL.md`: "Adding a span", with "Observability", as a
   skill.
+- `.claude/skills/evolve-api/SKILL.md`: "Evolving an API", with "Decision records", as a skill.
+- `.claude/skills/record-decision/SKILL.md`: "Recording a decision" and "Changing a route
+  budget", as a skill.
 - Planned with its chapter: migrate a block version (its own skill once migrations carry data
   from the CMS).
 

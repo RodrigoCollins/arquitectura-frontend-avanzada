@@ -7,7 +7,8 @@ description: Adds an architecture or contract test (a guard) to this repository,
 
 The golden path is "Adding a guard" in `AGENTS.md`; this skill is its checklist. A guard holds a
 rule of the code base. Weakening one to make a change pass is never the fix: a rule that changed is
-an edit of its data (`LAYERS`, a `CoreRule`, `ROUTE_BUDGETS`) in its own commit, with the reason.
+an edit of its data (`LAYERS`, a `CoreRule`, a line of the budget ledger) in its own commit, with
+the reason and its decision record (`record-decision` skill).
 
 ## Inputs
 
@@ -26,7 +27,8 @@ an edit of its data (`LAYERS`, a `CoreRule`, `ROUTE_BUDGETS`) in its own commit,
    `Forgotten:`, names the step or the rule, and lists what it found (file, line, name) through
    `toEqual([])`. If the guard reads a folder, also check that it found something.
 3. Quote the message in the step of `AGENTS.md` it enforces.
-4. Add its row to `GUARDS` in `tooling/guards.ts`, with the proof of step 1.
+4. Add its row to `GUARDS` in `tooling/guards.ts`, with the proof of step 1 and, in `adrs`, the
+   record of the decision it holds (`record-decision` skill).
 5. Run `npm run mutation` if the check is in `stryker.config.mjs` (add it there if it is not), and
    kill each surviving mutant with a planted case or delete the code it shows to be dead.
 6. Run `npm run verify` until green; delete `apps/web/.next` and `reports/` after.

@@ -15,6 +15,10 @@ export default {
     'tooling/workspace-graph.ts',
     'tooling/guard-inventory.ts',
     'tooling/budget-ratchet.ts',
+    'tooling/ratchet.ts',
+    'tooling/budget-ledger.ts',
+    'tooling/adr.ts',
+    'tooling/review-map.ts',
     'packages/registry/src/testing/consumer-pact.contract.ts',
   ],
   // Stryker rewrites the tsconfig it finds with ts.parseConfigFileTextToJson, which TypeScript 7

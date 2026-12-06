@@ -26,6 +26,7 @@ añade una pieza a este repositorio y no reemplaza lo anterior.
 | 13. Tests de arquitectura y de contrato | `tooling/guards.ts`, el contrato de núcleo compartido, las pruebas plantadas, los pacts del remote y Stryker | Disponible |
 | 14. Rendimiento y caché como arquitectura | `apps/web/src/cache` y `apps/web/src/performance` | Disponible |
 | 15. Observabilidad del frontend | `packages/telemetry` y la traza del carrito en `apps/web/src/telemetry` | Disponible |
+| 16. Evolución sin big bang y liderazgo en la era de los agentes | `docs/adr`, `tooling/fitness.ts`, el libro mayor de presupuestos, `npm run review` y las skills | Disponible |
 
 El resto de los capítulos se suma en el mismo orden que el libro.
 
@@ -369,6 +370,28 @@ Una traza por interacción, del clic al receptor del carrito:
 
 Para añadir un span, sigue "Adding a span" en `AGENTS.md`.
 
+## Capítulo 16: evolución sin big bang y liderazgo en la era de los agentes
+
+El sistema cambia sin reescribirse, y las decisiones quedan donde el código las hace cumplir:
+
+- Decisiones como código: `docs/adr/` guarda los registros de decisión, cada uno con su dueño y
+  las guardas que lo sostienen; cada guarda de `GUARDS` nombra los registros que sostiene, y
+  `tooling/adr.contract.test.ts` exige que las dos listas coincidan.
+- Expand and contract con métrica: el `component` de un bloque pasó a llamarse `summary` en
+  pasos (ampliar, contar, migrar con un codemod, contraer). `tooling/fitness.ts` cuenta lo que
+  queda del camino viejo y `tooling/ratchet.json` solo deja que baje. `npm run fitness` lo lista;
+  `npm run codemod -- block-summary` migra lo que puede probar. Un remote que todavía envía
+  `component` aparece en el log como `[remote-deprecated]`.
+- Presupuestos con historia: cada cambio del presupuesto de una ruta es una línea de
+  `apps/web/src/route-budgets.ledger.ts`, con la medida, el dueño y el motivo; una deriva de más
+  del 10 % sobre la última decisión aceptada exige un registro propio (ADR-0006).
+- Revisión: `npm run review -- origin/main` ordena un cambio como conviene leerlo (decisiones,
+  guardas, código) y `.github/CODEOWNERS` da al dueño la revisión de cada archivo que es una
+  decisión.
+
+Para cambiar una API publicada, sigue "Evolving an API" en `AGENTS.md`; para registrar una
+decisión o mover un presupuesto, "Recording a decision" y "Changing a route budget".
+
 ## Cómo ejecutarlo
 
 Necesitas Node 24 (`.nvmrc`).
@@ -396,9 +419,11 @@ falla con un mensaje `Forgotten:` que nombra el paso olvidado. Los pasos están 
 skills `.claude/skills/add-block/`, `.claude/skills/add-plugin/`, `.claude/skills/add-token/`,
 `.claude/skills/add-server-function/`, `.claude/skills/add-cart-adapter/`,
 `.claude/skills/add-package/`, `.claude/skills/add-remote/`, `.claude/skills/change-url/`,
-`.claude/skills/change-prompt/` y `.claude/skills/add-guard/` describen el camino para añadir un
-bloque, un plugin, un token, una server function, un adaptador del carrito, un paquete, un bloque
-de un remote y una guarda, y para cambiar una URL o un prompt. `.mcp.json` arranca el servidor MCP
+`.claude/skills/change-prompt/`, `.claude/skills/add-guard/`, `.claude/skills/add-cache-scope/`,
+`.claude/skills/add-span/`, `.claude/skills/evolve-api/` y `.claude/skills/record-decision/`
+describen el camino para añadir un bloque, un plugin, un token, una server function, un adaptador
+del carrito, un paquete, un bloque de un remote, una guarda, un ámbito de caché y un span, para
+cambiar una URL, un prompt o una API publicada, y para registrar una decisión. `.mcp.json` arranca el servidor MCP
 del registry para los agentes que trabajan en el repositorio. El capítulo 16 del
 libro explica por qué está organizado así.
 
