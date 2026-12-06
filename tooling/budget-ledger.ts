@@ -1,3 +1,5 @@
+import { isDate } from './adr.ts';
+
 /**
  * The history of a set of budgets, as data: every change of a budget is a line of its ledger, with
  * the number, what was measured, the date, the person who answers for it, the reason and, for a
@@ -47,6 +49,15 @@ export function ledgerFindings(
 ): string[] {
   const { maxDrift, accepted } = options;
   const findings: string[] = [];
+  // Append-only across the whole ledger: a line is never older than the line before it.
+  ledger.forEach((change, index) => {
+    const previous = ledger[index - 1];
+    const at = `${change.key}: the change of ${change.date}`;
+    if (!isDate(change.date)) findings.push(`${at} has a date that is not YYYY-MM-DD`);
+    else if (previous !== undefined && change.date < previous.date) {
+      findings.push(`${at} comes after one of ${previous.date}: append, never insert`);
+    }
+  });
   const keys = [...new Set(ledger.map(({ key }) => key))];
   for (const key of keys) {
     const history = ledger.filter((change) => change.key === key);
@@ -54,7 +65,6 @@ export function ledgerFindings(
     let since: number[] = [];
     history.forEach((change, index) => {
       const at = `${key}: the change of ${change.date}`;
-      const previous = history[index - 1];
       if (!(Number.isSafeInteger(change.budget) && change.budget > 0)) {
         findings.push(`${at} has a budget of ${change.budget} B, not a positive whole number`);
       }
@@ -65,9 +75,6 @@ export function ledgerFindings(
         findings.push(`${at} has no owner: a person who answers for the number`);
       }
       if (change.reason.trim() === '') findings.push(`${at} has no reason`);
-      if (previous !== undefined && change.date < previous.date) {
-        findings.push(`${at} comes after one of ${previous.date}: append, never insert`);
-      }
       if (!(change.measured <= change.budget)) {
         if (isBytes(change.measured) && Number.isSafeInteger(change.budget)) {
           findings.push(
@@ -83,7 +90,7 @@ export function ledgerFindings(
         }
         // One finding for one cause: the record, not the drift it was meant to accept.
         findings.push(
-          `${key}: ${change.budget} B on ${change.date} cites ${change.adr}, which is not an accepted record in docs/adr/`,
+          `${key}: ${change.budget} B on ${change.date} cites ${change.adr}, which is not an accepted record that holds these budgets`,
         );
         since.push(change.budget);
         return;

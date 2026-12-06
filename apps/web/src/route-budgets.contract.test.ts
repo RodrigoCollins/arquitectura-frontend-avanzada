@@ -33,11 +33,16 @@ const CLIENT_ORIGINS: readonly string[] = [];
 
 const repo = join(import.meta.dirname, '..', '..', '..');
 const ADR_DIR = join(repo, 'docs', 'adr');
+// A line may cite only an accepted record that this guard holds: a record about anything else
+// (the workspace layers, say) does not accept a budget.
+const BUDGET_GUARD = 'apps/web/src/route-budgets.contract.test.ts';
 const accepted = new Set(
-  readdirSync(ADR_DIR).flatMap((name) => {
-    const { adr } = parseAdr(name, readFileSync(join(ADR_DIR, name), 'utf8'));
-    return adr?.status === 'accepted' ? [adr.id] : [];
-  }),
+  readdirSync(ADR_DIR)
+    .filter((name) => name.endsWith('.md'))
+    .flatMap((name) => {
+      const { adr } = parseAdr(name, readFileSync(join(ADR_DIR, name), 'utf8'));
+      return adr?.status === 'accepted' && adr.guards.includes(BUDGET_GUARD) ? [adr.id] : [];
+    }),
 );
 const routes = await Promise.all(
   appRoutes(join(import.meta.dirname, 'app')).map(async ({ route, entries }) => {

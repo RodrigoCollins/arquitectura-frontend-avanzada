@@ -188,6 +188,7 @@ describe('adrFindings, planted', () => {
       'ADR-0001: status "approved" is not one of proposed, accepted, superseded',
       'ADR-0001: date "2026-13-45" is not YYYY-MM-DD',
       'ADR-0001: no owner: a decision someone answers for',
+      'tooling/adr.contract.test.ts links ADR-0001, which is approved: a guard holds accepted decisions only',
     ]);
   });
 
@@ -275,6 +276,64 @@ describe('parseAdr, planted', () => {
     ]);
     expect(parseAdr('a.md', 'x\n---\nid: ADR-0001\n---\n').issues).toEqual([
       'a.md: no front matter between --- lines',
+    ]);
+  });
+});
+
+describe('found by the review of chapter 16', () => {
+  const at = (file: string, fields: string) => parsed(file, record(fields));
+  const links = { 'tooling/adr.contract.test.ts': ['ADR-0001'] };
+
+  it('reads a record with CRLF line endings', () => {
+    expect(
+      parseAdr('docs/adr/0001-x.md', record(ACCEPTED).replaceAll('\n', '\r\n')).issues,
+    ).toEqual([]);
+  });
+
+  it('names a field written twice', () => {
+    expect(parseAdr('a.md', record(`${ACCEPTED}\nowner: Ana`)).issues).toEqual([
+      'a.md: the field "owner" is written twice',
+    ]);
+  });
+
+  it('refuses a day that does not exist', () => {
+    const bad = at('docs/adr/0001-x.md', ACCEPTED.replace('2026-12-05', '2026-02-31'));
+    expect(adrFindings({ adrs: [bad], links, mentions: [], exists })).toEqual([
+      'ADR-0001: date "2026-02-31" is not YYYY-MM-DD',
+    ]);
+  });
+
+  it('names a duplicate id as one', () => {
+    const twin = at('docs/adr/0001-twin.md', ACCEPTED);
+    expect(adrFindings({ adrs: [one, twin], links, mentions: [], exists })[0]).toBe(
+      'ADR-0001 is the id of two records: docs/adr/0001-record-decisions.md, docs/adr/0001-twin.md',
+    );
+  });
+
+  it('fails a guard that links a proposed record: a guard holds decisions in force', () => {
+    const proposed = at(
+      'docs/adr/0001-record-decisions.md',
+      ACCEPTED.replace('status: accepted', 'status: proposed'),
+    );
+    expect(adrFindings({ adrs: [proposed], links, mentions: [], exists })).toEqual([
+      'tooling/adr.contract.test.ts links ADR-0001, which is proposed: a guard holds accepted decisions only',
+    ]);
+  });
+
+  it('fails a record that supersedes one still in force', () => {
+    const two = at(
+      'docs/adr/0002-next.md',
+      ACCEPTED.replace('ADR-0001', 'ADR-0002').concat('\nsupersedes: ADR-0001'),
+    );
+    expect(
+      adrFindings({
+        adrs: [one, two],
+        links: { 'tooling/adr.contract.test.ts': ['ADR-0001', 'ADR-0002'] },
+        mentions: [],
+        exists,
+      }),
+    ).toEqual([
+      'ADR-0002 supersedes ADR-0001, which is not superseded by it: mark ADR-0001 status: superseded, superseded-by: ADR-0002',
     ]);
   });
 });

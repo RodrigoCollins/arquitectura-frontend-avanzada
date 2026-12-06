@@ -53,7 +53,7 @@ const ID = /^ADR-(\d{4})$/;
  * exactly it, and names what it cannot read.
  */
 export function parseAdr(file: string, text: string): { adr: Adr | null; issues: string[] } {
-  const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text);
+  const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text.replaceAll('\r\n', '\n'));
   if (match === null) return { adr: null, issues: [`${file}: no front matter between --- lines`] };
   const [, front = '', body = ''] = match;
   const fields = new Map<string, string>();
@@ -73,6 +73,7 @@ export function parseAdr(file: string, text: string): { adr: Adr | null; issues:
     }
     const [, key = '', value = ''] = pair;
     if (!FIELDS.has(key)) issues.push(`${file}: unknown field "${key}"`);
+    if (fields.has(key)) issues.push(`${file}: the field "${key}" is written twice`);
     inGuards = key === 'guards';
     fields.set(key, value.trim());
   }
@@ -105,8 +106,12 @@ export function mentionsIn(file: string, text: string): Mention[] {
     );
 }
 
-const isDate = (date: string) =>
-  /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(`${date}T00:00:00Z`));
+/** A real day, `YYYY-MM-DD`: `2026-02-31` parses, as 3 March, and is refused. */
+export const isDate = (date: string): boolean => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  const time = Date.parse(`${date}T00:00:00Z`);
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === date;
+};
 
 /**
  * What is wrong with the records, their guards and the mentions of them, in the words of what to
@@ -122,7 +127,13 @@ export function adrFindings(input: {
   const byId = new Map(adrs.map((adr) => [adr.id, adr]));
   const findings: string[] = [];
   const sorted = [...adrs].sort((a, b) => a.id.localeCompare(b.id));
-  sorted.forEach((adr, index) => {
+  for (const [id, twins] of Map.groupBy(sorted, (adr) => adr.id)) {
+    if (twins.length > 1) {
+      findings.push(`${id} is the id of two records: ${twins.map(({ file }) => file).join(', ')}`);
+    }
+  }
+  const unique = sorted.filter((adr, index) => sorted[index - 1]?.id !== adr.id);
+  unique.forEach((adr, index) => {
     const number = ID.exec(adr.id)?.[1];
     if (number === undefined) {
       findings.push(`${adr.file}: id "${adr.id}" is not ADR-NNNN`);
@@ -168,6 +179,14 @@ export function adrFindings(input: {
         );
       }
     }
+    if (adr.supersedes !== null) {
+      const old = byId.get(adr.supersedes);
+      if (old?.status !== 'superseded' || old.supersededBy !== adr.id) {
+        findings.push(
+          `${adr.id} supersedes ${adr.supersedes}, which is not superseded by it: mark ${adr.supersedes} status: superseded, superseded-by: ${adr.id}`,
+        );
+      }
+    }
     if (adr.status === 'superseded') {
       const next = adr.supersededBy === null ? undefined : byId.get(adr.supersededBy);
       if (next?.supersedes !== adr.id) {
@@ -185,6 +204,10 @@ export function adrFindings(input: {
       } else if (adr.status === 'superseded') {
         findings.push(
           `${guard} links ${id}, which is superseded by ${adr.supersededBy}: link the record in force`,
+        );
+      } else if (adr.status !== 'accepted') {
+        findings.push(
+          `${guard} links ${id}, which is ${adr.status}: a guard holds accepted decisions only`,
         );
       } else if (!adr.guards.includes(guard)) {
         findings.push(

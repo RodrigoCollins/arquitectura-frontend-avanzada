@@ -63,7 +63,7 @@ describe('ledgerFindings', () => {
     expect(
       findings([change({}), change({ budget: 32_768, date: '2026-12-05', adr: 'ADR-0042' })]),
     ).toEqual([
-      '/: 32768 B on 2026-12-05 cites ADR-0042, which is not an accepted record in docs/adr/',
+      '/: 32768 B on 2026-12-05 cites ADR-0042, which is not an accepted record that holds these budgets',
     ]);
   });
 
@@ -82,9 +82,9 @@ describe('ledgerFindings', () => {
         change({ budget: 17_000, measured: 18_000, date: '2026-12-03', owner: ' ', reason: '' }),
       ]),
     ).toEqual([
+      '/: the change of 2026-12-03 comes after one of 2026-12-04: append, never insert',
       '/: the change of 2026-12-03 has no owner: a person who answers for the number',
       '/: the change of 2026-12-03 has no reason',
-      '/: the change of 2026-12-03 comes after one of 2026-12-04: append, never insert',
       '/: the change of 2026-12-03 measured 18000 B, over its own budget of 17000 B',
     ]);
   });
@@ -155,6 +155,19 @@ describe('ledgerFindings', () => {
       '/: the change of 2026-12-03 has a budget of 0 B, not a positive whole number',
       '/: the change of 2026-12-03 measured 0.5 B, not a whole number',
       '/: the change of 2026-12-03 has no reason',
+    ]);
+  });
+
+  it('refuses a date that is no day, and a line older than the line before it, of any route', () => {
+    expect(
+      findings([
+        change({ date: '2026-12-04' }),
+        change({ key: '/cart', budget: 20_480, date: '2026-12-03' }),
+        change({ key: '/cart', budget: 20_480, date: 'tomorrow' }),
+      ]),
+    ).toEqual([
+      '/cart: the change of 2026-12-03 comes after one of 2026-12-04: append, never insert',
+      '/cart: the change of tomorrow has a date that is not YYYY-MM-DD',
     ]);
   });
 });
