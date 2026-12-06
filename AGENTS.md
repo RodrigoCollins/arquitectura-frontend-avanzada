@@ -1044,8 +1044,6 @@ Known gaps, left for later on purpose; do not work around them in a block:
 - MCP: the server keeps no state between calls, so `maxBlocks` and `maxCalls` (limits of a draft)
   do not apply over MCP: each call is admitted alone. It writes nothing, so a host that calls a
   block tool a thousand times gets a thousand validated blocks back and nothing else.
-- Generative UI: `.env.example` does not list `ANTHROPIC_API_KEY` yet; the live evals read it
-  from the environment.
 - Generative UI: no prompt caching, no streaming (`generateText` per step) and no traces of the
   model calls yet; the step traces of `AgentRun` are what chapter 15 sends.
 - MCP: the registry server speaks stdio only. Served over HTTP it needs authorization (the MCP
