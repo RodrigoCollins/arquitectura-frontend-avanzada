@@ -1,6 +1,8 @@
 import type { Budget, ModelPort, Price } from '@afa/agent';
 import { createAnthropic } from '@ai-sdk/anthropic';
+import { serverTracer } from '../telemetry/server-telemetry';
 import { aiSdkModel } from './ai-sdk-model';
+import { tracedModel } from './traced-model';
 
 /**
  * The one module that names a provider. Model ids, prices, timeouts and budgets live here; the
@@ -36,7 +38,10 @@ export const BUDGETS = {
   },
 } as const satisfies Readonly<Record<string, Budget>>;
 
-/** The live model of a role. The key is read on the server, from the environment it is given. */
+/**
+ * The live model of a role, traced. The key is read on the server, from the environment it is
+ * given.
+ */
 export function liveModel(
   role: ModelRole,
   env: Readonly<Record<string, string | undefined>>,
@@ -46,5 +51,9 @@ export function liveModel(
     throw new Error('ANTHROPIC_API_KEY is not set: the live evals need a provider key');
   }
   const model = MODELS[role];
-  return aiSdkModel(createAnthropic({ apiKey })(model.id), { timeoutMs: model.stepTimeoutMs });
+  const live = aiSdkModel(createAnthropic({ apiKey })(model.id), {
+    timeoutMs: model.stepTimeoutMs,
+  });
+  // Every live call is a span of the server's trace, with its tokens and cost (chapter 15).
+  return tracedModel(live, { tracer: serverTracer, provider: model.provider, price: model.price });
 }

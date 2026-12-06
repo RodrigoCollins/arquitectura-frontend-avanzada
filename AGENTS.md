@@ -1287,6 +1287,9 @@ than a route's budget.
 - A model call goes through `traceModelCall` (`chat <model>`, the `gen_ai.*` attributes, tokens,
   `afa.gen_ai.cost_micros` from a price the caller passes). The prompt and the answer have no
   attribute to go to.
+  The agent's `ModelPort` gets it through `tracedModel` (`apps/web/src/ai/traced-model.ts`), a
+  decorator `liveModel` applies with the price of `provider.ts`; `traced-model.test.ts` runs
+  `composePageWithAgent` through it and finds the run unchanged.
 - `telemetry.contract.test.ts` runs every server function, the traced push and every fallback
   reporter against an in-memory exporter; `telemetry-budget.contract.test.ts` pins the sample rate
   and the largest span.
@@ -1328,8 +1331,10 @@ Known gaps, left for later on purpose; do not work around them in a block:
 - MCP: the server keeps no state between calls, so `maxBlocks` and `maxCalls` (limits of a draft)
   do not apply over MCP: each call is admitted alone. It writes nothing, so a host that calls a
   block tool a thousand times gets a thousand validated blocks back and nothing else.
-- Generative UI: no prompt caching, no streaming (`generateText` per step) and no traces of the
-  model calls yet; the step traces of `AgentRun` are what chapter 15 sends.
+- Generative UI: no prompt caching and no streaming (`generateText` per step). The live model is
+  traced (`tracedModel`, chapter 15: a `chat <model>` span per call, with tokens and cost), but a
+  run has no parent span yet: `composePageWithAgent` runs in the evals only, and the request that
+  will run it (a server function) passes its span's context as `parent`.
 - MCP: the registry server speaks stdio only. Served over HTTP it needs authorization (the MCP
   spec's OAuth profile) and the same rate limit as the server functions.
 - MCP: the preview app shows each admitted block as its tag and its text summary (`component`
