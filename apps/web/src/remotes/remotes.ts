@@ -43,8 +43,15 @@ async function compose(): Promise<PageFederation> {
       loaded: await loadRemote(name, folderOf(name), host),
     })),
   );
-  const { registrations, views, unavailable } = composeRemotes(appRegistry.types, loaded);
+  const { registrations, views, unavailable, deprecated } = composeRemotes(
+    appRegistry.types,
+    loaded,
+  );
   for (const { name, detail } of unavailable) reportRemoteUnavailable(name, detail);
+  // What a deprecation's telemetry counts: the callers this repository cannot search (ADR-0004).
+  for (const { name, detail } of deprecated) {
+    console.warn('[remote-deprecated]', name, detail);
+  }
   return {
     registry: federateRegistry(appRegistry, registrations, { onFallback: reportFallback }),
     views,

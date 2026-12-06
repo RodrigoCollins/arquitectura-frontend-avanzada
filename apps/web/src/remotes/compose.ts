@@ -1,4 +1,9 @@
-import { admitRemoteBlocks, type RemoteRegistration, type Result } from '@afa/registry';
+import {
+  admitRemoteBlocks,
+  deprecatedFieldsOf,
+  type RemoteRegistration,
+  type Result,
+} from '@afa/registry';
 import type { ReactNode } from 'react';
 import type { LoadedRemote } from './load-remote';
 
@@ -43,6 +48,11 @@ export interface Composition {
   readonly views: ReadonlyMap<string, RemoteView>;
   /** The remotes the page builder runs without, and why: one log line each. */
   readonly unavailable: readonly { readonly name: string; readonly detail: string }[];
+  /**
+   * Each deprecated field an admitted remote still sends: one log line each. The callers of a
+   * deprecated API that no search of this repository finds (ADR-0004).
+   */
+  readonly deprecated: readonly { readonly name: string; readonly detail: string }[];
 }
 
 /**
@@ -56,6 +66,7 @@ export function composeRemotes(
 ): Composition {
   const views = new Map<string, RemoteView>();
   const unavailable: { name: string; detail: string }[] = [];
+  const deprecated: { name: string; detail: string }[] = [];
   const registrations = remotes.map(({ name, loaded }): RemoteRegistration => {
     const refuse = (detail: string): RemoteRegistration => {
       unavailable.push({ name, detail });
@@ -68,7 +79,11 @@ export function composeRemotes(
     const remoteViews = admitRemoteViews(name, loaded.module, types);
     if (!remoteViews.ok) return refuse(remoteViews.error);
     for (const [type, view] of remoteViews.value) views.set(type, view);
+    for (const { type, version, field, replacement } of blocks.value.flatMap(deprecatedFieldsOf)) {
+      const detail = `${type}@${version} sends ${field}; rename it to ${replacement} (ADR-0004)`;
+      deprecated.push({ name, detail });
+    }
     return { name, state: { status: 'ready', definitions: blocks.value } };
   });
-  return { registrations, views, unavailable };
+  return { registrations, views, unavailable, deprecated };
 }

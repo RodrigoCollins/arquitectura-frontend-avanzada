@@ -39,6 +39,28 @@ describe('admitRemoteViews', () => {
 });
 
 describe('composeRemotes', () => {
+  it('names each deprecated field a ready remote still sends, for the log', () => {
+    const old = defineBlock({ ...summary, component: () => 'old' } as never);
+    const composed = composeRemotes(
+      ['hero'],
+      [
+        {
+          name: 'reviews',
+          loaded: {
+            status: 'ready',
+            module: { blocks: [old], views: { 'reviews-summary': View } },
+          },
+        },
+      ],
+    );
+    expect(composed.deprecated).toEqual([
+      {
+        name: 'reviews',
+        detail: 'reviews-summary@1 sends component; rename it to summary (ADR-0004)',
+      },
+    ]);
+  });
+
   it('registers a ready remote with its blocks, and its views by type', () => {
     const composed = composeRemotes(
       ['hero'],

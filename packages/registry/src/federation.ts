@@ -89,7 +89,12 @@ function refusalOf(error: unknown): string {
 function fieldsOf(value: unknown, where: string): Record<string, unknown> {
   if (!isRecord(value)) throw new Refused(`${where} is not an object`);
   const fields: Record<string, unknown> = {};
-  for (const key of ['type', 'version', 'schema', 'description', 'migrate', 'load', 'cache']) {
+  const keys = [
+    ...['type', 'version', 'schema', 'description', 'summary', 'migrate', 'load', 'cache'],
+    // Deprecated (ADR-0004), still read: a remote built against an older registry sends it.
+    'component',
+  ];
+  for (const key of keys) {
     const field = readField(value, key);
     // Never the message: what a remote's getter throws may quote a token, and this goes to a log.
     if (!field.ok) throw new Refused(`reading ${where} threw`);
@@ -148,13 +153,30 @@ function schemaOf(schema: unknown): AnyBlockDefinition['schema'] | null {
 }
 
 /**
+ * The summary a remote declares, called as the host calls a schema's `validate`: its own function,
+ * never a method of its object, and its answer read as text. A deprecated `component` goes to
+ * `defineBlock` as it is, so the copy keeps it and `deprecatedFieldsOf` can name it; it wins over
+ * a summary, which a registry of the expand step derives from it. A summary that is not a
+ * function goes through too, and `defineBlock` refuses it with INVALID_SUMMARY.
+ */
+function textOf(summary: unknown, component: unknown): Record<string, unknown> {
+  if (component !== undefined) return { component };
+  if (summary === undefined) return {};
+  if (typeof summary !== 'function') return { summary };
+  return { summary: (props: unknown) => String(Reflect.apply(summary, undefined, [props])) };
+}
+
+/**
  * A copy of one definition and of every version it migrates from, checked by `defineBlock` from
  * the oldest up: a remote block meets the rules of a local one, and the host keeps what it read.
  */
 function copyOf(remote: string, value: unknown, where: string, depth = 0): AnyBlockDefinition {
   if (depth >= MAX_CHAIN)
     throw new Refused(`${where} migrates through more than ${MAX_CHAIN} versions`);
-  const { type, version, schema, description, migrate, load, cache } = fieldsOf(value, where);
+  const { type, version, schema, description, summary, component, migrate, load, cache } = fieldsOf(
+    value,
+    where,
+  );
   if (typeof type !== 'string' || !type.startsWith(namespaceOf(remote))) {
     throw new Refused(
       `${where} has type ${JSON.stringify(type)}, outside its namespace ${remote}-*`,
@@ -186,6 +208,7 @@ function copyOf(remote: string, value: unknown, where: string, depth = 0): AnyBl
       version: version as number,
       schema: standard as never,
       description,
+      ...textOf(summary, component),
       ...(from === undefined ? {} : { migrate: from as never }),
     });
   } catch (error) {

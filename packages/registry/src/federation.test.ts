@@ -6,7 +6,7 @@ import {
   isRemoteBlock,
   MAX_REMOTE_BLOCKS,
 } from './federation';
-import { defineBlock, FALLBACK_TYPE, type FallbackBlock } from './index';
+import { defineBlock, deprecatedFieldsOf, FALLBACK_TYPE, type FallbackBlock } from './index';
 import { createRegistry } from './registry';
 import { toToolDefinitions } from './tool-definition';
 
@@ -49,6 +49,37 @@ describe('admitRemoteBlocks', () => {
     expect(block?.version).toBe(2);
     expect(block?.migrate?.from.version).toBe(1);
     expect(Object.isFrozen(block)).toBe(true);
+  });
+
+  it("admits a remote block's summary, its own function", () => {
+    const result = admitted([{ ...summaryV1, summary: () => '4.5 stars' }]);
+    expect(result.ok && result.value[0]?.summary?.({ average: 4.5 } as never)).toBe('4.5 stars');
+    expect(result.ok && deprecatedFieldsOf(result.value[0] as never)).toEqual([]);
+  });
+
+  // A remote is deployed on its own: one built against an older registry still sends component.
+  it('admits a deprecated component as the summary, and keeps it visible as deprecated', () => {
+    // As a registry of the expand step defines it: the component and the summary derived from it.
+    const remote = defineBlock({
+      type: 'reviews-summary',
+      version: 1,
+      schema: summaryV1.schema,
+      description: 'The average rating.',
+      component: () => 4.5,
+    });
+    expect(remote.summary).toBeTypeOf('function');
+    const result = admitted([remote]);
+    expect(result.ok && result.value[0]?.summary?.({ average: 4.5 } as never)).toBe('4.5');
+    expect(result.ok && deprecatedFieldsOf(result.value[0] as never)).toEqual([
+      { type: 'reviews-summary', version: 1, field: 'component', replacement: 'summary' },
+    ]);
+  });
+
+  it("refuses a summary that is not a function, in the host's words", () => {
+    const result = admitted([{ ...summaryV1, summary: '<b>stars</b>' }]);
+    expect(result.ok ? '' : result.error).toBe(
+      'remote reviews: INVALID_SUMMARY: "reviews-summary" v1 has a summary that is not a function.',
+    );
   });
 
   it('keeps its own copy: a remote that changes its export later changes nothing admitted', () => {
