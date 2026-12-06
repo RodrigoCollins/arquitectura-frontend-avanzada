@@ -148,6 +148,21 @@ describe('summary, and the deprecated component (ADR-0005)', () => {
     ]);
   });
 
+  it('rejects a component that is not a function with INVALID_SUMMARY', () => {
+    expect(() => untyped({ type: 'note', version: 1, schema, component: 42 })).toThrowError(
+      expect.objectContaining({ code: 'INVALID_SUMMARY' }),
+    );
+  });
+
+  it('names no deprecated field for a key written as undefined', () => {
+    expect(
+      deprecatedFieldsOf({
+        ...defineBlock({ type: 'note', version: 1, schema }),
+        component: undefined,
+      } as never),
+    ).toEqual([]);
+  });
+
   it('rejects a block that declares both with DUPLICATE_SUMMARY', () => {
     expect(() =>
       untyped({ type: 'note', version: 1, schema, summary: () => 'a', component: () => 'b' }),

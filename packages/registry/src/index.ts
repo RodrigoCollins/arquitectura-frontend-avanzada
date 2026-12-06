@@ -27,6 +27,7 @@ export {
   federateRegistry,
   isRemoteBlock,
   MAX_REMOTE_BLOCKS,
+  MAX_SUMMARY_LENGTH,
   type RemoteBlock,
   type RemoteRegistration,
   type RemoteState,

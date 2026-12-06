@@ -106,6 +106,21 @@ describe('the registry as an MCP server', () => {
     expect(result.structuredContent).toMatchObject({ tag: 'note@1', summary: 'Note: Hi' });
   });
 
+  it('shows the type when a summary throws: the preview never fails the call', async () => {
+    const note = defineBlock({
+      type: 'note',
+      version: 1,
+      schema: heroSchema,
+      description: 'A short note.',
+      summary: () => {
+        throw new Error('broken');
+      },
+    });
+    const client = await connected(createRegistry([note]));
+    const result = await client.callTool({ name: 'block_note', arguments: { title: 'Hi' } });
+    expect(result.structuredContent).toMatchObject({ tag: 'note@1', summary: 'note' });
+  });
+
   it('refuses invalid props with the field paths, never the input', async () => {
     const client = await connected();
     const result = await client.callTool({

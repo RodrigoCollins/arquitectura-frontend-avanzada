@@ -251,7 +251,8 @@ export function defineBlock<
     );
   }
   const summary = summaryOf(config.summary, component);
-  if (summary !== undefined && typeof summary !== 'function') {
+  const written = component === undefined ? summary : component;
+  if (written !== undefined && typeof written !== 'function') {
     throw new BlockDefinitionError(
       'INVALID_SUMMARY',
       `"${config.type}" v${config.version} has a summary that is not a function.`,
@@ -288,7 +289,10 @@ export function deprecatedFieldsOf(definition: AnyBlockDefinition): DeprecatedFi
   const found: DeprecatedField[] = [];
   for (let current: AnyBlockDefinition | undefined = definition; current !== undefined; ) {
     for (const [field, replacement] of Object.entries(DEPRECATED_FIELDS)) {
-      if (Object.hasOwn(current, field)) {
+      if (
+        Object.hasOwn(current, field) &&
+        current[field as keyof AnyBlockDefinition] !== undefined
+      ) {
         found.push({
           type: current.type,
           version: current.version,

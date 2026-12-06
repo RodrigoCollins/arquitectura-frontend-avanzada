@@ -152,18 +152,37 @@ function schemaOf(schema: unknown): AnyBlockDefinition['schema'] | null {
   } as AnyBlockDefinition['schema'];
 }
 
+/** The most characters of a remote block's summary the host keeps: it reaches a model (MCP). */
+export const MAX_SUMMARY_LENGTH = 200;
+
 /**
- * The summary a remote declares, called as the host calls a schema's `validate`: its own function,
- * never a method of its object, and its answer read as text. A deprecated `component` goes to
- * `defineBlock` as it is, so the copy keeps it and `deprecatedFieldsOf` can name it; it wins over
- * a summary, which a registry of the expand step derives from it. A summary that is not a
- * function goes through too, and `defineBlock` refuses it with INVALID_SUMMARY.
+ * A remote's summary, or its deprecated `component`, is the remote's code, run by the host when a
+ * preview or a log reads it. The host calls it as a plain function (no `this`) and reads its
+ * answer as text: a throw, or a summary's answer that is not a string, is an empty summary (a
+ * component's answer is turned into text, as it always was), and a long one is cut at
+ * `MAX_SUMMARY_LENGTH`. A `component` goes to `defineBlock` under its own name, so the
+ * copy keeps it and `deprecatedFieldsOf` names it; it wins over a summary, which a registry of the
+ * expand step derived from it. Anything that is not a function goes through as it came, and
+ * `defineBlock` refuses it with INVALID_SUMMARY.
  */
 function textOf(summary: unknown, component: unknown): Record<string, unknown> {
-  if (component !== undefined) return { component };
-  if (summary === undefined) return {};
-  if (typeof summary !== 'function') return { summary };
-  return { summary: (props: unknown) => String(Reflect.apply(summary, undefined, [props])) };
+  const field = component !== undefined ? 'component' : 'summary';
+  const written = component !== undefined ? component : summary;
+  if (written === undefined) return {};
+  if (typeof written !== 'function') return { [field]: written };
+  const bounded = (props: unknown): string => {
+    try {
+      const text: unknown = Reflect.apply(written, undefined, [props]);
+      // A component returned anything (it was typed `unknown`), and was always read as text.
+      if (typeof text === 'string' || field === 'component') {
+        return String(text).slice(0, MAX_SUMMARY_LENGTH);
+      }
+      return '';
+    } catch {
+      return '';
+    }
+  };
+  return { [field]: bounded };
 }
 
 /**

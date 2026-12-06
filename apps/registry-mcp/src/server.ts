@@ -123,7 +123,13 @@ export function createRegistryServer<D extends AnyBlockDefinition>(
         const block = admitted.value;
         const definition = registry.definitions.find(({ type }) => type === block.type);
         // The props were just admitted by this definition's schema: they are its summary's input.
-        const summary = definition?.summary?.(block.props as never) ?? block.type;
+        // A summary that throws or answers nothing shows the block's type instead.
+        let summary = block.type;
+        try {
+          summary = definition?.summary?.(block.props as never) || block.type;
+        } catch {
+          // The preview is a side channel: a broken summary never fails the tool call.
+        }
         const structuredContent = { block, tag: `${block.type}@${block.version}`, summary };
         return {
           content: [{ type: 'text' as const, text: JSON.stringify(structuredContent) }],

@@ -5,6 +5,7 @@ import {
   federateRegistry,
   isRemoteBlock,
   MAX_REMOTE_BLOCKS,
+  MAX_SUMMARY_LENGTH,
 } from './federation';
 import { defineBlock, deprecatedFieldsOf, FALLBACK_TYPE, type FallbackBlock } from './index';
 import { createRegistry } from './registry';
@@ -73,6 +74,26 @@ describe('admitRemoteBlocks', () => {
     expect(result.ok && deprecatedFieldsOf(result.value[0] as never)).toEqual([
       { type: 'reviews-summary', version: 1, field: 'component', replacement: 'summary' },
     ]);
+  });
+
+  // A remote's summary is its code, run by the host: its answer is read as text, bounded.
+  it('reads a remote summary that throws, answers no text or answers too much, as bounded text', () => {
+    const [thrower, number, long] = [
+      () => {
+        throw new Error('db password');
+      },
+      () => 4.5,
+      () => 'x'.repeat(10_000),
+    ].map((summary) => {
+      const result = admitted([{ ...summaryV1, summary }]);
+      return result.ok ? result.value[0]?.summary?.({ average: 4 } as never) : 'refused';
+    });
+    expect([thrower, number, long?.length]).toEqual(['', '', MAX_SUMMARY_LENGTH]);
+  });
+
+  it('refuses a component that is not a function, as a local block would', () => {
+    const result = admitted([{ ...summaryV1, component: 42 }]);
+    expect(result.ok ? '' : result.error).toContain('INVALID_SUMMARY');
   });
 
   it("refuses a summary that is not a function, in the host's words", () => {
