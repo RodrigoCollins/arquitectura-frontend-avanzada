@@ -1311,6 +1311,39 @@ from `@afa/telemetry/testing`.
    for a domain answer. Use `tracer.record` for what must be kept whatever the sampling.
 4. If the browser makes it, run `npm run measure:routes` (the tracer ships in every route) and
    `npm run verify`: `telemetry.contract.test.ts` holds every exported field to the list.
+## Decision records
+
+Every decision a guard holds has a record in `docs/adr/` (`NNNN-<slug>.md`, numbered from 0001
+with no gap): a front matter with `id`, `title`, `status` (`proposed`, `accepted`,
+`superseded`), `date`, `owner` (a person: who to ask, and who can say no), `guards`, and
+`supersedes` or `superseded-by`; then the sections Context, Decision and Consequences. A guard's
+row in `GUARDS` names the records it holds (`adrs`). `tooling/adr.contract.test.ts` holds the two
+to each other:
+
+- an accepted record names at least one guard, each exists, is in `GUARDS` and links it back; a
+  decision nothing holds stays `proposed`;
+- a guard links only records in force: when one is superseded, its links move to its successor,
+  which says `supersedes:`;
+- every `ADR-NNNN` mentioned in the code, `AGENTS.md`, `README.md`, `docs/` or a skill exists.
+
+Most guards are older than their records. `guards-without-adr` in `tooling/fitness.ts` counts
+them and the ratchet lets the count only go down: a new guard comes with its record, and an old
+one gets its record when someone next changes its rule. A record is never edited to say
+something else: a new one supersedes it.
+
+## Recording a decision
+
+1. Write `docs/adr/<next number>-<slug>.md` with the front matter and the three sections. The
+   context says what forces the decision, with numbers; the decision says the rule; the
+   consequences say what it costs and what it leaves open.
+2. Name the guards that hold it in `guards:`, and add the record's id to their `adrs` in
+   `GUARDS` (`tooling/guards.ts`). A new guard follows "Adding a guard" first.
+3. Run `npm test`.
+   Forgotten: `Forgotten: step 3 of "Recording a decision"`, naming the record or the guard
+   that does not name the other.
+4. A record that replaces another says `supersedes: ADR-NNNN`; the old one becomes
+   `status: superseded` with `superseded-by:`, and its guards move their links. Its text stays.
+
 ## Evolving an API
 
 A published API (an export of a package, a field of `defineBlock`, a token, a format that is
@@ -1318,8 +1351,8 @@ stored or linked) changes by expand and contract, never in one commit: some of i
 out of reach of a search (a remote built against an older version, a stored block, a link), and
 they move when they move. A codemod moves the callers here; telemetry finds the others.
 
-1. Expand: add the new path beside the old one, test first, and mark the old one `@deprecated`
-   with its replacement. Both work. A caller outside the repository that uses the old path is
+1. Expand: record the decision ("Recording a decision"), then add the new path beside the old
+   one, test first, and mark the old one `@deprecated` with its replacement and the record. Both work. A caller outside the repository that uses the old path is
    reported when it does (`[remote-deprecated]` for a remote, from `deprecatedFieldsOf`).
 2. Count what is left: a metric in `METRICS` of `tooling/fitness.ts`, with the old path, its exit
    (a fact anyone can check: no use here, then no run-time report for 30 days; never "in the

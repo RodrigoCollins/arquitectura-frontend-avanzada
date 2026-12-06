@@ -39,6 +39,12 @@ export interface Guard {
   /** The `## ` section of AGENTS.md that states the rule. */
   readonly section: string;
   readonly proof: string | null;
+  /**
+   * The decision records it holds (`docs/adr/`), each of which names it back
+   * (`adr.contract.test.ts`). Absent for a guard older than its record: `guards-without-adr` in
+   * `tooling/fitness.ts` counts them, and the count only goes down.
+   */
+  readonly adrs?: readonly string[];
 }
 
 const CORE = 'tooling/core-boundary.test.ts';
@@ -126,6 +132,7 @@ export const GUARDS: Readonly<Record<string, Guard>> = {
     protects: 'declared dependencies, exports only, no cycles, the layers of architecture.ts',
     section: 'Workspace boundaries',
     proof: 'tooling/workspace-planted.test.ts',
+    adrs: ['ADR-0002'],
   },
   'apps/web/src/cache/invalidations.test.ts': {
     kind: 'graph',
@@ -206,6 +213,7 @@ export const GUARDS: Readonly<Record<string, Guard>> = {
     protects: 'each route ships at most its budget of client code, no data file, no origin',
     section: 'Client budgets',
     proof: 'tooling/route-bundle.test.ts',
+    adrs: ['ADR-0003'],
   },
   'apps/reviews-remote/src/build.contract.test.ts': {
     kind: 'budget',
@@ -317,5 +325,13 @@ export const GUARDS: Readonly<Record<string, Guard>> = {
     protects: 'each count of an old path in tooling/ratchet.json goes down, never up',
     section: 'Evolving an API',
     proof: 'tooling/ratchet.test.ts',
+    adrs: ['ADR-0004', 'ADR-0005'],
+  },
+  'tooling/adr.contract.test.ts': {
+    kind: 'meta',
+    protects: 'each decision record names the guards that hold it, and each of them links it back',
+    section: 'Decision records',
+    proof: 'tooling/adr.test.ts',
+    adrs: ['ADR-0001'],
   },
 };

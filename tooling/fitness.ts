@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { buildTokens, deprecationsOf, findDeprecatedUses, sourceFiles } from '@afa/tokens/compiler';
 import { componentUses, definitionsIn } from './block-summary.ts';
+import { GUARDS } from './guards.ts';
 
 /**
  * Migration fitness: for each migration in flight, how much of the old path is left, counted in
@@ -108,7 +109,18 @@ const tokenSelectInk: Metric = {
   },
 };
 
-export const METRICS: readonly Metric[] = [blockComponent, tokenSelectInk];
+const guardsWithoutAdr: Metric = {
+  id: 'guards-without-adr',
+  adr: 'ADR-0001',
+  what: 'guards of GUARDS that link no decision record',
+  exit: 'every guard links the record of the decision it holds',
+  uses: () =>
+    Object.entries(GUARDS)
+      .filter(([, { adrs }]) => adrs === undefined || adrs.length === 0)
+      .map(([file, { section }]) => ({ file, line: 1, detail: `no record ("${section}")` })),
+};
+
+export const METRICS: readonly Metric[] = [blockComponent, tokenSelectInk, guardsWithoutAdr];
 
 /** Every metric's count, by id. */
 export function measure(
