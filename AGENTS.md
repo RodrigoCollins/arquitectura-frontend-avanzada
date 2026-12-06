@@ -1056,11 +1056,10 @@ forgot.
 minified, `NODE_ENV` set to `production`, `react`, `react-dom` and `next` external, and each
 `'use server'` module replaced by a stub of its exported names. Then:
 
-- the minified bytes are at most the route's budget in `ROUTE_BUDGETS`, the last line of the route in
-  `route-budgets.ledger.ts` (see "Changing a route budget"; 20480 B each since chapter 10, whose
-  workspace URL ships on every route; 28672 B for `/` and `/care` since chapter 11, whose cart
-  sync ships in the root layout; 17408 B for `/cart` since chapter 13; the framework is outside
-  every budget), and the failure names the five heaviest modules;
+- the minified bytes are at most the route's budget in `ROUTE_BUDGETS`, the last line of the
+  route in `route-budgets.ledger.ts` (see "Changing a route budget": 32768 B for `/` and `/care`,
+  accepted by ADR-0006, and 20480 B for `/cart`; the framework is outside every budget), and the
+  failure names the five heaviest modules;
 - the budget is at most `MAX_ROOM` (6144 B) above what the route ships: a ratchet
   (`slackFindings` of `tooling/budget-ratchet.ts`). When the code shrinks, the test names the
   lower budget to write (what it ships plus half the room, in whole KiB), in its own commit;
@@ -1355,8 +1354,9 @@ to each other:
 
 Most guards are older than their records. `guards-without-adr` in `tooling/fitness.ts` counts
 them and the ratchet lets the count only go down: a new guard comes with its record, and an old
-one gets its record when someone next changes its rule. A record is never edited to say
-something else: a new one supersedes it.
+one gets its record when someone next changes its rule. A record on `main` is never edited to
+say something else: a new one supersedes it (`npm run review` lists a record a change edits or
+deletes; no test can, since it would need the history).
 
 ## Recording a decision
 
@@ -1404,11 +1404,14 @@ way.
 The same review for a person's change and an agent's. The guards and the tests check the code;
 the review is for what they cannot check (ADR-0007).
 
-1. Run `npm run review -- origin/main`: the change as a reviewer should read it, decisions first
-   (`DECISIONS` of `tooling/review-map.ts`), then the guards it touches, then the code, and how
-   each count of `tooling/ratchet.json` moved.
-2. A decision file (a record, `LAYERS`, `GUARDS`, the ratchet, a budget, a threshold, this file,
-   a skill, `.github/`) is reviewed by its owner, `.github/CODEOWNERS`; a new one goes in both
+1. Run `npm run review -- origin/main`: the branch since its merge base, untracked files
+   included, as a reviewer should read it: decisions first (`DECISIONS` of
+   `tooling/review-map.ts`), then the guards and their code under `tooling/`, then the rest; the
+   decision records it edits or deletes; and how each count of `tooling/ratchet.json` moved
+   (one that went up, or a metric removed before 0, is flagged).
+2. A decision file (a record, `LAYERS`, `GUARDS`, the ratchet and the metrics, a budget, a
+   threshold, this file, a skill, `.github/`) is reviewed by its owner (`OWNER`) through
+   `.github/CODEOWNERS`, whose last line for each path names the owner; a new one goes in both
    lists.
    Forgotten: `Forgotten: step 2 of "Reviewing a change"`, naming the path.
 3. A guard that changes in the same change as the code it guards is where a rule gets bent to
@@ -1553,9 +1556,15 @@ Known gaps, left for later on purpose; do not work around them in a block:
   are static, chosen by a media query. A page that sets `data-theme="dark"` on a light system
   keeps the light browser chrome. A theme control would also update that meta tag.
 - The run-time half of ADR-0005: `defineBlock` and `admitRemoteBlocks` still read a `component`
-  from a caller without types (a remote built against an older registry). Its exit is 30 days
-  with no `[remote-deprecated]` line in a running deployment, and this repository has none; then
-  the reading, `DEPRECATED_FIELDS`, the keepers and the `block-component` metric go together.
+  from a caller without types (a remote built against an older registry). Its exit is 30 days in
+  which no composition of a deployment logs `[remote-deprecated]`, and this repository has no
+  deployment. The line is written once per composition (once per server process), so it has to be
+  counted per process start where the logs are kept; a counter or a trace event would read
+  better. Then the reading, `DEPRECATED_FIELDS`, the keepers and the `block-component` metric go
+  together.
+- The budget ledger is append-only by rule, not by test: a test sees only the file as it is, so an
+  edited or deleted line, a `measured` that was never measured and the lines of a removed route
+  are the review's to catch (`npm run review` shows the ledger under Decisions).
 - The rest of DTCG 2025.10: composite types (typography, shadow, border, transition, gradient,
   stroke style, cubic Bézier), colour spaces other than `srgb` (OKLCH, Display P3), `$ref` JSON
   Pointers inside a value, `$extends` and `$root` (`UNSUPPORTED_FEATURE`), and inline sets or

@@ -11,11 +11,15 @@ export interface Decision {
   readonly what: string;
 }
 
+/** The person who reviews every decision. */
+export const OWNER = '@RodrigoCollins';
+
 export const DECISIONS: readonly Decision[] = [
   { path: 'docs/adr/', what: 'decision records' },
   { path: 'tooling/architecture.ts', what: 'the layers of the workspace' },
   { path: 'tooling/guards.ts', what: 'the guards, and the decisions each holds' },
   { path: 'tooling/ratchet.json', what: 'what is left of each migration' },
+  { path: 'tooling/fitness.ts', what: 'each migration: its exit and its keepers' },
   { path: 'apps/web/src/route-budgets.ledger.ts', what: 'the client budget of each route' },
   { path: 'apps/web/src/performance/budgets.ts', what: 'the built shell budget of each route' },
   { path: 'apps/web/src/ai/evals/eval-case.ts', what: 'the eval thresholds' },
@@ -51,28 +55,62 @@ export function ratchetMoves(
   return ids.flatMap((id) => {
     const [was, is] = [before[id], after[id]];
     if (was === undefined) return [`${id}: new, at ${is}`];
-    if (is === undefined) return [`${id}: removed (its migration ended)`];
+    if (is === undefined) {
+      return [
+        was === 0
+          ? `${id}: removed at 0 (its migration ended)`
+          : `${id}: removed at ${was}, not at 0: a migration ends at 0; ask why`,
+      ];
+    }
     if (was === is) return [];
     return [`${id}: ${was} -> ${is}${is > was ? ', UP: a ratchet only goes down; ask why' : ''}`];
   });
 }
 
-/** What `.github/CODEOWNERS` and `DECISIONS` disagree on: each decision has an owner's line. */
-export function codeownersFindings(codeowners: string, decisions: readonly Decision[]): string[] {
-  const owned = codeowners
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line !== '' && !line.startsWith('#'))
-    .map((line) => (line.split(/\s+/)[0] ?? '').replace(/^\//, ''));
+/**
+ * What `.github/CODEOWNERS` and `DECISIONS` disagree on: each decision's line names the owner
+ * (the last line for a path wins, as GitHub reads it), and no other path is owned.
+ */
+export function codeownersFindings(
+  codeowners: string,
+  decisions: readonly Decision[],
+  owner: string,
+): string[] {
+  const owners = new Map<string, string[]>();
+  for (const line of codeowners.split('\n')) {
+    const [path, ...names] = line.trim().split(/\s+/);
+    if (path === undefined || path === '' || path.startsWith('#')) continue;
+    owners.set(path.replace(/^\//, ''), names);
+  }
   return [
-    ...decisions
-      .filter(({ path }) => !owned.includes(path))
-      .map(({ path }) => `${path} is a decision and has no line in .github/CODEOWNERS`),
-    ...owned
+    ...decisions.flatMap(({ path }) => {
+      const names = owners.get(path);
+      if (names === undefined)
+        return [`${path} is a decision and has no line in .github/CODEOWNERS`];
+      return names.includes(owner)
+        ? []
+        : [
+            `${path} is not reviewed by ${owner} in .github/CODEOWNERS (the last line for a path wins)`,
+          ];
+    }),
+    ...[...owners.keys()]
       .filter((path) => !decisions.some((decision) => decision.path === path))
       .map(
         (path) =>
           `${path} is owned in .github/CODEOWNERS and is not a decision of DECISIONS (tooling/review-map.ts)`,
       ),
   ];
+}
+
+/**
+ * The decision records a change edits or deletes, from `git diff --name-status`. A record on the
+ * base branch is history: a new decision supersedes it, and its text stays as it was.
+ */
+export function editedRecords(
+  changes: readonly { readonly status: string; readonly file: string }[],
+): string[] {
+  return changes
+    .filter(({ status, file }) => file.startsWith('docs/adr/') && /^[MDR]/.test(status))
+    .map(({ status, file }) => `${file} (${status.startsWith('D') ? 'deleted' : 'edited'})`)
+    .sort();
 }

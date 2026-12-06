@@ -12,7 +12,7 @@ guards:
 
 ## Context
 
-By chapter 15 the repository holds more than thirty guards (`GUARDS` in `tooling/guards.ts`):
+By chapter 15 the repository holds more than forty guards (`GUARDS` in `tooling/guards.ts`):
 tests whose subject is the code base. Each says what it protects, and AGENTS.md says how to
 follow the rule. Neither says why the rule exists, who decided it, what was weighed against it,
 or when it should be revisited. That lived in commit messages and in the book: a reader, a new
@@ -37,10 +37,10 @@ A record is never rewritten to say something else: a new decision supersedes it.
 
 ## Consequences
 
-- Changing a rule's data (`LAYERS`, a `CoreRule`, `ROUTE_BUDGETS`) now has a place for the why,
+- Changing a rule's data (`LAYERS`, a `CoreRule`, a route budget) now has a place for the why,
   and the reviewer has a file to read. The commit still carries the measurement.
-- Most guards predate this record and link no decision. Writing thirty records in a day would
-  produce thirty summaries of commit messages. The two decisions that guard the most code
+- Most guards predate this record and link no decision. Writing forty records in a day would
+  produce forty summaries of commit messages. The two decisions that guard the most code
   (ADR-0002, ADR-0003) are written first, and the count of guards with no record is a metric of
   `tooling/fitness.ts` (`guards-without-adr`), held by the ratchet: it may only go down, so a new
   guard links a record, and an old one gets its record when someone next changes its rule.

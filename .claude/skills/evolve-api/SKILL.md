@@ -8,7 +8,7 @@ description: Changes a published API of this repository (an export of a package,
 The golden path is "Evolving an API" in `AGENTS.md`; this skill is its checklist. A published API
 never changes in one commit: expand, count, migrate, contract. `block-component` (the
 `component` of a block definition, ADR-0005) is the worked example: read its commits with
-`git log --oneline -- tooling/fitness.ts`.
+`git log --oneline -- packages/registry/src/define-block.ts tooling/ratchet.json`.
 
 ## Inputs
 

@@ -6,6 +6,7 @@
 /tooling/architecture.ts @RodrigoCollins
 /tooling/guards.ts @RodrigoCollins
 /tooling/ratchet.json @RodrigoCollins
+/tooling/fitness.ts @RodrigoCollins
 /apps/web/src/route-budgets.ledger.ts @RodrigoCollins
 /apps/web/src/performance/budgets.ts @RodrigoCollins
 /apps/web/src/ai/evals/eval-case.ts @RodrigoCollins

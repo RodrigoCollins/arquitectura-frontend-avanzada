@@ -34,7 +34,7 @@ reason in the message, and a record that supersedes this one when the shape chan
 ## Consequences
 
 - A new package fails the contract until it has a row: placing it is a question for a person.
-- The cores (registry, plugins, server-functions, tokens, cart, federation, url-state, sync and
-  agent) can be taken by any app or runtime: none of them imports another workspace package.
+- The cores (registry, plugins, server-functions, tokens, cart, federation, url-state, sync,
+  agent and, from chapter 15, telemetry) can be taken by any app or runtime: none of them imports another workspace package.
 - The layers say what may depend on what, not why a package belongs to its layer. That is in
   each package's `boundaries.contract.test.ts` (AGENTS.md, "Core boundaries").

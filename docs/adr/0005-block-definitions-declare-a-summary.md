@@ -36,7 +36,10 @@ The field is `summary: (props) => string`, migrated by expand and contract (ADR-
 - Count: `block-component` in `tooling/fitness.ts`; migrate with
   `npm run codemod -- block-summary`.
 - Contract, in two steps: the types drop `component` when the count is 0; `defineBlock` and
-  `admitRemoteBlocks` stop reading it after 30 days with no `[remote-deprecated]` line.
+  `admitRemoteBlocks` stop reading it after 30 days in which no composition of a deployment
+  logs `[remote-deprecated]`. A composition is built once per server process, so a process that
+  lives 30 days logs once: the line has to be counted where the logs are kept, per process
+  start, or the exit cannot be read.
 
 ## Consequences
 

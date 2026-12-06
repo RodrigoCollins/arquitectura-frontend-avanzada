@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { codeownersFindings, DECISIONS } from './review-map';
+import { codeownersFindings, DECISIONS, OWNER } from './review-map';
 
 /**
  * The files that are decisions, and the owner who reviews them: `DECISIONS` and
@@ -22,7 +22,11 @@ describe('the decisions and their owner', () => {
 
   it('gives each decision a line in CODEOWNERS, and owns nothing else', () => {
     expect(
-      codeownersFindings(readFileSync(join(repo, '.github', 'CODEOWNERS'), 'utf8'), DECISIONS),
+      codeownersFindings(
+        readFileSync(join(repo, '.github', 'CODEOWNERS'), 'utf8'),
+        DECISIONS,
+        OWNER,
+      ),
       'Forgotten: step 2 of "Reviewing a change". A decision and its owner are listed together',
     ).toEqual([]);
   });

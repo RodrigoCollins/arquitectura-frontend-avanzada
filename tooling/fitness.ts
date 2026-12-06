@@ -72,7 +72,7 @@ const blockComponent: Metric = {
   id: 'block-component',
   adr: 'ADR-0005',
   what: 'the component of a block definition, renamed to summary',
-  exit: 'no use here; then no [remote-deprecated] line for 30 days, when defineBlock and admitRemoteBlocks stop reading component',
+  exit: 'no use here; then 30 days in which no composition of a deployment logs [remote-deprecated], when defineBlock and admitRemoteBlocks stop reading component',
   uses(repo) {
     const files = blockComponentModules(repo, ['packages', 'apps']);
     const modules = files.map((file) => ({ file, source: readFileSync(file, 'utf8') }));

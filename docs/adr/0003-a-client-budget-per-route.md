@@ -20,17 +20,18 @@ each reasonable on its own.
 
 ## Decision
 
-`ROUTE_BUDGETS` in `apps/web/src/route-budgets.contract.test.ts` gives every route a ceiling:
+`apps/web/src/route-budgets.contract.test.ts` gives every route a ceiling (`ROUTE_BUDGETS`):
 the `'use client'` modules its layouts and page reach, bundled by Rolldown, minified for
 production, with React and Next.js outside (they move with the framework, not with the team's
 decisions). The failure names the five heaviest modules. The first budgets were 16,384 B for `/`
 and `/care`, where the home shipped 9,369 B.
 
-A budget moves in its own commit, with the measurement. From chapter 13 it may leave at most
-`MAX_ROOM` above what the route ships (`tooling/budget-ratchet.ts`). From chapter 16 every
-change is a line of `apps/web/src/route-budgets.ledger.ts`, the budgets are its last lines, and a
-change that leaves a budget more than `MAX_DRIFT` above the last one a record accepted cites a
-record of its own (ADR-0006 is the first).
+A budget moves with its measurement and its reason. Chapter 8 asked for its own commit; from
+chapter 13 a budget may leave at most `MAX_ROOM` above what the route ships
+(`tooling/budget-ratchet.ts`), so a raise lands in the change that needs it. From chapter 16
+every change is a line of `apps/web/src/route-budgets.ledger.ts`, the budgets are its last lines,
+and a change that leaves a budget more than `MAX_DRIFT` above the last one a record accepted
+cites a record of its own (ADR-0006 is the first).
 
 ## Consequences
 
