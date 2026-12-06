@@ -32,7 +32,7 @@ describe('reviewMap: what a change asks of its reviewer', () => {
 
 describe('ratchetMoves', () => {
   it('names each count that moved, and flags the one that went up', () => {
-    expect(ratchetMoves({ a: 8, b: 40, c: 0 }, { a: 1, b: 41, d: 2 })).toEqual([
+    expect(ratchetMoves({ a: 8, b: 40, c: 0, e: 3 }, { a: 1, b: 41, d: 2, e: 3 })).toEqual([
       'a: 8 -> 1',
       'b: 40 -> 41, UP: a ratchet only goes down; ask why',
       'c: removed (its migration ended)',

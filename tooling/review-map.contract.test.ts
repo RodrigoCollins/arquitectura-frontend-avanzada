@@ -10,6 +10,10 @@ import { codeownersFindings, DECISIONS } from './review-map';
 const repo = join(import.meta.dirname, '..');
 
 describe('the decisions and their owner', () => {
+  it('says what each decision is: the review map prints it', () => {
+    expect(DECISIONS.filter(({ what }) => what.trim() === '').map(({ path }) => path)).toEqual([]);
+  });
+
   it('names only paths that exist', () => {
     expect(
       DECISIONS.filter(({ path }) => !existsSync(join(repo, path))).map(({ path }) => path),

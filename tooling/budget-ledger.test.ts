@@ -95,4 +95,66 @@ describe('ledgerFindings', () => {
       '/: the change of 2026-12-03 measured -1 B, not a whole number',
     ]);
   });
+
+  it('measures each route against its own baseline, whatever another route holds', () => {
+    expect(
+      findings([
+        change({}),
+        change({ key: '/cart', budget: 40_960, adr: undefined }),
+        change({ key: '/cart', budget: 40_960, adr: undefined, date: '2026-12-04' }),
+      ]),
+    ).toEqual([]);
+  });
+
+  it('takes the first line as the baseline when no record is cited, and says so', () => {
+    expect(
+      findings([
+        change({ key: '/cart', budget: 20_480, adr: undefined }),
+        change({ key: '/cart', budget: 23_000, adr: undefined }),
+      ]),
+    ).toEqual([
+      '/cart: 23000 B on 2026-12-03 is 12% above 20480 B, the budget its first line accepted (2026-12-03): 20480 -> 23000. A budget drifts at most 10% from its last decision. Write a record that accepts the new number and cite it in this change, or move code out (AGENTS.md, "Changing a route budget")',
+    ]);
+  });
+
+  it('allows a budget exactly at the drift, and a measurement exactly at the budget or at 0', () => {
+    expect(
+      ledgerFindings(
+        [
+          change({}),
+          change({ budget: 20_480, measured: 20_480, adr: undefined }),
+          change({ budget: 20_480, measured: 0, adr: undefined }),
+        ],
+        { maxDrift: 0.25, accepted },
+      ),
+    ).toEqual([]);
+  });
+
+  it('checks a line that is not backfilled even when a later line is lower', () => {
+    expect(
+      findings([
+        change({}),
+        change({ budget: 28_672, adr: undefined }),
+        change({ budget: 16_384, adr: undefined }),
+      ]),
+    ).toHaveLength(1);
+  });
+
+  it('keeps the history going through a line whose record is not accepted', () => {
+    expect(
+      findings([
+        change({}),
+        change({ budget: 32_768, adr: 'ADR-0042' }),
+        change({ budget: 33_000, adr: undefined }),
+      ])[1],
+    ).toContain('16384 -> 32768 -> 33000.');
+  });
+
+  it('refuses a budget of 0, a measurement of 0.5 and a reason of spaces', () => {
+    expect(findings([change({ budget: 0, measured: 0.5, reason: '  ' })])).toEqual([
+      '/: the change of 2026-12-03 has a budget of 0 B, not a positive whole number',
+      '/: the change of 2026-12-03 measured 0.5 B, not a whole number',
+      '/: the change of 2026-12-03 has no reason',
+    ]);
+  });
 });

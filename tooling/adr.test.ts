@@ -170,3 +170,111 @@ describe('mentionsIn', () => {
     ]);
   });
 });
+
+describe('adrFindings, planted', () => {
+  const at = (file: string, fields: string, body?: string) => parsed(file, record(fields, body));
+  const links = { 'tooling/adr.contract.test.ts': ['ADR-0001'] };
+
+  it('names a record with no title, an unknown status, no owner or a date that is no day', () => {
+    const bad = at(
+      'docs/adr/0001-record-decisions.md',
+      ACCEPTED.replace('title: Record decisions next to their guards', 'title:')
+        .replace('status: accepted', 'status: approved')
+        .replace('owner: Rodrigo Collins', 'owner:')
+        .replace('2026-12-05', '2026-13-45'),
+    );
+    expect(adrFindings({ adrs: [bad], links, mentions: [], exists })).toEqual([
+      'ADR-0001: no title',
+      'ADR-0001: status "approved" is not one of proposed, accepted, superseded',
+      'ADR-0001: date "2026-13-45" is not YYYY-MM-DD',
+      'ADR-0001: no owner: a decision someone answers for',
+    ]);
+  });
+
+  it('names an id that is not ADR-NNNN, and a date with more around it', () => {
+    const bad = at('docs/adr/0001-x.md', ACCEPTED.replace('id: ADR-0001', 'id: ADR-1'));
+    expect(adrFindings({ adrs: [bad], links: {}, mentions: [], exists })).toEqual([
+      'docs/adr/0001-x.md: id "ADR-1" is not ADR-NNNN',
+    ]);
+    for (const date of ['x2026-12-05', '2026-12-05x']) {
+      const dated = at('docs/adr/0001-x.md', ACCEPTED.replace('2026-12-05', date));
+      expect(adrFindings({ adrs: [dated], links, mentions: [], exists })).toEqual([
+        `ADR-0001: date "${date}" is not YYYY-MM-DD`,
+      ]);
+    }
+    const long = at('docs/adr/0001-x.md', ACCEPTED.replace('id: ADR-0001', 'id: ADR-00012'));
+    expect(adrFindings({ adrs: [long], links: {}, mentions: [], exists })[0]).toBe(
+      'docs/adr/0001-x.md: id "ADR-00012" is not ADR-NNNN',
+    );
+  });
+
+  it('lets a proposed record name no guard', () => {
+    const proposed = at(
+      'docs/adr/0001-record-decisions.md',
+      ACCEPTED.replace('status: accepted', 'status: proposed').replace(/guards:\n.*$/s, 'guards:'),
+    );
+    expect(adrFindings({ adrs: [proposed], links: {}, mentions: [], exists })).toEqual([]);
+  });
+
+  it('reports in a stable order: records by id, guards by path', () => {
+    const two = at('docs/adr/0002-b.md', ACCEPTED.replace('ADR-0001', 'ADR-0002'));
+    expect(
+      adrFindings({
+        adrs: [two, one],
+        links: { 'z.test.ts': ['ADR-0009'], 'a.test.ts': ['ADR-0008'] },
+        mentions: [],
+        exists,
+      }),
+    ).toEqual([
+      'ADR-0001 names tooling/adr.contract.test.ts, which is not a guard of GUARDS (tooling/guards.ts)',
+      'ADR-0002 names tooling/adr.contract.test.ts, which is not a guard of GUARDS (tooling/guards.ts)',
+      'a.test.ts links ADR-0008, which does not exist',
+      'z.test.ts links ADR-0009, which does not exist',
+    ]);
+  });
+
+  it('fails a superseded record that names no successor', () => {
+    const old = at(
+      'docs/adr/0001-record-decisions.md',
+      ACCEPTED.replace('status: accepted', 'status: superseded'),
+    );
+    expect(adrFindings({ adrs: [old], links: {}, mentions: [], exists })).toEqual([
+      'ADR-0001 is superseded by nothing, which does not exist or does not say supersedes: ADR-0001',
+    ]);
+  });
+});
+
+describe('parseAdr, planted', () => {
+  it('trims values and guards, and reads only headings that start a line', () => {
+    const adr = parsed(
+      'docs/adr/0001-x.md',
+      record(
+        ACCEPTED.replace(
+          'title: Record decisions next to their guards',
+          'title:  Spaced  ',
+        ).replace('  - tooling/adr.contract.test.ts', '  - tooling/adr.contract.test.ts  '),
+        'Text ## Decision inside a line.\n\n## Context\n',
+      ),
+    );
+    expect([adr.title, adr.guards, adr.sections]).toEqual([
+      'Spaced',
+      ['tooling/adr.contract.test.ts'],
+      ['Context'],
+    ]);
+  });
+
+  it('cannot read a list item before any field, a line that is no field, or text before the front matter', () => {
+    expect(parseAdr('a.md', '---\n  - x\nid: ADR-0001\n---\n').issues).toEqual([
+      'a.md: cannot read the line "  - x"',
+    ]);
+    expect(parseAdr('a.md', '---\nguards:\nowner: Ana\n  - x\n---\n').issues).toEqual([
+      'a.md: cannot read the line "  - x"',
+    ]);
+    expect(parseAdr('a.md', '---\nid ADR-0001\n---\n').issues).toEqual([
+      'a.md: cannot read the line "id ADR-0001"',
+    ]);
+    expect(parseAdr('a.md', 'x\n---\nid: ADR-0001\n---\n').issues).toEqual([
+      'a.md: no front matter between --- lines',
+    ]);
+  });
+});
