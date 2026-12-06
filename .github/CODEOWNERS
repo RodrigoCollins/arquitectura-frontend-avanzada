@@ -1,0 +1,14 @@
+# The decisions of this repository: a change to any of these needs the owner's review, whoever
+# (or whatever) wrote it. Held to DECISIONS of tooling/review-map.ts by
+# tooling/review-map.contract.test.ts. GitHub enforces it only with the branch rule "Require
+# review from Code Owners".
+/docs/adr/ @RodrigoCollins
+/tooling/architecture.ts @RodrigoCollins
+/tooling/guards.ts @RodrigoCollins
+/tooling/ratchet.json @RodrigoCollins
+/apps/web/src/route-budgets.ledger.ts @RodrigoCollins
+/apps/web/src/performance/budgets.ts @RodrigoCollins
+/apps/web/src/ai/evals/eval-case.ts @RodrigoCollins
+/AGENTS.md @RodrigoCollins
+/.claude/skills/ @RodrigoCollins
+/.github/ @RodrigoCollins

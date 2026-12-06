@@ -1397,6 +1397,25 @@ they move when they move. A codemod moves the callers here; telemetry finds the 
 `color.select-ink` (chapter 5) and the `component` of a block definition (chapter 16) went this
 way.
 
+## Reviewing a change
+
+The same review for a person's change and an agent's. The guards and the tests check the code;
+the review is for what they cannot check (ADR-0007).
+
+1. Run `npm run review -- origin/main`: the change as a reviewer should read it, decisions first
+   (`DECISIONS` of `tooling/review-map.ts`), then the guards it touches, then the code, and how
+   each count of `tooling/ratchet.json` moved.
+2. A decision file (a record, `LAYERS`, `GUARDS`, the ratchet, a budget, a threshold, this file,
+   a skill, `.github/`) is reviewed by its owner, `.github/CODEOWNERS`; a new one goes in both
+   lists.
+   Forgotten: `Forgotten: step 2 of "Reviewing a change"`, naming the path.
+3. A guard that changes in the same change as the code it guards is where a rule gets bent to
+   make a test pass: read its diff before the code's. A count of the ratchet that went up, a
+   `.skip`, a new `@ts-expect-error` or cast, a deleted test, an edited released file (a block
+   version, a prompt, a URL version, a decision record) each needs its reason in the change.
+4. Then the code, against the change's stated reason: each commit does one thing, passes on its
+   own and says why. A change that does more than it says is split, not reviewed.
+
 ## Planned
 
 Known gaps, left for later on purpose; do not work around them in a block:

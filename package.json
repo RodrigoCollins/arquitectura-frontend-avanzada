@@ -27,6 +27,7 @@
     "measure:remote": "node tooling/measure-remote.ts",
     "fitness": "node tooling/fitness-report.ts",
     "codemod": "node tooling/codemod.ts",
+    "review": "node tooling/review.ts",
     "eval": "vitest run apps/web/src/ai/evals --silent=false",
     "eval:live": "EVAL_LIVE=1 vitest run apps/web/src/ai/evals --silent=false",
     "mutation": "stryker run"

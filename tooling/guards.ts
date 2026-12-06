@@ -334,4 +334,11 @@ export const GUARDS: Readonly<Record<string, Guard>> = {
     proof: 'tooling/adr.test.ts',
     adrs: ['ADR-0001'],
   },
+  'tooling/review-map.contract.test.ts': {
+    kind: 'registration',
+    protects: 'every file that is a decision has the owner as its reviewer in CODEOWNERS',
+    section: 'Reviewing a change',
+    proof: 'tooling/review-map.test.ts',
+    adrs: ['ADR-0007'],
+  },
 };
