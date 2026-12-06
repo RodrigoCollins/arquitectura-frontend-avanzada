@@ -1,0 +1,28 @@
+# The articles site of the companion repository, built by GitHub Pages (Jekyll, minima) through
+# .github/workflows/pages.yml. Nothing here is part of the app, its build or `npm run verify`.
+title: Advanced Frontend Architecture, articles
+description: Articles from the companion code of the book Advanced Frontend Architecture.
+url: https://rodrigocollins.github.io
+baseurl: /arquitectura-frontend-avanzada
+lang: en
+theme: minima
+plugins:
+  - jekyll-seo-tag
+markdown: kramdown
+kramdown:
+  input: GFM
+  syntax_highlighter: rouge
+header_pages: []
+defaults:
+  - scope:
+      path: en
+    values:
+      layout: page
+      lang: en
+      permalink: /en/:basename/
+  - scope:
+      path: es
+    values:
+      layout: page
+      lang: es
+      permalink: /es/:basename/
