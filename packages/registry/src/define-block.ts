@@ -60,8 +60,6 @@ export interface AnyBlockDefinition {
   readonly schema: StandardSchemaV1;
   readonly description?: string;
   readonly summary?: (props: never) => string;
-  /** @deprecated Use `summary` (ADR-0005). */
-  readonly component?: (props: never) => unknown;
   readonly migrate?: AnyMigration;
   readonly load?: (props: never, context: never) => Promise<unknown>;
   readonly cache?: BlockCache<never>;
@@ -95,8 +93,6 @@ export interface BlockDefinition<
   readonly schema: S;
   readonly description?: string;
   readonly summary?: (props: Props<S>) => string;
-  /** @deprecated Use `summary` (ADR-0005). */
-  readonly component?: (props: Props<S>) => unknown;
   readonly migrate?: AnyMigration;
   readonly load?: L;
   readonly cache?: BlockCache<Props<S>>;
@@ -121,12 +117,6 @@ export interface BlockConfig<
    * IS the schema output: no hand-written props interface to drift.
    */
   readonly summary?: (props: Props<S>) => string;
-  /**
-   * @deprecated Use `summary` (ADR-0005). It was never a component: the views moved to
-   * `packages/blocks-react` in chapter 3, and its only reader wanted text. Read as the summary,
-   * turned into a string, until the deprecation closes.
-   */
-  readonly component?: (props: Props<S>) => unknown;
   /** Only from the same type, one version back: `from` is checked against `PredecessorOf`. */
   readonly migrate?: Migration<P & PredecessorOf<NoInfer<T>, NoInfer<V>>, S>;
   /**
@@ -251,13 +241,16 @@ export function defineBlock<
       `"${config.type}" v${config.version} declares a cache strategy but no loader.`,
     );
   }
-  if (config.summary !== undefined && config.component !== undefined) {
+  // `component` left the types when nothing here used it (ADR-0005). A caller with no types (a
+  // remote built against an older registry) still sends it, until its reports stop.
+  const { component } = config as { readonly component?: unknown };
+  if (config.summary !== undefined && component !== undefined) {
     throw new BlockDefinitionError(
       'DUPLICATE_SUMMARY',
       `"${config.type}" v${config.version} declares summary and the deprecated component; keep summary.`,
     );
   }
-  const summary = summaryOf(config);
+  const summary = summaryOf(config.summary, component);
   if (summary !== undefined && typeof summary !== 'function') {
     throw new BlockDefinitionError(
       'INVALID_SUMMARY',
@@ -268,11 +261,10 @@ export function defineBlock<
 }
 
 /** The summary a config declares, or the one its deprecated `component` stands for, as text. */
-function summaryOf<P>(config: {
-  readonly summary?: (props: P) => string;
-  readonly component?: (props: P) => unknown;
-}): ((props: P) => string) | undefined {
-  const { summary, component } = config;
+function summaryOf<P>(
+  summary: ((props: P) => string) | undefined,
+  component: unknown,
+): ((props: P) => string) | undefined {
   if (summary !== undefined || typeof component !== 'function') return summary;
   return (props) => String(component(props));
 }

@@ -1508,6 +1508,10 @@ Known gaps, left for later on purpose; do not work around them in a block:
   are static, chosen by a media query. A page that sets `data-theme="dark"` on a light system
   keeps the light browser chrome. A theme control would also update that meta tag.
 - Remove `color.select-ink` from `compat.tokens.json` at the end of its deprecation period.
+- The run-time half of ADR-0005: `defineBlock` and `admitRemoteBlocks` still read a `component`
+  from a caller without types (a remote built against an older registry). Its exit is 30 days
+  with no `[remote-deprecated]` line in a running deployment, and this repository has none; then
+  the reading, `DEPRECATED_FIELDS`, the keepers and the `block-component` metric go together.
 - The rest of DTCG 2025.10: composite types (typography, shadow, border, transition, gradient,
   stroke style, cubic Bézier), colour spaces other than `srgb` (OKLCH, Display P3), `$ref` JSON
   Pointers inside a value, `$extends` and `$root` (`UNSUPPORTED_FEATURE`), and inline sets or

@@ -60,7 +60,7 @@ describe('admitRemoteBlocks', () => {
   // A remote is deployed on its own: one built against an older registry still sends component.
   it('admits a deprecated component as the summary, and keeps it visible as deprecated', () => {
     // As a registry of the expand step defines it: the component and the summary derived from it.
-    const remote = defineBlock({
+    const remote = (defineBlock as unknown as (config: object) => { summary?: unknown })({
       type: 'reviews-summary',
       version: 1,
       schema: summaryV1.schema,

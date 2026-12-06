@@ -110,6 +110,11 @@ describe('defineBlock', () => {
 });
 
 describe('summary, and the deprecated component (ADR-0005)', () => {
+  // The types no longer have `component`: what still sends it is a caller without them, as a
+  // remote built against an older registry is.
+  const untyped = defineBlock as unknown as (config: object) => AnyBlockDefinition;
+  const text = { text: 'hi' } as never;
+
   it('keeps a summary: one line of text a preview, a log or a model reads', () => {
     const summary = (props: { text: string }) => `note: ${props.text}`;
     const block = defineBlock({ type: 'note', version: 1, schema, summary });
@@ -117,21 +122,26 @@ describe('summary, and the deprecated component (ADR-0005)', () => {
     expect(deprecatedFieldsOf(block)).toEqual([]);
   });
 
+  it('no longer types a component: the callers that compile here have moved', () => {
+    // @ts-expect-error `component` left the config (ADR-0005)
+    defineBlock({ type: 'note', version: 1, schema, component: () => 'note' });
+  });
+
   it('reads a component as the summary, as text, and names it deprecated', () => {
-    const block = defineBlock({ type: 'note', version: 1, schema, component: () => 42 });
-    expect(block.summary?.({ text: 'hi' })).toBe('42');
+    const block = untyped({ type: 'note', version: 1, schema, component: () => 42 });
+    expect(block.summary?.(text)).toBe('42');
     expect(deprecatedFieldsOf(block)).toEqual([
       { type: 'note', version: 1, field: 'component', replacement: 'summary' },
     ]);
   });
 
   it('finds a deprecated field on a version the block migrates from', () => {
-    const v1 = defineBlock({ type: 'note', version: 1, schema, component: (p) => p.text });
-    const v2 = defineBlock({
+    const v1 = untyped({ type: 'note', version: 1, schema, component: () => 'v1' });
+    const v2 = untyped({
       type: 'note',
       version: 2,
       schema,
-      migrate: { from: v1, up: (p) => p },
+      migrate: { from: v1, up: (p: unknown) => p },
     });
     expect(deprecatedFieldsOf(v2)).toEqual([
       { type: 'note', version: 1, field: 'component', replacement: 'summary' },
@@ -140,7 +150,7 @@ describe('summary, and the deprecated component (ADR-0005)', () => {
 
   it('rejects a block that declares both with DUPLICATE_SUMMARY', () => {
     expect(() =>
-      defineBlock({ type: 'note', version: 1, schema, summary: () => 'a', component: () => 'b' }),
+      untyped({ type: 'note', version: 1, schema, summary: () => 'a', component: () => 'b' }),
     ).toThrowError(expect.objectContaining({ code: 'DUPLICATE_SUMMARY' }));
   });
 
