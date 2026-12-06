@@ -20,7 +20,7 @@ const banner = defineBlock({
     tone: v.picklist(['info', 'warning']),
   }),
   migrate: { from: bannerV1, up: (previous) => ({ text: previous.text, tone: 'info' as const }) },
-  component: (props) => `${props.tone}: ${props.text}`,
+  summary: (props) => `${props.tone}: ${props.text}`,
 });
 
 const registry = createRegistry([banner, hero]);

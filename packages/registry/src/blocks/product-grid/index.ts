@@ -19,7 +19,7 @@ export const productGrid = defineBlock({
   version: 1,
   schema: productGridSchema,
   description: 'A grid of products picked by id, in 2, 3 or 4 columns (3 when omitted).',
-  component: (props) => `${props.columns} columns: ${props.productIds.join(', ')}`,
+  summary: (props) => `${props.columns} columns: ${props.productIds.join(', ')}`,
   // Behaviour, not schema: adding a loader leaves every stored document of v1 valid.
   load: async (props, context: { readonly catalog: ProductCatalog }) => {
     const found = new Map(

@@ -35,7 +35,7 @@ describe('testimonial', () => {
   });
 
   it('renders the role when there is one', () => {
-    expect(testimonial.component?.({ quote: 'Fast.', author: { name: 'Dana', role: 'CTO' } })).toBe(
+    expect(testimonial.summary?.({ quote: 'Fast.', author: { name: 'Dana', role: 'CTO' } })).toBe(
       '"Fast." (Dana, CTO)',
     );
   });

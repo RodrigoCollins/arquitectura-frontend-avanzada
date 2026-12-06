@@ -28,7 +28,7 @@ describe('hero', () => {
   });
 
   it('renders from its typed props', () => {
-    expect(hero.component?.({ title: 'Sale', cta: { label: 'Shop', href: 'https://a.io' } })).toBe(
+    expect(hero.summary?.({ title: 'Sale', cta: { label: 'Shop', href: 'https://a.io' } })).toBe(
       'Sale | Shop',
     );
   });

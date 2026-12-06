@@ -31,6 +31,6 @@ export const testimonial = defineBlock({
     from: testimonialV1,
     up: (previous) => ({ quote: previous.quote, author: { name: previous.author } }),
   },
-  component: (props) =>
+  summary: (props) =>
     `"${props.quote}" (${[props.author.name, props.author.role].filter(Boolean).join(', ')})`,
 });

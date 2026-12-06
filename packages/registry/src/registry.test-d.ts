@@ -34,7 +34,7 @@ describe('props are the schema output', () => {
       version: 1,
       schema: z.object({ title: z.string() }),
       // @ts-expect-error `heading` is not in the schema output
-      component: (props: { heading: string }) => props.heading,
+      summary: (props: { heading: string }) => props.heading,
     });
   });
 });

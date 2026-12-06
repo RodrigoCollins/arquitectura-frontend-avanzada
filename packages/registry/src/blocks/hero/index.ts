@@ -19,5 +19,5 @@ export const hero = defineBlock({
   description:
     'Top-of-page banner: a title, an optional subtitle and an optional call to action link.',
   // Framework-free on purpose: the React view lives in packages/blocks-react (chapter 3).
-  component: (props) => [props.title, props.subtitle, props.cta?.label].filter(Boolean).join(' | '),
+  summary: (props) => [props.title, props.subtitle, props.cta?.label].filter(Boolean).join(' | '),
 });
