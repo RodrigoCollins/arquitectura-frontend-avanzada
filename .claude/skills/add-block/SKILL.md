@@ -19,13 +19,14 @@ red before making it green.
 ## Steps
 
 1. Create `packages/registry/src/blocks/<type>/index.ts` exporting
-   `export const <camelType> = defineBlock({ type: '<type>', version: 1, schema, description, component })`.
+   `export const <camelType> = defineBlock({ type: '<type>', version: 1, schema, description, summary })`,
+   where `summary` returns one line of text (never `component`: deprecated, ADR-0005).
    Model it on `blocks/hero/index.ts`.
 2. Write `packages/registry/src/blocks/<type>/<type>.test.ts` first, modelled on
    `blocks/hero/hero.test.ts`: one valid case resolves to `{ ok: true, migratedFrom: null }`;
    each limit falls back with `invalid-props` and the issue path.
 3. Write the zod schema with real limits (`min`, `max`, formats). Use `.default()` when a stored
-   document may omit a field: the component then sees it as required. Avoid types JSON Schema
+   document may omit a field: the summary and the view then see it as required. Avoid types JSON Schema
    cannot express (`z.date()`, `z.bigint()`, `z.custom()`): the tool catalog would skip the block.
    Validate and set defaults only: no `.transform()` or coercion that changes a value's type.
    Resolution must be idempotent (a resolved block is resolved again when it is stored back), so

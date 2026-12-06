@@ -8,27 +8,27 @@ import { defineBlock, type Prev } from './define-block';
 import type { FallbackBlock } from './registry';
 import type { BlockDocument, PageDocument, ResolvedBlock } from './types';
 
-type Component<D> = D extends { readonly component?: infer C } ? NonNullable<C> : never;
+type Summary<D> = D extends { readonly summary?: infer C } ? NonNullable<C> : never;
 
 describe('props are the schema output', () => {
-  it('types the component props as InferOutput of the schema', () => {
-    expectTypeOf<Parameters<Component<typeof hero>>[0]>().toEqualTypeOf<
+  it('types the summary props as InferOutput of the schema', () => {
+    expectTypeOf<Parameters<Summary<typeof hero>>[0]>().toEqualTypeOf<
       z.output<typeof heroSchema>
     >();
-    expectTypeOf<Parameters<Component<typeof testimonial>>[0]>().toEqualTypeOf<
+    expectTypeOf<Parameters<Summary<typeof testimonial>>[0]>().toEqualTypeOf<
       z.output<typeof testimonialV2Schema>
     >();
   });
 
-  it('applies defaults: the component sees `columns`, the stored document may omit it', () => {
-    expectTypeOf<Parameters<Component<typeof productGrid>>[0]['columns']>().toEqualTypeOf<
+  it('applies defaults: the summary sees `columns`, the stored document may omit it', () => {
+    expectTypeOf<Parameters<Summary<typeof productGrid>>[0]['columns']>().toEqualTypeOf<
       2 | 3 | 4
     >();
     type StoredGrid = Extract<BlockDocument<ExampleRegistry>, { type: 'product-grid' }>;
     expectTypeOf<StoredGrid['props']['columns']>().toEqualTypeOf<2 | 3 | 4 | undefined>();
   });
 
-  it('rejects a component that expects other props', () => {
+  it('rejects a summary that expects other props', () => {
     defineBlock({
       type: 'wrong',
       version: 1,

@@ -191,8 +191,9 @@ Strict TDD: write each test first and watch it fail. The contract tests in
 2. Write `<type>/<type>.test.ts` first: valid props resolve; each invalid case falls back with
    `invalid-props` and the issue path.
    Forgotten: the contract test fails with `Forgotten: step 2 of "Adding a block"`.
-3. Write the schema and `defineBlock({ type, version: 1, schema, description, component })`. The
-   component props are inferred from the schema output; never write a props interface by hand.
+3. Write the schema and `defineBlock({ type, version: 1, schema, description, summary })`. The
+   props of `summary` (one line of text: what the MCP preview, a log and a model read) are
+   inferred from the schema output; never write a props interface by hand. The view is step 6.
    The type has at most 58 characters, so its tool name `block_<type>` fits the 64 that LLM APIs
    allow (`defineBlock` throws `INVALID_TYPE` otherwise). The `description` becomes the LLM tool
    description, so write it for a model.
@@ -1397,7 +1398,7 @@ Known gaps, left for later on purpose; do not work around them in a block:
   will run it (a server function) passes its span's context as `parent`.
 - MCP: the registry server speaks stdio only. Served over HTTP it needs authorization (the MCP
   spec's OAuth profile) and the same rate limit as the server functions.
-- MCP: the preview app shows each admitted block as its tag and its text summary (`component`
+- MCP: the preview app shows each admitted block as its tag and its text summary (`summary`
   of the definition), not the React view: rendering the views there would need the loaders'
   ports (the catalog) and the design tokens in the app's HTML.
 - `serverActions.allowedOrigins` and `bodySizeLimit` keep their defaults (same origin, 1 MB).

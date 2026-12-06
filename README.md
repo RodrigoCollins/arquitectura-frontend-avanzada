@@ -31,9 +31,9 @@ El resto de los capítulos se suma en el mismo orden que el libro.
 
 ## Qué hay hoy: `@afa/registry` (capítulo 2)
 
-- `defineBlock({ type, version, schema, component, migrate })`: el tipo de las props del
-  componente **es** `StandardSchemaV1.InferOutput` del schema. No hay interfaces de props
-  escritas a mano.
+- `defineBlock({ type, version, schema, summary, migrate })`: el tipo de las props de `summary`
+  (y de la vista de cada bloque) **es** `StandardSchemaV1.InferOutput` del schema. No hay
+  interfaces de props escritas a mano. Hasta el capítulo 16, `summary` se llamaba `component`.
 - `createRegistry([...])`: registra la última versión de cada bloque. `BlockDocument` y
   `PageDocument` son uniones discriminadas (tipo y versión) derivadas del registry.
 - Versiones con migraciones tipadas y encadenables (v1 → v2 → v3). `up` recibe la salida validada
