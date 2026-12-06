@@ -901,21 +901,23 @@ only: a `testing/` folder deeper down is code like any other; `blocks/` of the r
 in (`withTests`). A relative import may move between folders but never leave the folder the rule
 covers.
 
-- Imports: relative only in `plugins`, `cart`, `federation`, `url-state`, `sync` and `agent`; relative and
-  `import type` from `@standard-schema/spec` in `registry` and `server-functions`; relative and
-  `../generated/` in `tokens`; `react` and relative in `ui`; `@afa/cart` and relative in
-  `apps/cart-api`. A `testing/` folder adds `vitest` (and `fast-check` in `url-state`) and the core.
-  Dynamic `import()` and `require()` count as imports (`importsOf` of `tooling/client-boundary.ts`).
+- Imports: relative only in `plugins`, `cart`, `federation`, `url-state`, `sync` and `agent`;
+  relative and `import type` from `@standard-schema/spec` in `registry` and `server-functions`;
+  relative and `../generated/` in `tokens`; `react` and relative in `ui`; `@afa/cart` and
+  relative in `apps/cart-api`. A `testing/` folder adds `vitest` (and `fast-check` in
+  `url-state`) and the core. Dynamic `import()` and `require()` count as imports (`importsOf` of
+  `tooling/client-boundary.ts`).
 - Runtime-free: `registry`, `plugins`, `cart`, `federation`, `url-state`, `sync` and `agent` (the
-  model, the clock and the tools are arguments) name no global of one runtime (`process`, `window`, `localStorage`, `fetch`, `crypto`, `setTimeout`,
-  `globalThis`, `Date.now`, `new Date()`, `Math.random`, `import()`...; `url-state` adds `URL` and
-  `URLSearchParams`). `runtimeGlobalsIn` (`tooling/core-boundary.ts`) reads the Oxc AST, so a
-  string, a comment, a property (`port.fetch`), a key and a type are not reads; an enum, a
-  namespace, a parameter property and `export =` are code, and are read. `declare const
-  localStorage` is a finding: an ambient declaration claims the global exists. A name the module
-  declares (a parameter `fetch`: a port) is not a global anywhere in that module, and the
-  `Function` constructor reaches the global object unseen: both are pinned as blind spots in
-  `core-boundary.test.ts`. The guard is there for mistakes; review is there for the rest.
+  model, the clock and the tools are arguments) name no global of one runtime (`process`,
+  `window`, `localStorage`, `fetch`, `crypto`, `setTimeout`, `globalThis`, `Date.now`,
+  `new Date()`, `Math.random`, `import()`...; `url-state` adds `URL` and `URLSearchParams`).
+  `runtimeGlobalsIn` (`tooling/core-boundary.ts`) reads the Oxc AST, so a string, a comment, a
+  property (`port.fetch`), a key and a type are not reads; an enum, a namespace, a parameter
+  property and `export =` are code, and are read. `declare const localStorage` is a finding: an
+  ambient declaration claims the global exists. A name the module declares (a parameter `fetch`:
+  a port) is not a global anywhere in that module, and the `Function` constructor reaches the
+  global object unseen: both are pinned as blind spots in `core-boundary.test.ts`. The guard is
+  there for mistakes; review is there for the rest.
 Forgotten: the package's `boundaries.contract.test.ts` fails, naming the file and the import, or
 the file, the line and the global.
 
