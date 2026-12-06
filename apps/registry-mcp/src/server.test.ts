@@ -1,5 +1,12 @@
-import { toToolDefinitions } from '@afa/registry';
+import {
+  type AnyBlockDefinition,
+  createRegistry,
+  defineBlock,
+  type Registry,
+  toToolDefinitions,
+} from '@afa/registry';
 import { exampleRegistry } from '@afa/registry/blocks';
+import { heroSchema } from '@afa/registry/blocks/hero';
 import { Client } from '@modelcontextprotocol/client';
 import { RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/app-bridge';
 import { InMemoryTransport } from '@modelcontextprotocol/server';
@@ -12,8 +19,8 @@ afterEach(async () => {
   close = null;
 });
 
-async function connected() {
-  const server = createRegistryServer(exampleRegistry);
+async function connected(registry: Registry<AnyBlockDefinition> = exampleRegistry) {
+  const server = createRegistryServer(registry);
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'test-host', version: '1.0.0' });
   await server.connect(serverSide);
@@ -84,6 +91,19 @@ describe('the registry as an MCP server', () => {
       tag: 'testimonial@2',
       summary: '"Great mugs" (Ana)',
     });
+  });
+
+  it('shows the summary the definition declares, as the text of the preview', async () => {
+    const note = defineBlock({
+      type: 'note',
+      version: 1,
+      schema: heroSchema,
+      description: 'A short note.',
+      summary: (props) => `Note: ${props.title}`,
+    });
+    const client = await connected(createRegistry([note]));
+    const result = await client.callTool({ name: 'block_note', arguments: { title: 'Hi' } });
+    expect(result.structuredContent).toMatchObject({ tag: 'note@1', summary: 'Note: Hi' });
   });
 
   it('refuses invalid props with the field paths, never the input', async () => {
