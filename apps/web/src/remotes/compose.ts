@@ -50,7 +50,7 @@ export interface Composition {
   readonly unavailable: readonly { readonly name: string; readonly detail: string }[];
   /**
    * Each deprecated field an admitted remote still sends: one log line each. The callers of a
-   * deprecated API that no search of this repository finds (ADR-0004).
+   * deprecated API that no search of this repository finds (ADR-0005).
    */
   readonly deprecated: readonly { readonly name: string; readonly detail: string }[];
 }
@@ -80,7 +80,7 @@ export function composeRemotes(
     if (!remoteViews.ok) return refuse(remoteViews.error);
     for (const [type, view] of remoteViews.value) views.set(type, view);
     for (const { type, version, field, replacement } of blocks.value.flatMap(deprecatedFieldsOf)) {
-      const detail = `${type}@${version} sends ${field}; rename it to ${replacement} (ADR-0004)`;
+      const detail = `${type}@${version} sends ${field}; rename it to ${replacement} (ADR-0005)`;
       deprecated.push({ name, detail });
     }
     return { name, state: { status: 'ready', definitions: blocks.value } };

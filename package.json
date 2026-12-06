@@ -25,6 +25,8 @@
     "measure:cart": "node tooling/measure-cart-bundles.ts",
     "measure:routes": "node tooling/measure-route-bundles.ts",
     "measure:remote": "node tooling/measure-remote.ts",
+    "fitness": "node tooling/fitness-report.ts",
+    "codemod": "node tooling/codemod.ts",
     "eval": "vitest run apps/web/src/ai/evals --silent=false",
     "eval:live": "EVAL_LIVE=1 vitest run apps/web/src/ai/evals --silent=false",
     "mutation": "stryker run"

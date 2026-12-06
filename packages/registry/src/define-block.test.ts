@@ -109,7 +109,7 @@ describe('defineBlock', () => {
   });
 });
 
-describe('summary, and the deprecated component (ADR-0004)', () => {
+describe('summary, and the deprecated component (ADR-0005)', () => {
   it('keeps a summary: one line of text a preview, a log or a model reads', () => {
     const summary = (props: { text: string }) => `note: ${props.text}`;
     const block = defineBlock({ type: 'note', version: 1, schema, summary });

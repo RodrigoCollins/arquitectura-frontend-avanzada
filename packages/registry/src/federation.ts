@@ -91,7 +91,7 @@ function fieldsOf(value: unknown, where: string): Record<string, unknown> {
   const fields: Record<string, unknown> = {};
   const keys = [
     ...['type', 'version', 'schema', 'description', 'summary', 'migrate', 'load', 'cache'],
-    // Deprecated (ADR-0004), still read: a remote built against an older registry sends it.
+    // Deprecated (ADR-0005), still read: a remote built against an older registry sends it.
     'component',
   ];
   for (const key of keys) {

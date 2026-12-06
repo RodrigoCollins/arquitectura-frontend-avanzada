@@ -1311,6 +1311,33 @@ from `@afa/telemetry/testing`.
    for a domain answer. Use `tracer.record` for what must be kept whatever the sampling.
 4. If the browser makes it, run `npm run measure:routes` (the tracer ships in every route) and
    `npm run verify`: `telemetry.contract.test.ts` holds every exported field to the list.
+## Evolving an API
+
+A published API (an export of a package, a field of `defineBlock`, a token, a format that is
+stored or linked) changes by expand and contract, never in one commit: some of its callers are
+out of reach of a search (a remote built against an older version, a stored block, a link), and
+they move when they move. A codemod moves the callers here; telemetry finds the others.
+
+1. Expand: add the new path beside the old one, test first, and mark the old one `@deprecated`
+   with its replacement. Both work. A caller outside the repository that uses the old path is
+   reported when it does (`[remote-deprecated]` for a remote, from `deprecatedFieldsOf`).
+2. Count what is left: a metric in `METRICS` of `tooling/fitness.ts`, with the old path, its exit
+   (a fact anyone can check: no use here, then no run-time report for 30 days; never "in the
+   next major version") and `uses`, which parses the modules to find each use. The old path's own
+   code and tests are its keepers, not callers. Give it a line in `tooling/ratchet.json` at its
+   count; `npm run fitness` prints every metric and every use, file and line.
+   Forgotten: `fitness.contract.test.ts` fails with `<id>: measured, and not in tooling/ratchet.json`.
+3. Migrate: a codemod for the uses it can prove from the source (`npm run codemod -- <name>`,
+   built on the metric's finder, so it sees exactly what the metric counts), then the rest by
+   hand. Small commits.
+4. Lower the ratchet in the commit that removes uses: a count may only go down.
+   Forgotten: `Forgotten: step 4 of "Evolving an API"`, with the number to write.
+5. Contract: when the count is 0 and the exit holds, remove the old path, its metric and its line
+   of the ratchet in one commit. The types can contract before the run time does: the callers
+   that compile against this repository move first, the deployed ones when the reports stop.
+
+`color.select-ink` (chapter 5) and the `component` of a block definition (chapter 16) went this
+way.
 
 ## Planned
 

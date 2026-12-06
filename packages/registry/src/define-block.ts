@@ -60,7 +60,7 @@ export interface AnyBlockDefinition {
   readonly schema: StandardSchemaV1;
   readonly description?: string;
   readonly summary?: (props: never) => string;
-  /** @deprecated Use `summary` (ADR-0004). */
+  /** @deprecated Use `summary` (ADR-0005). */
   readonly component?: (props: never) => unknown;
   readonly migrate?: AnyMigration;
   readonly load?: (props: never, context: never) => Promise<unknown>;
@@ -95,7 +95,7 @@ export interface BlockDefinition<
   readonly schema: S;
   readonly description?: string;
   readonly summary?: (props: Props<S>) => string;
-  /** @deprecated Use `summary` (ADR-0004). */
+  /** @deprecated Use `summary` (ADR-0005). */
   readonly component?: (props: Props<S>) => unknown;
   readonly migrate?: AnyMigration;
   readonly load?: L;
@@ -122,7 +122,7 @@ export interface BlockConfig<
    */
   readonly summary?: (props: Props<S>) => string;
   /**
-   * @deprecated Use `summary` (ADR-0004). It was never a component: the views moved to
+   * @deprecated Use `summary` (ADR-0005). It was never a component: the views moved to
    * `packages/blocks-react` in chapter 3, and its only reader wanted text. Read as the summary,
    * turned into a string, until the deprecation closes.
    */

@@ -56,7 +56,7 @@ describe('composeRemotes', () => {
     expect(composed.deprecated).toEqual([
       {
         name: 'reviews',
-        detail: 'reviews-summary@1 sends component; rename it to summary (ADR-0004)',
+        detail: 'reviews-summary@1 sends component; rename it to summary (ADR-0005)',
       },
     ]);
   });

@@ -310,4 +310,12 @@ export const GUARDS: Readonly<Record<string, Guard>> = {
     section: 'Architecture tests',
     proof: 'tooling/guard-inventory.test.ts',
   },
+
+  // Fitness of a migration: what is left of an old path, a count that only goes down.
+  'tooling/fitness.contract.test.ts': {
+    kind: 'budget',
+    protects: 'each count of an old path in tooling/ratchet.json goes down, never up',
+    section: 'Evolving an API',
+    proof: 'tooling/ratchet.test.ts',
+  },
 };

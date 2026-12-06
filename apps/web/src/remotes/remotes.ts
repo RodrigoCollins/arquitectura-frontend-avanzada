@@ -48,7 +48,7 @@ async function compose(): Promise<PageFederation> {
     loaded,
   );
   for (const { name, detail } of unavailable) reportRemoteUnavailable(name, detail);
-  // What a deprecation's telemetry counts: the callers this repository cannot search (ADR-0004).
+  // What a deprecation's telemetry counts: the callers this repository cannot search (ADR-0005).
   for (const { name, detail } of deprecated) {
     console.warn('[remote-deprecated]', name, detail);
   }
