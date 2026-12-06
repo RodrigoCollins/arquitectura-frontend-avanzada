@@ -1,6 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { buildTokens, deprecationsOf, findDeprecatedUses, sourceFiles } from '@afa/tokens/compiler';
 import { componentUses, definitionsIn } from './block-summary.ts';
 import { GUARDS } from './guards.ts';
 
@@ -86,29 +85,6 @@ const blockComponent: Metric = {
   },
 };
 
-const tokenSelectInk: Metric = {
-  id: 'token-select-ink',
-  adr: 'ADR-0004',
-  what: 'the design token color.select-ink, renamed to color.on-select in chapter 5',
-  exit: 'no use under apps/: the alias leaves compat.tokens.json',
-  uses(repo) {
-    const built = buildTokens();
-    if (!built.ok) throw new Error('fitness: the tokens do not compile; run npm run tokens');
-    const deprecations = deprecationsOf(built.compiled).filter(
-      ({ path }) => path === 'color.select-ink',
-    );
-    if (deprecations.length === 0) return [];
-    // CSS, TypeScript and JSON: every file the token codemod rewrites.
-    return sourceFiles([join(repo, 'apps')]).flatMap((file) =>
-      findDeprecatedUses(readFileSync(file, 'utf8'), deprecations).map(({ line, found }) => ({
-        file: posixRelative(repo, file),
-        line,
-        detail: found,
-      })),
-    );
-  },
-};
-
 const guardsWithoutAdr: Metric = {
   id: 'guards-without-adr',
   adr: 'ADR-0001',
@@ -120,7 +96,7 @@ const guardsWithoutAdr: Metric = {
       .map(([file, { section }]) => ({ file, line: 1, detail: `no record ("${section}")` })),
 };
 
-export const METRICS: readonly Metric[] = [blockComponent, tokenSelectInk, guardsWithoutAdr];
+export const METRICS: readonly Metric[] = [blockComponent, guardsWithoutAdr];
 
 /** Every metric's count, by id. */
 export function measure(

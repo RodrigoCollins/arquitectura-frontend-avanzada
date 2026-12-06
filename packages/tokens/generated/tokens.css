@@ -91,8 +91,6 @@
   --color-warn: var(--palette-red-700);
   /* A block that is still loading */
   --color-skeleton: var(--palette-gray-50);
-  /* deprecated: Use {color.on-select}: an on-<surface> token names what sits on that surface. Removed in the next major version. */
-  --color-select-ink: var(--color-on-select);
 }
 
 :root[data-theme="dark"] {

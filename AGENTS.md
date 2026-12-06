@@ -366,7 +366,8 @@ A token is renamed, never just removed: consumers get one deprecation period.
    `Forgotten: run npm run tokens:codemod`, naming file and line.
 4. After the period, delete the alias from `compat.tokens.json`.
 
-`color.select-ink` became `color.on-select` this way (`25a6d45`).
+`color.select-ink` became `color.on-select` this way (`25a6d45`), and its alias left in chapter 16,
+when its metric in `tooling/fitness.ts` counted no use ("Evolving an API").
 
 ## Components (`@afa/ui`)
 
@@ -1507,7 +1508,6 @@ Known gaps, left for later on purpose; do not work around them in a block:
   `prefers-color-scheme`, not `data-theme` or `data-brand`: the `<meta name="theme-color">` tags
   are static, chosen by a media query. A page that sets `data-theme="dark"` on a light system
   keeps the light browser chrome. A theme control would also update that meta tag.
-- Remove `color.select-ink` from `compat.tokens.json` at the end of its deprecation period.
 - The run-time half of ADR-0005: `defineBlock` and `admitRemoteBlocks` still read a `component`
   from a caller without types (a remote built against an older registry). Its exit is 30 days
   with no `[remote-deprecated]` line in a running deployment, and this repository has none; then

@@ -137,7 +137,8 @@ no elige ningún color: solo combina tokens.
   contraste AA de WCAG 2.2 en todas las combinaciones.
 - Deprecación: `color.select-ink` pasó a llamarse `color.on-select`. El nombre viejo sigue un
   tiempo como alias con `$deprecated`. El tipo lo marca `@deprecated`, `npm run tokens` avisa de
-  cada uso, `npm run tokens:codemod` los reescribe y un test falla si queda alguno en `apps/`.
+  cada uso, `npm run tokens:codemod` los reescribe y un test falla si queda alguno en `apps/`. El
+  alias se retiró en el capítulo 16, cuando su métrica de migración no contó ningún uso.
 - `@afa/ui` (`packages/ui`) tiene un `Popover` headless sin una línea de JavaScript: el atributo
   `popover` de HTML abre, cierra (también con Escape o con un clic fuera) y gestiona el foco, y el
   botón que lo abre es su ancla implícita, así que CSS anchor positioning (`position-area`) lo

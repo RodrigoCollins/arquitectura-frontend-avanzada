@@ -139,11 +139,6 @@ export interface Tokens {
   readonly colorWarn: string;
   /** `--color-skeleton` (color): A block that is still loading. */
   readonly colorSkeleton: string;
-  /**
-   * `--color-select-ink` (color).
-   * @deprecated Use {color.on-select}: an on-<surface> token names what sits on that surface. Removed in the next major version.
-   */
-  readonly colorSelectInk: string;
 }
 
 export type TokenName = keyof Tokens;
@@ -216,7 +211,6 @@ export const cssVars: { readonly [K in TokenName]: `var(--${string})` } = {
   colorAccent: 'var(--color-accent)',
   colorWarn: 'var(--color-warn)',
   colorSkeleton: 'var(--color-skeleton)',
-  colorSelectInk: 'var(--color-select-ink)',
 };
 
 /** The resolved value of each token, per brand and theme (a `<meta name="theme-color">`). */
@@ -289,7 +283,6 @@ export const values: { readonly [B in Brand]: { readonly [T in Theme]: Tokens } 
       colorAccent: '#c2410c',
       colorWarn: '#b42318',
       colorSkeleton: '#eef0f2',
-      colorSelectInk: '#ffffff',
     },
     dark: {
       paletteGray0: '#ffffff',
@@ -358,7 +351,6 @@ export const values: { readonly [B in Brand]: { readonly [T in Theme]: Tokens } 
       colorAccent: '#ff8c42',
       colorWarn: '#ff8a7a',
       colorSkeleton: '#22252a',
-      colorSelectInk: '#0e0f11',
     },
   },
   mono: {
@@ -429,7 +421,6 @@ export const values: { readonly [B in Brand]: { readonly [T in Theme]: Tokens } 
       colorAccent: '#c2410c',
       colorWarn: '#b42318',
       colorSkeleton: '#eef0f2',
-      colorSelectInk: '#ffffff',
     },
     dark: {
       paletteGray0: '#ffffff',
@@ -498,7 +489,6 @@ export const values: { readonly [B in Brand]: { readonly [T in Theme]: Tokens } 
       colorAccent: '#ff8c42',
       colorWarn: '#ff8a7a',
       colorSkeleton: '#22252a',
-      colorSelectInk: '#0e0f11',
     },
   },
 };
