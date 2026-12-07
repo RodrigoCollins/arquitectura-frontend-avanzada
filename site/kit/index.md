@@ -25,7 +25,9 @@ link of that edition.
 
 | File | Size | Use |
 |---|---|---|
-| [tapa-1600x2560.jpg](tapa-1600x2560.jpg) | 1600 × 2560 | Vertical cover |
+| [tapa-1600x2560.jpg](tapa-1600x2560.jpg) | 1600 × 2560 | Vertical cover, Spanish edition |
+| [cover-1600x2560.jpg](cover-1600x2560.jpg) | 1600 × 2560 | Vertical cover, English edition |
+| [capa-1600x2560.jpg](capa-1600x2560.jpg) | 1600 × 2560 | Vertical cover, Portuguese edition |
 | [producto-1200x1200.jpg](producto-1200x1200.jpg) | 1200 × 1200 | Product image |
 | [banner-area-de-miembros-1920x640.jpg](banner-area-de-miembros-1920x640.jpg) | 1920 × 640 | Members area banner |
 | [redes-1200x630.jpg](redes-1200x630.jpg) | 1200 × 630 | Link preview, newsletter, LinkedIn, X |

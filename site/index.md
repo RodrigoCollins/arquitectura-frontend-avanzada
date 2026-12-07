@@ -28,6 +28,11 @@ every excerpt runs, has tests and passes CI.
 
 ## The book
 
-*Advanced Frontend Architecture* is on [Leanpub](https://leanpub.com/advanced-frontend-architecture),
-where chapter 2 is a free sample, and on [Hotmart](https://go.hotmart.com/R108820564W). The Spanish
-edition, *Arquitectura frontend avanzada*, is on [Hotmart](https://go.hotmart.com/I108816977I).
+*Advanced Frontend Architecture* has a page per edition, each with the table of contents, the free
+chapter 2 and the stores that sell it:
+
+- [English edition]({{ '/book/' | relative_url }}), *Advanced Frontend Architecture*
+- [Edición en español]({{ '/libro/' | relative_url }}), *Arquitectura frontend avanzada*
+- [Edição em português]({{ '/livro/' | relative_url }}), *Arquitetura frontend avançada*
+
+The free sample chapter and the images for affiliates are in the [kit]({{ '/kit/' | relative_url }}).
