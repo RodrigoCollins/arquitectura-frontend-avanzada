@@ -112,9 +112,9 @@ EPUB + PDF, no DRM · updates of the 2026 edition · the MIT repository with mor
 - **[Buy on Hotmart](https://pay.hotmart.com/R108820564W)**: US$29, 7-day guarantee, pay in your local currency.
 - **[Buy on Leanpub](https://leanpub.com/advanced-frontend-architecture)**: Leanpub's own refund policy, chapter 2 also free there.
 
-<!-- DIGISTORE24_BUY_URL: the Digistore24 order-form button goes here, as a third list item, once the product is approved. -->
+- **[Buy on Digistore24](https://www.checkout-ds24.com/product/786052)**: US$29 plus local VAT, card or PayPal, download link valid for 12 months.
 
-Payment, download and refunds are handled by the store you choose. The book is the same in both.
+Payment, download and refunds are handled by the store you choose. The book is the same in all three.
 
 ## Recommend this book {#affiliates}
 
