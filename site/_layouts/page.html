@@ -1,0 +1,31 @@
+---
+layout: default
+---
+{%- comment -%}
+Minima's page layout plus one line under every article (the pages of en/ and es/, never the sales
+pages): the free newsletter, which sends each article by email.
+{%- endcomment -%}
+{%- assign folder = page.path | slice: 0, 3 -%}
+<article class="post">
+
+  <header class="post-header">
+    <h1 class="post-title">{{ page.title | escape }}</h1>
+  </header>
+
+  <div class="post-content">
+    {{ content }}
+  </div>
+
+  {%- if folder == "en/" %}
+  <p class="newsletter">
+    <strong>Next article by email:</strong>
+    <a href="https://frontendarch.substack.com">subscribe to the free newsletter on Substack</a>.
+  </p>
+  {%- elsif folder == "es/" %}
+  <p class="newsletter">
+    <strong>El próximo artículo por correo:</strong>
+    <a href="https://frontendarch.substack.com">suscríbete al boletín gratuito en Substack</a>.
+  </p>
+  {%- endif %}
+
+</article>
